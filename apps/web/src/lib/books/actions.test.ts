@@ -26,6 +26,7 @@ const { mockPrisma, mockSession, mockContext } = vi.hoisted(() => {
     characterAnalysisTask: {
       upsert: vi.fn(),
     },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: "book" }]),
     $transaction: vi.fn(),
   };
 

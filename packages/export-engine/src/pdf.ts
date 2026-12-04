@@ -299,14 +299,14 @@ function pdfName(name: string): string {
  * PDF. Comprimir el contenido, los mapas `ToUnicode` y las fuentes reduce el
  * archivo a la mitad o menos sin cambiar lo que se ve ni lo que se extrae.
  */
-function streamObject(data: Uint8Array, extra = ""): Uint8Array {
+function streamObject(data: Uint8Array, extra = ""): readonly Uint8Array[] {
   const comprimido = deflateSync(data, { level: 9 });
 
-  return concatBytes([
+  return [
     latin1ToBytes(`<< /Length ${comprimido.length}${extra} /Filter /FlateDecode >>\nstream\n`),
-    new Uint8Array(comprimido),
+    comprimido,
     latin1ToBytes("\nendstream"),
-  ]);
+  ];
 }
 
 /**
@@ -608,13 +608,7 @@ export function buildPdf(document: PdfDocument): PdfResult {
 
     // El flujo de la página también va comprimido: es lo que más pesa en un
     // manuscrito largo.
-    const comprimido = deflateSync(latin1ToBytes(content), { level: 9 });
-
-    objects[contentNumber] = concatBytes([
-      latin1ToBytes(`<< /Length ${comprimido.length} /Filter /FlateDecode >>\nstream\n`),
-      new Uint8Array(comprimido),
-      latin1ToBytes("\nendstream"),
-    ]);
+    objects[contentNumber] = streamObject(latin1ToBytes(content));
   });
 
   // Ensamblado: cabecera, objetos y tabla de referencias cruzadas. Los

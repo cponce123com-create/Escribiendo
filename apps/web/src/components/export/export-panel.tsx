@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { SubmitButton } from "@/components/forms/submit-button";
 import { FormMessage } from "@/components/forms/form-message";
 import { requestExportAction, type ExportActionState } from "@/lib/export/actions";
 import { initialActionState } from "@/lib/action-state";
@@ -77,14 +78,14 @@ const FORMATOS: Array<{
  * caduca a los pocos minutos: si caduca, se vuelve a pedir.
  */
 export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
-  const [state, formAction] = useActionState<ExportActionState, FormData>(
+  const [state, formAction, pending] = useActionState<ExportActionState, FormData>(
     requestExportAction,
     initialActionState,
   );
 
   return (
     <div className="space-y-6">
-      <FormMessage state={state} />
+      {pending ? <p role="status">Generando el archivo…</p> : <FormMessage state={state} />}
 
       <section className="panel p-5" aria-labelledby="export-options-title">
         <h2 id="export-options-title" className="font-serif text-lg text-ink">
@@ -125,9 +126,12 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
                 <form action={formAction}>
                   <input type="hidden" name="bookId" value={bookId} />
                   <input type="hidden" name="format" value={formato.id} />
-                  <button type="submit" className="btn btn-secondary" disabled={sinMaqueta}>
-                    Generar
-                  </button>
+                  <SubmitButton
+                    label="Generar"
+                    pendingLabel="Generando…"
+                    className="btn btn-secondary"
+                    disabled={sinMaqueta || pending}
+                  />
                 </form>
               </div>
             </li>
@@ -135,7 +139,7 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
         })}
       </ul>
 
-      {state.status === "success" && state.downloadUrl ? (
+      {!pending && state.status === "success" && state.downloadUrl ? (
         <section className="panel p-5" aria-label="descarga">
           <h3 className="font-serif text-lg text-ink">Archivo listo</h3>
 

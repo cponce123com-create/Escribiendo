@@ -96,6 +96,15 @@ async function persistSectionContent(
   await withSerializableRetry(() =>
     prisma.$transaction(
       async (transaction) => {
+        // Serializa los guardados del mismo libro antes de recalcular sus totales.
+        // Autores de libros distintos pueden confirmar sus cambios en paralelo.
+        const books = await transaction.$queryRaw<{ id: string }[]>`
+          SELECT id FROM books
+          WHERE id = ${section.bookId}::uuid AND "workspaceId" = ${session.workspace.id}::uuid
+            AND "deletedAt" IS NULL
+          FOR NO KEY UPDATE
+        `;
+        if (books.length !== 1) throw new Error("BOOK_UNAVAILABLE");
         await transaction.sectionRevision.create({
           data: {
             sectionId: section.id,
@@ -126,7 +135,7 @@ async function persistSectionContent(
         if (saved.count !== 1) throw new Error("SECTION_VERSION_CONFLICT");
         await recomputeBookTotals(transaction, section.bookId);
       },
-      { isolationLevel: "Serializable", timeout: 15_000 },
+      { isolationLevel: "ReadCommitted", timeout: 15_000 },
     ),
   );
 
