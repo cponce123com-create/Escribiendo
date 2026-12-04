@@ -83,11 +83,26 @@ jobs:
           container="${{ job.services.postgres.id }}"
           docker exec "$container" pg_dump -U postgres -Fc escribiendo_test > "$RUNNER_TEMP/copia.dump"
           docker exec "$container" createdb -U postgres escribiendo_restore_test
+          SECONDS=0
           docker exec -i "$container" pg_restore --exit-on-error -U postgres -d escribiendo_restore_test < "$RUNNER_TEMP/copia.dump"
+          echo "Restauración: ${SECONDS}s"
           for db in escribiendo_test escribiendo_restore_test; do
             docker exec "$container" pg_dump -U postgres --data-only --inserts "$db" | sed '/^\\restrict /d; /^\\unrestrict /d' | LC_ALL=C sort > "$RUNNER_TEMP/$db.sql"
           done
           cmp "$RUNNER_TEMP/escribiendo_test.sql" "$RUNNER_TEMP/escribiendo_restore_test.sql"
+
+      - name: Abrir el libro y descargar una exportación desde la copia restaurada
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/escribiendo_restore_test
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5433/escribiendo_restore_test
+          PORT: "3110"
+          APP_URL: http://127.0.0.1:3110
+        run: |
+          node --import tsx scripts/e2e-server.ts &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --retry 30 --retry-delay 1 --retry-connrefused "$APP_URL/api/health/ready"
+          node --import tsx scripts/verify-restored-book.ts
 
       - name: Conservar informe, capturas y trazas
         if: always()
