@@ -100,3 +100,30 @@ it("conserva los bytes de una imagen pequeña y omite cuerpos vacíos", async ()
   );
   expect(await fetchImageBytes(src)).toEqual(new Uint8Array([1, 2, 3]));
 });
+
+it("comprueba el destino de una redirección antes de volver a descargar", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(null, { status: 302, headers: { location: "https://ejemplo.test/foto.jpg" } }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  expect(await fetchImageBytes(src)).toBeNull();
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+    src,
+    expect.objectContaining({ redirect: "manual" }),
+  );
+});
+
+it("sigue una redirección relativa dentro de la cuenta", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 301, headers: { location: "otra.jpg" } }))
+    .mockResolvedValueOnce(new Response(new Uint8Array([4])));
+  vi.stubGlobal("fetch", fetcher);
+  expect(await fetchImageBytes(src)).toEqual(new Uint8Array([4]));
+  expect(fetcher).toHaveBeenLastCalledWith(
+    new URL("otra.jpg", src).href,
+    expect.objectContaining({ redirect: "manual" }),
+  );
+});
