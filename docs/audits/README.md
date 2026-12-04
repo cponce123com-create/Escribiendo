@@ -1,5 +1,9 @@
 # Índice de auditorías
 
+## Producción
+
+[Auditoría de producción del 4 de diciembre de 2026](produccion-2026-12-04.md). Incluye las correcciones aplicadas, las mediciones de exportación y los límites para ampliar la capacidad.
+
 ## Vigente para evaluación por módulos
 
 [Revisión actualizada, 2026-10-29](revision-2026-10-29.md). Puntaje 81,70/100 del árbol auditado, con distinción entre main y el PR 83 aún pendiente de integrar; incluye reproducción de la reserva de exportación y límites de la evidencia.

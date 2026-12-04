@@ -115,7 +115,7 @@ No ejecutes migraciones automáticamente en el arranque de Render Free. Un fallo
 de base durante un reinicio no debe mezclarse con el ciclo de vida del servicio
 web.
 
-El build de Render sí ejecuta `pnpm db:migrate` antes de compilar (ver
+El build de Render sí ejecuta `pnpm db:migrate` después de compilar (ver
 `render.yaml`). Un fallo de migración detiene el deploy sin tocar la instancia
 anterior. Para migraciones destructivas o irreversibles, quita ese paso del
 Build Command y sigue el flujo manual de la sección 5.
@@ -171,8 +171,9 @@ Si no usas Blueprint:
   ```bash
   npm install --global pnpm@12.14.0 --no-fund --no-audit &&
   pnpm install --frozen-lockfile --prod=false &&
-  pnpm db:generate &&
-  pnpm --filter @escribiendo/web build
+  pnpm db:guard &&
+  pnpm build &&
+  pnpm db:migrate
   ```
 
 - **Start Command:**
@@ -181,7 +182,7 @@ Si no usas Blueprint:
   pnpm --filter @escribiendo/web start
   ```
 
-- **Health Check Path:** `/api/health`
+- **Health Check Path:** `/api/health/ready`
 - **Node version:** 24.20.0 (variable `NODE_VERSION` o `.node-version`)
 
 `--prod=false` es importante: el build necesita TypeScript, Prisma CLI y
