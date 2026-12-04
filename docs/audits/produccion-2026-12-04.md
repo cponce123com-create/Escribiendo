@@ -28,3 +28,7 @@ El presupuesto del benchmark es 384 MB. El PDF dejó unos 11 MB de margen en ese
 ## Evidencia operativa y decisiones pendientes
 
 La ejecución base de E2E registró 104 pruebas aprobadas directamente, un fallo y una prueba intermitente. Verificación, geometría aislada y compilación del APK debug estaban en verde en esa revisión. Los resultados de la revisión corregida están vinculados al PR. La salud de Render, la compilación local y el análisis de dependencias responden a preguntas distintas. Para atribuir el lanzamiento se requiere identificar la versión servida tras la integración. Las cuentas de proveedores, restauración real y firma Android requieren acceso del titular.
+
+## Validación externa de archivos
+
+EPUBCheck 5.4.0 abrió el EPUB de muestra sin errores ni advertencias. LibreOffice abrió el DOCX y conservó los 21 textos esperados en tres páginas. PDF.js confirmó que las once páginas de la vista previa coincidían con el PDF. Un segundo validador de PDF fallaba porque generaba únicamente la primera sección, que ahora contiene los créditos. Se corrigió la generación de su muestra para recorrer todas las secciones y se añadió esta comprobación al flujo de CI. PDF.js leyó las cinco páginas de la muestra corregida y encontró la frase esperada. La suite local finalizó con 1274 pruebas unitarias aprobadas.

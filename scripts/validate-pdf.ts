@@ -42,8 +42,6 @@ function generarPdf(destino: string): number {
   );
   const programa = parseTrueTypeFont(fuente, "LiberationSerif-Regular");
   const modelo = documentoDePrueba();
-  const capitulo = modelo.chapters[0];
-  const bloques = capitulo?.blocks ?? [];
 
   const pdf = buildPdf({
     title: modelo.title,
@@ -58,22 +56,20 @@ function generarPdf(destino: string): number {
         name: "LiberationSerif-Regular",
       },
     ],
-    pages: [
-      {
-        widthMm: 148,
-        heightMm: 210,
-        runs: bloques
-          .filter((bloque) => bloque.kind !== "image" && bloque.kind !== "rule")
-          .map((bloque, indice) => ({
-            text: bloque.text,
-            font: "regular" as const,
-            family: "serif" as const,
-            sizePt: 11,
-            xMm: 18,
-            baselineMm: 30 + indice * 6,
-          })),
-      },
-    ],
+    pages: modelo.chapters.map((chapter) => ({
+      widthMm: 148,
+      heightMm: 210,
+      runs: chapter.blocks
+        .filter((bloque) => bloque.kind !== "image" && bloque.kind !== "rule")
+        .map((bloque, indice) => ({
+          text: bloque.text,
+          font: "regular" as const,
+          family: "serif" as const,
+          sizePt: 11,
+          xMm: 18,
+          baselineMm: 30 + indice * 6,
+        })),
+    })),
   });
 
   writeFileSync(destino, pdf.bytes);
