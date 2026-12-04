@@ -22,10 +22,10 @@ services:
       npm install --global pnpm@12.14.0 --no-fund --no-audit &&
       pnpm install --frozen-lockfile --prod=false &&
       pnpm db:guard &&
-      pnpm db:migrate &&
-      pnpm build
+      pnpm build &&
+      pnpm db:migrate
     startCommand: pnpm --filter @escribiendo/web start
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/ready
     envVars:
       - key: NODE_VERSION
         value: 24.20.0

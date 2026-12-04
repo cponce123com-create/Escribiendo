@@ -441,3 +441,19 @@
     display: none;
   }
 }
+
+.mobile-format-toggle {
+  display: none;
+}
+@media (max-width: 767px) {
+  .editorial-studio .mobile-format-toggle {
+    display: block;
+    min-height: 44px;
+    width: 100%;
+    text-align: start;
+    font-weight: 600;
+  }
+  .editorial-studio .editor-toolbar[data-expanded="false"] {
+    display: none;
+  }
+}

@@ -6,6 +6,7 @@ packages:
 # `deepmerge-ts` llega a través del CLI de Prisma y tenía un aviso de
 # agotamiento de pila (GHSA-ggr8-5vv4-36mx). Se fija la versión corregida.
 overrides:
+  effect@<3.22.1: 3.22.1
   deepmerge-ts: 8.0.0
 
 allowBuilds:

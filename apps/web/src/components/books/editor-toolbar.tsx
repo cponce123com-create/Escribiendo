@@ -3,7 +3,7 @@
 import { StudioIcon } from "./studio-icon";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { blockStyleValue, isApplePlatform, type BlockStyleValue } from "./editor-toolbar-state";
 
 interface EditorToolbarProps {
@@ -125,6 +125,8 @@ export function EditorToolbar({
   onImage,
   onProofread,
 }: EditorToolbarProps) {
+  const toolbarId = useId();
+  const [expanded, setExpanded] = useState(false);
   const estado = useEditorState({
     editor,
     selector: ({ editor: instancia }): EditorToolbarState => {
@@ -173,7 +175,22 @@ export function EditorToolbar({
 
   return (
     <div className="editor-toolbar-wrap">
-      <div className="editor-toolbar" role="toolbar" aria-label="Formato del manuscrito">
+      <button
+        type="button"
+        className="mobile-format-toggle"
+        aria-controls={toolbarId}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        Formato del manuscrito
+      </button>
+      <div
+        id={toolbarId}
+        data-expanded={expanded}
+        className="editor-toolbar"
+        role="toolbar"
+        aria-label="Formato del manuscrito"
+      >
         <div className="editor-toolbar__group" role="group" aria-label="Estilo del bloque">
           <label className="sr-only" htmlFor="editor-block-style">
             Estilo del bloque
