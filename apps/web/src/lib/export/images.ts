@@ -37,7 +37,9 @@ export function isAllowedImageSource(src: string): boolean {
     }
 
     return (
-      url.hostname === "res.cloudinary.com" &&
+      url.origin === "https://res.cloudinary.com" &&
+      !url.username &&
+      !url.password &&
       url.pathname.startsWith(`/${config.cloudName}/image/upload/`)
     );
   } catch {
@@ -52,20 +54,23 @@ export async function fetchImageBytes(src: string): Promise<Uint8Array | null> {
 
   const controller = new AbortController();
   try {
-    const response = await fetch(src, {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
-      redirect: "follow",
-      headers: { "User-Agent": "ESCRIBIENDO/1.0" },
-    });
-
-    if (!response.ok) {
-      return null;
-    }
-
-    // Una redirección podría llevar a un host no autorizado: se comprueba la
-    // URL final, no solo la de partida.
-    if (!isAllowedImageSource(response.url)) {
-      return null;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]);
+    let url = src;
+    let response: Response;
+    for (let redirects = 0; ; redirects += 1) {
+      response = await fetch(url, {
+        signal,
+        redirect: "manual",
+        headers: { "User-Agent": "ESCRIBIENDO/1.0" },
+      });
+      if (response.ok) break;
+      await response.body?.cancel();
+      const location = response.headers.get("location");
+      if (![301, 302, 303, 307, 308].includes(response.status) || !location || redirects >= 3) {
+        return null;
+      }
+      url = new URL(location, url).href;
+      if (!isAllowedImageSource(url)) return null;
     }
 
     const declaredSize = Number(response.headers.get("content-length") ?? "0");

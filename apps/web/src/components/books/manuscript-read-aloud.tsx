@@ -19,7 +19,7 @@ export function ManuscriptReadAloud({ bookId, currentSectionId }: ManuscriptRead
         </p>
       </div>
       <Link
-        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-white"
+        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-contrast"
         href={`/books/${bookId}/reader?sectionId=${encodeURIComponent(currentSectionId)}`}
       >
         Abrir lector

@@ -63,6 +63,11 @@ jobs:
       - name: Lector externo de PDF
         run: pnpm --dir scripts/pdfjs install --frozen-lockfile
 
+      - name: Leer PDF de prueba con PDF.js
+        env:
+          PDF_VALIDATOR: node scripts/pdfjs/valida-pdf.mjs
+        run: pnpm validate:pdf
+
       - name: Correspondencia de vista previa y PDF
         run: pnpm verify:preview-pdf
 
