@@ -148,6 +148,21 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
         }
       }
     }
+    const shared = await prisma.book.create({ data: { ...bookData, title: "Libro compartido" } });
+    await Promise.all(
+      writers.slice(0, 5).map(async ({ page: editor }, index) => {
+        const section = await prisma.bookSection.create({
+          data: { bookId: shared.id, title: `Capítulo ${index + 1}`, type: "CHAPTER" },
+        });
+        await editor.goto(`/books/${shared.id}/sections/${section.id}`);
+        await editor.locator(".ProseMirror").fill("Tres palabras guardadas");
+        await editor.getByRole("button", { name: "Guardar manuscrito" }).click();
+        await expect(editor.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
+      }),
+    );
+    const totals = await prisma.book.findUniqueOrThrow({ where: { id: shared.id } });
+    expect(totals.wordCount).toBe(15);
+    expect(totals.chapterCount).toBe(5);
   } finally {
     await Promise.all(writers.map((writer) => writer.page.context().close()));
     await prisma.$disconnect();

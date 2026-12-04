@@ -2,6 +2,11 @@ name: APK del lector Android
 
 on:
   workflow_dispatch:
+    inputs:
+      signed_release:
+        description: Generar además un APK firmado para distribución
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -86,3 +91,32 @@ jobs:
           path: apps/android-reader/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Compilar y firmar APK de distribución
+        if: github.event_name == 'workflow_dispatch' && inputs.signed_release && github.ref == 'refs/heads/main'
+        working-directory: apps/android-reader/android
+        env:
+          STORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${STORE_B64:?Falta ANDROID_KEYSTORE_BASE64}" "${STORE_PASS:?Falta ANDROID_STORE_PASSWORD}" "${KEY_ALIAS:?Falta ANDROID_KEY_ALIAS}" "${KEY_PASS:?Falta ANDROID_KEY_PASSWORD}"
+          umask 077
+          keyfile=$(mktemp "$RUNNER_TEMP/escribiendo-signing.XXXXXX")
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$STORE_B64" | base64 --decode > "$keyfile"
+          ./gradlew assembleRelease --no-daemon
+          buildtools="$ANDROID_HOME/build-tools/36.0.0"
+          "$buildtools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$buildtools/apksigner" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$RUNNER_TEMP/Escribiendo-release.apk" "$RUNNER_TEMP/aligned.apk"
+          "$buildtools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/Escribiendo-release.apk"
+
+      - name: Conservar APK firmado
+        if: github.event_name == 'workflow_dispatch' && inputs.signed_release && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Escribiendo-Lector-Android-release
+          path: ${{ runner.temp }}/Escribiendo-release.apk
+          if-no-files-found: error

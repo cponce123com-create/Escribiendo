@@ -182,7 +182,7 @@ export function EditorToolbar({
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
-        Formato del manuscrito
+        {expanded ? "Ocultar formato" : "Mostrar formato"}
       </button>
       <div
         id={toolbarId}

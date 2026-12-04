@@ -86,6 +86,13 @@ test("estudio de referencia: búsqueda, paneles, notas, concentración y diseño
   await expect(page.locator("#studio-manuscript-navigation")).toBeHidden();
   await expect(page.locator("#studio-editorial-panel")).toBeHidden();
   expect((await manuscript.boundingBox())!.y).toBeLessThan(820);
+  const format = page.getByRole("button", { name: "Mostrar formato" });
+  await format.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("toolbar", { name: "Formato del manuscrito" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(format).toBeFocused();
+  await expect(page.getByRole("toolbar", { name: "Formato del manuscrito" })).toBeHidden();
   await mobilePanels.getByRole("button", { name: "Capítulos", exact: true }).click();
   await expect(page.locator("#studio-manuscript-navigation")).toBeVisible();
   await mobilePanels.getByRole("button", { name: "Capítulos", exact: true }).click();
