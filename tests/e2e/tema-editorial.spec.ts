@@ -56,8 +56,8 @@ test("tema compartido, búsqueda real, menú retráctil y guía", async ({ page 
   expect(mobileOverflow.document, JSON.stringify(mobileOverflow)).toBeLessThanOrEqual(
     mobileOverflow.viewport,
   );
-  await expect(
-    page.getByRole("heading", { name: "Tu estudio está listo para crear." }),
-  ).toBeVisible();
+  await expect(page.locator(".dashboard-hero h1")).toHaveText(
+    /Continúa tu obra|Tu historia empieza aquí/u,
+  );
   await page.screenshot({ path: info.outputPath("panel-movil.png"), fullPage: true });
 });
