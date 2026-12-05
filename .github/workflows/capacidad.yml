@@ -11,6 +11,17 @@ on:
       - "packages/database/prisma/**"
       - "packages/export-engine/src/**"
       - "scripts/verify-restored-book.ts"
+  push:
+    branches: [main]
+    paths:
+      - "tests/capacidad/**"
+      - "playwright.capacity.config.ts"
+      - ".github/workflows/capacidad.yml"
+      - "apps/web/src/lib/books/**"
+      - "apps/web/src/lib/export/**"
+      - "packages/database/prisma/**"
+      - "packages/export-engine/src/**"
+      - "scripts/verify-restored-book.ts"
   workflow_dispatch:
 
 concurrency:
