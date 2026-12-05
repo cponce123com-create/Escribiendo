@@ -4,9 +4,9 @@ import { auditar, resume } from "./support/axe";
 test("tema compartido, búsqueda real, menú retráctil y guía", async ({ page }, info) => {
   await page.setViewportSize({ width: 1672, height: 941 });
   await page.goto("/dashboard");
-  await expect(
-    page.getByRole("heading", { name: "Tu estudio está listo para crear." }),
-  ).toBeVisible();
+  await expect(page.locator(".dashboard-hero h1")).toHaveText(
+    /Continúa tu obra|Tu historia empieza aquí/u,
+  );
   // The shortcut is advertised only after its listener is active.
   const search = page.getByRole("searchbox", { name: "Buscar en la biblioteca" });
   await expect(search).toHaveAttribute("aria-keyshortcuts", "Control+k Meta+k");
@@ -56,8 +56,8 @@ test("tema compartido, búsqueda real, menú retráctil y guía", async ({ page 
   expect(mobileOverflow.document, JSON.stringify(mobileOverflow)).toBeLessThanOrEqual(
     mobileOverflow.viewport,
   );
-  await expect(
-    page.getByRole("heading", { name: "Tu estudio está listo para crear." }),
-  ).toBeVisible();
+  await expect(page.locator(".dashboard-hero h1")).toHaveText(
+    /Continúa tu obra|Tu historia empieza aquí/u,
+  );
   await page.screenshot({ path: info.outputPath("panel-movil.png"), fullPage: true });
 });

@@ -3,6 +3,7 @@ import { Dashboard } from "@/components/dashboard/dashboard";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
 import { prisma } from "@/lib/db";
+import { getBookCovers } from "@/lib/books/covers";
 import { getWorkspaceActivityDays, getWorkspaceStats } from "@/lib/writing/goals";
 import { dashboardWeek, dashboardWritingActivity, dashboardYearProgress } from "@/lib/ui/dashboard";
 import { auditActionLabel, BOOK_STATUS_LABELS, formatDateTime } from "@/lib/ui/format";
@@ -30,6 +31,7 @@ export default async function DashboardPage() {
         status: true,
         wordCount: true,
         chapterCount: true,
+        targetWordCount: true,
         updatedAt: true,
       },
     }),
@@ -43,10 +45,25 @@ export default async function DashboardPage() {
     getWorkspaceStats(session, 7),
     getWorkspaceActivityDays(session),
   ]);
+  const [latestSection, covers] = await Promise.all([
+    books[0]
+      ? prisma.bookSection.findFirst({
+          where: { bookId: books[0].id, deletedAt: null },
+          orderBy: { updatedAt: "desc" },
+          select: { id: true, title: true },
+        })
+      : null,
+    getBookCovers(
+      session,
+      books.map((book) => book.id),
+    ),
+  ]);
   return (
     <Dashboard
       name={session.user.name}
       canCreate={canPerform(session.workspace.role, "book:create")}
+      canEdit={canPerform(session.workspace.role, "section:update")}
+      continueSection={latestSection}
       totals={{
         books: aggregate._count._all,
         words: aggregate._sum.wordCount ?? 0,
@@ -55,6 +72,7 @@ export default async function DashboardPage() {
       }}
       books={books.map((book) => ({
         ...book,
+        cover: covers.get(book.id) ?? null,
         status: BOOK_STATUS_LABELS[book.status] ?? book.status,
         updated: formatDateTime(book.updatedAt),
       }))}

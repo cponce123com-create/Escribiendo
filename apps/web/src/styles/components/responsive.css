@@ -72,6 +72,19 @@
   .dashboard-hero::after {
     background: color-mix(in srgb, var(--surface) 88%, transparent);
   }
+  .dashboard-hero--active {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-hero--active::after {
+    display: none;
+  }
+  .dashboard-featured-cover {
+    display: none;
+  }
+  .dashboard-hero-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
   .dashboard-mobile-actions {
     display: block;
   }
