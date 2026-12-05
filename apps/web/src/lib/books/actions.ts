@@ -474,6 +474,7 @@ export async function createSectionAction(
           parentId: resolvedParentId,
           type: type.data,
           title: parsedTitle.data,
+          content: { type: "doc", content: [{ type: "paragraph" }] },
           sortOrder: (last?.sortOrder ?? -1) + 1,
         },
         select: { id: true },

@@ -2,7 +2,11 @@ import "server-only";
 import { editorialOrder } from "@/lib/books/reading-order";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
-import { parseTiptapDocument, type TiptapDocument } from "@escribiendo/book-schema";
+import {
+  emptyTiptapDocument,
+  parseTiptapDocument,
+  type TiptapDocument,
+} from "@escribiendo/book-schema";
 import {
   runsToText,
   type EditorialImage,
@@ -77,6 +81,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Older blank sections were persisted as `{}` by the database default. */
+function storedDocument(value: unknown): TiptapDocument {
+  return parseTiptapDocument(
+    isRecord(value) && Object.keys(value).length === 0 ? emptyTiptapDocument : value,
+  );
+}
+
 /** Versiones de las secciones de un libro, en orden de lectura. */
 export async function currentSectionVersions(
   session: SessionContext,
@@ -133,7 +144,7 @@ function toSectionSnapshot(section: SectionSnapshot): SectionSnapshot {
     id: section.id,
     parentId: section.parentId ?? null,
     version: section.version,
-    content: parseTiptapDocument(section.content),
+    content: storedDocument(section.content),
     title: section.title,
     type: section.type,
     startOnOddPage: section.startOnOddPage,
@@ -200,7 +211,7 @@ export function readSectionSnapshot(value: unknown): SectionSnapshot[] | null {
       ...(entry.parentId === null || typeof entry.parentId === "string"
         ? { parentId: entry.parentId }
         : {}),
-      ...("content" in entry ? { content: parseTiptapDocument(entry.content) } : {}),
+      ...("content" in entry ? { content: storedDocument(entry.content) } : {}),
       id,
       version,
       title,
@@ -403,7 +414,7 @@ export async function loadManuscriptFromSnapshot(
   if (snapshot.every((section) => section.content !== undefined)) {
     return snapshot.map((section) => ({
       ...section,
-      content: parseTiptapDocument(section.content),
+      content: storedDocument(section.content),
     }));
   }
 
@@ -568,7 +579,7 @@ export function sectionToBlocks(
   let document: TiptapDocument;
 
   try {
-    document = parseTiptapDocument(section.content);
+    document = storedDocument(section.content);
   } catch {
     throw new Error(
       `La sección «${section.title}» contiene un documento inválido y no se puede exportar.`,
