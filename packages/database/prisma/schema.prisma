@@ -311,7 +311,7 @@ model BookSection {
   parentId          String?     @db.Uuid
   type              SectionType
   title             String      @db.VarChar(300)
-  content           Json        @default("{}")
+  content           Json        @default("{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}")
   wordCount         Int         @default(0)
   version           Int         @default(1)
   sortOrder         Int         @default(0)

@@ -508,7 +508,11 @@ describe("books actions", () => {
 
       expect(mockPrisma.bookSection.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ bookId: ids.book, type: "CHAPTER" }),
+          data: expect.objectContaining({
+            bookId: ids.book,
+            type: "CHAPTER",
+            content: { type: "doc", content: [{ type: "paragraph" }] },
+          }),
         }),
       );
       // La ficha del libro debe ver el capítulo nuevo sin esperar al próximo
