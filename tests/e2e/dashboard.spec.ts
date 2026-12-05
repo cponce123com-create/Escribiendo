@@ -66,5 +66,6 @@ test("el dashboard móvil navega desde tarjetas y filas completas", async ({ pag
     true,
   );
   await card.getByText("Actualizado:", { exact: false }).click();
+  await expect(page).toHaveURL(/\/books\/[^/]+$/u);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 });
