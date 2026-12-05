@@ -6,6 +6,8 @@ import { Dashboard, type DashboardProps } from "./dashboard";
 const empty: DashboardProps = {
   name: "Autora",
   canCreate: false,
+  canEdit: false,
+  continueSection: null,
   totals: { books: 0, words: 0, chapters: 0, members: 1 },
   books: [],
   activity: [],
@@ -47,6 +49,8 @@ describe("panel editorial", () => {
       createElement(Dashboard, {
         ...empty,
         canCreate: true,
+        canEdit: true,
+        continueSection: { id: "capitulo-real", title: "El inicio" },
         books: [
           {
             id: "libro-real",
@@ -56,15 +60,21 @@ describe("panel editorial", () => {
             status: "Borrador",
             wordCount: 200,
             chapterCount: 1,
+            targetWordCount: 1000,
+            cover: null,
             updated: "23 oct 2026",
           },
         ],
       }),
     );
     expect(html).toContain('href="/books/libro-real"');
+    expect(html).toContain('href="/books/libro-real/sections/capitulo-real"');
     expect(html).toContain('href="/books/new"');
     expect(html).toContain("Historia real");
     expect(html).toContain("200 palabras");
+    expect(html).toContain("Última sección: El inicio");
+    expect(html).toContain('aria-label="Progreso de Historia real"');
+    expect(html).toContain('value="20"');
     expect(html.match(/href="\/books\/libro-real"/gu)).toHaveLength(2);
     expect(html).toContain('aria-label="Abrir Historia real"');
   });

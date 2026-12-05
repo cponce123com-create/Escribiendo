@@ -10,11 +10,14 @@ import {
   LayoutIcon,
 } from "@/components/icons";
 import { formatNumber } from "@/lib/ui/format";
+import { coverObjectPosition, type BookCoverSummary } from "@/lib/books/cover-shared";
 import type { DashboardWritingActivity, DashboardYearProgress } from "@/lib/ui/dashboard";
 
 export interface DashboardProps {
   name: string;
   canCreate: boolean;
+  canEdit: boolean;
+  continueSection: { id: string; title: string } | null;
   totals: { books: number; words: number; chapters: number; members: number };
   books: {
     id: string;
@@ -24,6 +27,8 @@ export interface DashboardProps {
     status: string;
     wordCount: number;
     chapterCount: number;
+    targetWordCount: number | null;
+    cover: BookCoverSummary | null;
     updated: string;
   }[];
   activity: { id: string; label: string; detail: string }[];
@@ -35,6 +40,8 @@ export interface DashboardProps {
 export function Dashboard({
   name,
   canCreate,
+  canEdit,
+  continueSection,
   totals,
   books,
   activity,
@@ -43,6 +50,15 @@ export function Dashboard({
   yearProgress,
 }: DashboardProps) {
   const activeDays = week.filter((day) => day.words > 0).length;
+  const featured = books[0];
+  const continueHref = featured
+    ? continueSection
+      ? `/books/${featured.id}/sections/${continueSection.id}`
+      : `/books/${featured.id}`
+    : "/books";
+  const progress = featured?.targetWordCount
+    ? Math.min(100, Math.round((featured.wordCount / featured.targetWordCount) * 100))
+    : null;
   const yearPercent = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(
     yearProgress.percent,
   );
@@ -79,29 +95,154 @@ export function Dashboard({
   return (
     <div className="dashboard-grid">
       <div className="dashboard-primary">
-        <section className="panel dashboard-hero">
+        <section className={`panel dashboard-hero ${featured ? "dashboard-hero--active" : ""}`}>
           <div className="dashboard-hero-copy">
-            <p className="eyebrow">Panel del estudio</p>
-            <h1>Tu estudio está listo para crear.</h1>
-            <p>
-              Bienvenido/a, {name}. Un espacio para tus ideas, tus historias y todo lo que está por
-              venir.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              {canCreate && (
+            <p className="eyebrow">Tu estudio · {name}</p>
+            <h1>{featured ? "Continúa tu obra" : "Tu historia empieza aquí"}</h1>
+            {featured ? (
+              <>
+                <h2 className="dashboard-featured-title">{featured.title}</h2>
+                <p className="dashboard-featured-chapter">
+                  {continueSection
+                    ? `Última sección: ${continueSection.title}`
+                    : "Prepara tu primer capítulo"}
+                </p>
+                <p className="dashboard-featured-meta">
+                  {formatNumber(featured.wordCount)} palabras · {featured.chapterCount} capítulos ·
+                  Actualizado: {featured.updated}
+                </p>
+                {progress !== null && (
+                  <div className="dashboard-featured-progress">
+                    <div className="dashboard-featured-progress-label">
+                      <span>Objetivo de escritura</span>
+                      <span>{progress}%</span>
+                    </div>
+                    <progress
+                      max={100}
+                      value={progress}
+                      aria-label={`Progreso de ${featured.title}`}
+                    >
+                      {progress}%
+                    </progress>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p>Reúne tus capítulos, ideas y notas en un espacio para escribir a tu ritmo.</p>
+            )}
+            <div className="dashboard-hero-actions">
+              {featured ? (
+                <Link href={continueHref} className="btn btn-primary">
+                  <PenIcon className="size-4" />
+                  {continueSection
+                    ? canEdit
+                      ? "Continuar escribiendo"
+                      : "Abrir sección"
+                    : "Abrir libro"}
+                </Link>
+              ) : canCreate ? (
                 <Link href="/books/new" className="btn btn-primary">
-                  <StudioIcon name="plus" className="size-4" /> Nuevo libro
+                  <StudioIcon name="plus" className="size-4" /> Crear mi primer libro
+                </Link>
+              ) : (
+                <Link href="/books" className="btn btn-primary">
+                  Explorar biblioteca
                 </Link>
               )}
-              <Link
-                href={books[0] ? `/books/${books[0].id}` : "/books"}
-                className="btn btn-secondary"
-              >
-                <PenIcon className="size-4" />
-                {books[0] ? "Continuar escribiendo" : "Explorar biblioteca"}
-              </Link>
+              {featured && (
+                <Link href={`/books/${featured.id}`} className="btn btn-secondary">
+                  Ver libro
+                </Link>
+              )}
+              {featured && canCreate && (
+                <Link href="/books/new" className="dashboard-hero-new">
+                  Nuevo libro <ArrowRightIcon />
+                </Link>
+              )}
             </div>
           </div>
+          {featured && (
+            <div className="dashboard-featured-cover" aria-hidden="true">
+              {featured.cover ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={featured.cover.url}
+                  alt=""
+                  style={{ objectPosition: coverObjectPosition(featured.cover.crop) }}
+                />
+              ) : (
+                <>
+                  <BookIcon />
+                  <span>{featured.title}</span>
+                  <small>ESCRIBIENDO</small>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+        <section className="panel dashboard-books" aria-labelledby="recent-books">
+          <div className="dashboard-panel-heading">
+            <h2 id="recent-books">
+              <BookIcon /> Manuscritos recientes
+            </h2>
+            <Link href="/books">
+              Ver biblioteca <ArrowRightIcon />
+            </Link>
+          </div>
+          {books.length === 0 ? (
+            <div className="dashboard-empty">
+              <BookIcon className="mx-auto size-9 text-accent" />
+              <h3>Tu próxima historia empieza aquí.</h3>
+              <p>Crea tu primer libro para reunir capítulos, notas e ideas.</p>
+            </div>
+          ) : (
+            books.map((book, index) => (
+              <Link
+                key={book.id}
+                href={`/books/${book.id}`}
+                className="dashboard-book"
+                aria-label={`Abrir ${book.title}`}
+              >
+                <span className={`dashboard-book-cover dashboard-book-cover-${index}`}>
+                  {book.cover ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={book.cover.url}
+                      alt=""
+                      style={{ objectPosition: coverObjectPosition(book.cover.crop) }}
+                    />
+                  ) : (
+                    <>
+                      <BookIcon />
+                      <span>{book.title}</span>
+                    </>
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="dashboard-book-title">{book.title}</h3>
+                    <span className="dashboard-badge">{book.status}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-muted">{book.subtitle ?? "Manuscrito"}</p>
+                  {book.description && (
+                    <p className="mt-2 line-clamp-2 text-sm text-ink-soft">{book.description}</p>
+                  )}
+                  <p className="mt-3 text-xs text-ink-muted">
+                    {formatNumber(book.wordCount)} palabras · {book.chapterCount} capítulos
+                  </p>
+                  <p className="mt-1 text-xs text-ink-muted">Actualizado: {book.updated}</p>
+                </div>
+                <span className="btn btn-secondary btn-sm dashboard-book-cta" aria-hidden="true">
+                  Continuar <ArrowRightIcon className="size-3.5" />
+                </span>
+              </Link>
+            ))
+          )}
+          {canCreate && (
+            <Link href="/books/new" className="dashboard-create">
+              <StudioIcon name="plus" className="size-4" /> Crear un nuevo libro
+            </Link>
+          )}
         </section>
         <section className="panel dashboard-mobile-actions p-5" aria-label="Accesos rápidos">
           <h2 className="dashboard-small-title">¿Qué quieres hacer?</h2>
@@ -151,59 +292,6 @@ export function Dashboard({
               </div>
             </Link>
           ))}
-        </section>
-        <section className="panel dashboard-books" aria-labelledby="recent-books">
-          <div className="dashboard-panel-heading">
-            <h2 id="recent-books">
-              <BookIcon /> Manuscritos recientes
-            </h2>
-            <Link href="/books">
-              Ver biblioteca <ArrowRightIcon />
-            </Link>
-          </div>
-          {books.length === 0 ? (
-            <div className="dashboard-empty">
-              <BookIcon className="mx-auto size-9 text-accent" />
-              <h3>Tu próxima historia empieza aquí.</h3>
-              <p>Crea tu primer libro para reunir capítulos, notas e ideas.</p>
-            </div>
-          ) : (
-            books.map((book, index) => (
-              <Link
-                key={book.id}
-                href={`/books/${book.id}`}
-                className="dashboard-book"
-                aria-label={`Abrir ${book.title}`}
-              >
-                <span className={`dashboard-book-cover dashboard-book-cover-${index}`}>
-                  <BookIcon />
-                  <span>{book.title}</span>
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="dashboard-book-title">{book.title}</h3>
-                    <span className="dashboard-badge">{book.status}</span>
-                  </div>
-                  <p className="mt-1 text-xs text-ink-muted">{book.subtitle ?? "Manuscrito"}</p>
-                  {book.description && (
-                    <p className="mt-2 line-clamp-2 text-sm text-ink-soft">{book.description}</p>
-                  )}
-                  <p className="mt-3 text-xs text-ink-muted">
-                    {formatNumber(book.wordCount)} palabras · {book.chapterCount} capítulos
-                  </p>
-                  <p className="mt-1 text-xs text-ink-muted">Actualizado: {book.updated}</p>
-                </div>
-                <span className="btn btn-secondary btn-sm dashboard-book-cta" aria-hidden="true">
-                  Continuar <ArrowRightIcon className="size-3.5" />
-                </span>
-              </Link>
-            ))
-          )}
-          {canCreate && (
-            <Link href="/books/new" className="dashboard-create">
-              <StudioIcon name="plus" className="size-4" /> Crear un nuevo libro
-            </Link>
-          )}
         </section>
         <details className="panel dashboard-year" open>
           <summary className="dashboard-year-summary">
@@ -266,17 +354,6 @@ export function Dashboard({
             </p>
           </div>
         </details>
-        <aside className="panel dashboard-tip">
-          <div className="dashboard-tip-image" aria-hidden="true" />
-          <div>
-            <p className="meta-label">Un momento para tu escritura</p>
-            <h2>Las grandes historias se escriben un día a la vez.</h2>
-            <p>Define un objetivo pequeño y reserva un momento para avanzar en tu manuscrito.</p>
-          </div>
-          <Link href="/stats" className="btn btn-secondary btn-sm">
-            Mis objetivos <ArrowRightIcon className="size-4" />
-          </Link>
-        </aside>
       </div>
       <div className="dashboard-secondary">
         <section className="panel dashboard-week">
@@ -362,20 +439,6 @@ export function Dashboard({
               </p>
             )}
           </div>
-        </section>
-        <section className="panel dashboard-progress">
-          <p className="meta-label">Tu historia, paso a paso</p>
-          <h2>{formatNumber(totals.words)} palabras</h2>
-          <p className="text-sm text-ink-soft">
-            Repartidas en {totals.chapters} capítulos de tu biblioteca.
-          </p>
-          <Link
-            href="/stats"
-            className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent"
-          >
-            Ver objetivos y progreso <ArrowRightIcon className="size-4" />
-          </Link>
-          <blockquote>“Cada página es un paso más cerca de tu libro.”</blockquote>
         </section>
       </div>
     </div>

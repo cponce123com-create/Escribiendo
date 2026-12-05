@@ -32,6 +32,24 @@ test("el dashboard móvil navega desde tarjetas y filas completas", async ({ pag
   await page.goto("/dashboard");
   const card = page.getByRole("link", { name: `Abrir ${title}` });
   await expect(card).toBeVisible();
+  const featured = page.locator(".dashboard-hero");
+  await expect(featured.getByRole("heading", { name: "Continúa tu obra" })).toBeVisible();
+  await expect(featured.getByRole("heading", { name: title })).toBeVisible();
+  await expect(featured.getByRole("link", { name: "Abrir libro" })).toHaveAttribute(
+    "href",
+    /\/books\/[^/]+$/u,
+  );
+  await featured.getByRole("link", { name: "Abrir libro" }).click();
+  await page.getByLabel("Título de la sección").fill("Primer capítulo");
+  await page.getByLabel("Tipo").selectOption("CHAPTER");
+  await page.getByRole("button", { name: "Añadir sección" }).click();
+  await expect(page.getByRole("heading", { name: "Primer capítulo" })).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(featured.getByRole("link", { name: "Continuar escribiendo" })).toHaveAttribute(
+    "href",
+    /\/books\/[^/]+\/sections\/[^/]+$/u,
+  );
+  await expect(featured.getByText("Última sección: Primer capítulo")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
