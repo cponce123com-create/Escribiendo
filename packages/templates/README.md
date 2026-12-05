@@ -9,8 +9,9 @@ y posición del folio).
 Este paquete ya contiene código. Lo que vive aquí:
 
 - `editorialTemplateConfigSchema`: la forma de una plantilla, validada con Zod.
-- `SYSTEM_TEMPLATES`: el catálogo de plantillas de sistema (Novela, Ensayo,
-  Poesía y Manual). Es un catálogo cerrado que acompaña al código.
+- `SYSTEM_TEMPLATES`: el catálogo de plantillas de sistema (Novela, Novela
+  clásica · Auvernia, Ensayo, Poesía y Manual). Es un catálogo cerrado que
+  acompaña al código.
 - `withTemplateDefaults`: completa una configuración guardada con los valores
   por defecto, de modo que una plantilla escrita antes de una versión nueva
   siga funcionando.
@@ -26,6 +27,14 @@ previa y la exportación: quien escribe solo elige la plantilla.
 sistema o la geometría neutra (`DEFAULT_TEMPLATE_PAGE_PRESET`) para una
 plantilla propia. Las plantillas propias no tienen un preset asociado en el
 código y reciben esa geometría neutra.
+
+La plantilla `novela-auvernia` toma como referencia la caja de lectura de
+_El Silencio de la Auvernia_: 150 × 210 mm, márgenes alternos 25/19 mm,
+cuerpo serif 11,3 pt con interlineado 1,13, guionado, primera línea sangrada
+y folio centrado. Usa la fuente serif abierta disponible en la aplicación;
+no incrusta la fuente comercial del documento de referencia. El preset
+estructural del mismo nombre configura portadilla, título, créditos e índice;
+las materias sin contenido se mantienen opcionales.
 
 ## Plantillas de sistema y propias
 
