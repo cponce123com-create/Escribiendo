@@ -17,7 +17,7 @@ import { registerVarcharColumns, acceptVarcharExpansion } from "./lib/migration-
 const migrationsDir = path.resolve("packages/database/prisma/migrations");
 
 const DESTRUCTIVE =
-  /\b(DROP\s+(TABLE|COLUMN|CONSTRAINT|INDEX|TYPE)|TRUNCATE|ALTER\s+COLUMN[^;]*\bTYPE\b|DELETE\s+FROM)\b/iu;
+  /\b(DROP\s+(TABLE|COLUMN|CONSTRAINT|INDEX|TYPE)|TRUNCATE|ALTER\s+COLUMN\s+(?:"[^"]+"|\w+)\s+(?:(?:SET\s+DATA\s+)?TYPE)\b|DELETE\s+FROM)\b/iu;
 
 const allow = process.env.ALLOW_DESTRUCTIVE_MIGRATIONS === "1";
 

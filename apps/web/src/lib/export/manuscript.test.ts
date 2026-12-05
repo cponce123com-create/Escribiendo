@@ -191,6 +191,23 @@ describe("manuscrito de exportación", () => {
   });
 
   describe("loadManuscriptForJob", () => {
+    it("exports a legacy blank section and preserves invalid nonempty content as an error", async () => {
+      mockPrisma.bookSection.findMany.mockResolvedValue([
+        { ...section({ content: {} }), sortOrder: 0 },
+      ]);
+      const snapshots = await currentSectionSnapshots(session, "book-1");
+      expect(snapshots[0]?.content).toEqual({
+        type: "doc",
+        content: [{ type: "paragraph" }],
+      });
+      expect((await loadManuscriptFromSnapshot(session, "book-1", snapshots))[0]?.content).toEqual(
+        snapshots[0]?.content,
+      );
+      mockPrisma.bookSection.findMany.mockResolvedValue([
+        { ...section({ content: { type: "paragraph" } }), sortOrder: 0 },
+      ]);
+      await expect(currentSectionSnapshots(session, "book-1")).rejects.toThrow();
+    });
     it("usa la instantánea completa cuando existe", async () => {
       mockPrisma.bookSection.findMany.mockResolvedValue([{ id: "s1", version: 1, content: {} }]);
 
