@@ -74,6 +74,14 @@ describe("resolución de la estructura editorial", () => {
   it("el preset académico pide índice detallado", () => {
     expect(getEditorialPreset("ensayo-academico").tocDepth).toBe("chapters-h1-h2");
   });
+
+  it("Auvernia ofrece un índice y evita preliminares sin contenido obligatorio", () => {
+    const preset = getEditorialPreset("novela-auvernia");
+    expect(preset.templateSlug).toBe("novela-auvernia");
+    const structure = resolveEditorialStructure({ preset: preset.slug });
+    expect(structure.front.find((slot) => slot.kind === "TABLE_OF_CONTENTS")?.enabled).toBe(true);
+    expect(structure.front.find((slot) => slot.kind === "DEDICATION")?.enabled).toBe(false);
+  });
 });
 
 describe("auditoría de la estructura", () => {

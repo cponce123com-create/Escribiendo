@@ -184,6 +184,51 @@ const NOVELA: EditorialTemplateConfig = {
   firstParagraphNoIndent: true,
 };
 
+/** Maqueta de lectura inspirada en el formato 150 × 210 mm de Auvernia. */
+const NOVELA_AUVERNIA: EditorialTemplateConfig = {
+  typography: {
+    ...DEFAULT_TYPOGRAPHY_CONFIG,
+    body: {
+      ...DEFAULT_TYPOGRAPHY_CONFIG.body,
+      fontSizePt: 11.3,
+      lineHeight: 1.13,
+      alignment: "justify",
+      firstLineIndentMm: 5,
+      hyphenation: true,
+    },
+    firstParagraph: {
+      ...DEFAULT_TYPOGRAPHY_CONFIG.firstParagraph,
+      fontSizePt: 11.3,
+      lineHeight: 1.13,
+      alignment: "justify",
+      hyphenation: true,
+    },
+    heading1: {
+      ...DEFAULT_TYPOGRAPHY_CONFIG.heading1,
+      fontSizePt: 15.8,
+      lineHeight: 1.2,
+      spaceBeforePt: 42,
+      spaceAfterPt: 20,
+      alignment: "center",
+    },
+    heading2: {
+      ...DEFAULT_TYPOGRAPHY_CONFIG.heading2,
+      fontSizePt: 13,
+      alignment: "center",
+    },
+    widowOrphan: { minLinesAtBottom: 2, minLinesAtTop: 2 },
+    firstParagraphNoIndent: true,
+    bodyFirstLineIndentMm: 5,
+  },
+  runningHead: { verso: "", recto: "" },
+  folioPosition: "bottomCenter",
+  pageNumbering: "arabic",
+  chapterStartsRecto: false,
+  showPageNumbers: true,
+  firstLineIndentMm: 5,
+  firstParagraphNoIndent: true,
+};
+
 const ENSAYO: EditorialTemplateConfig = {
   typography: {
     ...DEFAULT_TYPOGRAPHY_CONFIG,
@@ -314,6 +359,23 @@ const NOVELA_PAGE: TemplatePagePreset = {
   chapterStartsRecto: true,
 };
 
+const NOVELA_AUVERNIA_PAGE: TemplatePagePreset = {
+  format: "CUSTOM",
+  pageWidthMm: 150,
+  pageHeightMm: 210,
+  marginTopMm: 22,
+  marginBottomMm: 19,
+  marginInnerMm: 25,
+  marginOuterMm: 19,
+  gutterMm: 0,
+  bleedMm: 0,
+  headerDistanceMm: 10,
+  footerDistanceMm: 10,
+  mirrorMargins: true,
+  showPageNumbers: true,
+  chapterStartsRecto: false,
+};
+
 const ENSAYO_PAGE: TemplatePagePreset = {
   format: "A5",
   pageWidthMm: A5.widthMm,
@@ -381,6 +443,14 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplate[] = [
       "Cuerpo de 11 pt con interlineado amplio, sangría de primera línea y capítulos en página par.",
     config: NOVELA,
     page: NOVELA_PAGE,
+  },
+  {
+    slug: "novela-auvernia",
+    name: "Novela clásica · Auvernia",
+    description:
+      "Formato 150 × 210 mm, composición compacta justificada, párrafos sangrados y folio centrado. Inspirada en El Silencio de la Auvernia.",
+    config: NOVELA_AUVERNIA,
+    page: NOVELA_AUVERNIA_PAGE,
   },
   {
     slug: "ensayo",

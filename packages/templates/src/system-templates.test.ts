@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { validateLayoutGeometry } from "@escribiendo/editorial-engine";
+import { paginate, validateLayoutGeometry } from "@escribiendo/editorial-engine";
 import {
   DEFAULT_TEMPLATE_PAGE_PRESET,
   SYSTEM_TEMPLATES,
+  getSystemTemplate,
   templatePagePreset,
 } from "./system-templates";
 
@@ -37,6 +38,44 @@ describe("geometría predeterminada de las plantillas", () => {
       mirrorMargins: true,
       chapterStartsRecto: true,
     });
+  });
+
+  it("Auvernia reproduce la caja de lectura sin hojas en blanco entre capítulos", () => {
+    const template = getSystemTemplate("novela-auvernia")!;
+    expect(template.page).toMatchObject({
+      format: "CUSTOM",
+      pageWidthMm: 150,
+      pageHeightMm: 210,
+      marginTopMm: 22,
+      marginBottomMm: 19,
+      marginInnerMm: 25,
+      marginOuterMm: 19,
+      chapterStartsRecto: false,
+    });
+    expect(template.config.typography.body).toMatchObject({
+      fontSizePt: 11.3,
+      lineHeight: 1.13,
+      alignment: "justify",
+      firstLineIndentMm: 5,
+      hyphenation: true,
+    });
+    expect(template.config.folioPosition).toBe("bottomCenter");
+
+    const pages = paginate(
+      [
+        { id: "titulo-1", kind: "chapterTitle", text: "Prólogo", startsChapter: true },
+        { id: "parrafo-1", kind: "body", text: "Un primer párrafo breve.", firstOfSection: true },
+        { id: "parrafo-2", kind: "body", text: "El segundo párrafo tiene sangría." },
+        { id: "titulo-2", kind: "chapterTitle", text: "Capítulo 1", startsChapter: true },
+        { id: "parrafo-3", kind: "body", text: "La historia continúa.", firstOfSection: true },
+      ],
+      template.page,
+      template.config.typography,
+    ).pages;
+    expect(pages).toHaveLength(2);
+    expect(pages.every((page) => !page.blank)).toBe(true);
+    expect(pages[0]?.blocks.find((block) => block.id === "parrafo-1")?.firstLineIndentMm).toBe(0);
+    expect(pages[0]?.blocks.find((block) => block.id === "parrafo-2")?.firstLineIndentMm).toBe(5);
   });
 
   it("las plantillas propias reciben la geometría neutra", () => {
