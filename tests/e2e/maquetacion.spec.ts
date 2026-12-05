@@ -63,7 +63,8 @@ test.describe("Maquetación", () => {
     await openLayout(page);
 
     await expect(page.getByRole("heading", { name: "Elige una plantilla" })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /Novela/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /^Novela del sistema/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /^Novela clásica · Auvernia/ })).toBeVisible();
     await expect(page.getByText("Márgenes (sup./inf./int./ext.): 20/20/18/14 mm")).toBeVisible();
     await expect(page.getByRole("button", { name: "Aplicar plantilla" })).toBeVisible();
 
@@ -145,7 +146,7 @@ test.describe("Maquetación", () => {
   test("se aplica la plantilla al libro", async ({ page }) => {
     await openLayout(page);
 
-    await page.getByRole("radio", { name: /Novela/ }).check();
+    await page.getByRole("radio", { name: /^Novela del sistema/ }).check();
     await page.getByRole("button", { name: "Aplicar plantilla" }).click();
 
     await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
