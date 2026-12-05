@@ -115,7 +115,7 @@ test("la guía conserva títulos, usa solo contexto anterior aprobado y detecta 
   await dialog.getByRole("button", { name: "Cerrar diálogo" }).click();
   const manuscript = await prisma.bookSection.findUniqueOrThrow({ where: { id: secondId } });
   expect(manuscript.version).toBe(1);
-  expect(manuscript.content).toEqual({});
+  expect(manuscript.content).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("planificacion-ia-movil.png"), fullPage: true });
