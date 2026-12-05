@@ -111,6 +111,10 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
                 writers.slice(0, count).map(async (writer) => {
                   const value = `Manuscrito ${randomUUID()}`;
                   await writer.page.locator(".ProseMirror").fill(value);
+                  await expect(writer.page.locator(".manuscript-editor")).toHaveAttribute(
+                    "data-dirty",
+                    "true",
+                  );
                   const before = performance.now();
                   await writer.page.getByRole("button", { name: "Guardar manuscrito" }).click();
                   await expect(writer.page.locator(".manuscript-editor")).toHaveAttribute(
