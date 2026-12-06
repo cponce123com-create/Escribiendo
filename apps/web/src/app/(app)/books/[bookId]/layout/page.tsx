@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditionSelector } from "@/components/layout/edition-selector";
+import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { ProfileList } from "@/components/layout/profile-list";
 import { PageDecorationForm } from "@/components/layout/page-decoration-form";
 import { decorationFromSettings } from "@/lib/layout/decoration";
@@ -59,9 +60,6 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
             {book.title}
           </Link>
         </p>
-        <Link className="button button-secondary" href={`/books/${book.id}/edicion`}>
-          Página legal e índice
-        </Link>
         <h1 className="font-serif text-[clamp(1.8rem,3.5vw,2.6rem)] leading-[1.05] text-ink">
           Maquetación
         </h1>
@@ -69,7 +67,17 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
           Elige la plantilla editorial del libro. Cada plantilla trae su geometría y su tipografía
           predeterminadas: tamaño de página, márgenes, cuerpo y control de viudas y huérfanas.
         </p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Link className="btn btn-secondary" href={`/books/${book.id}/edicion`}>
+            Página legal e índice
+          </Link>
+          <Link className="btn btn-primary" href={`/books/${book.id}/export`}>
+            Siguiente: exportar →
+          </Link>
+        </div>
       </header>
+
+      <BookFlowNav bookId={book.id} current="layout" />
 
       {mensaje ? (
         <p className="alert alert-success" role="status">

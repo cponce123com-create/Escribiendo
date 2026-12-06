@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DiagnosticsPanel } from "@/components/layout/diagnostics-panel";
 import { PaginatedPreview } from "@/components/layout/paginated-preview";
+import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
 import { getBook } from "@/lib/books/queries";
 import { buildPreview } from "@/lib/layout/preview";
@@ -31,6 +32,7 @@ export default async function BookPreviewPage({ params }: BookPreviewPageProps) 
   if (!preview) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
+        <BookFlowNav bookId={book.id} current="layout" />
         <h1 className="font-serif text-3xl text-ink">Todavía no hay maqueta</h1>
         <p className="text-sm leading-relaxed text-ink-soft">
           Para ver la vista previa paginada hace falta elegir una plantilla en la maquetación. La
@@ -77,7 +79,17 @@ export default async function BookPreviewPage({ params }: BookPreviewPageProps) 
           </Link>
           .
         </p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Link className="btn btn-secondary" href={`/books/${book.id}/layout`}>
+            Ajustar maquetación
+          </Link>
+          <Link className="btn btn-primary" href={`/books/${book.id}/export`}>
+            Siguiente: exportar →
+          </Link>
+        </div>
       </header>
+
+      <BookFlowNav bookId={book.id} current="layout" />
 
       <section className="panel p-6" aria-label="diagnóstico de composición">
         <p className="meta-label">Diagnóstico</p>

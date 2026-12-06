@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExportPanel } from "@/components/export/export-panel";
+import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
 import { getBook } from "@/lib/books/queries";
@@ -64,10 +65,14 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
           Exportación
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Los archivos se generan en el momento, a partir de las versiones del manuscrito que hay en
-          el libro. No hay ningún proceso permanente que los produzca: por eso la cola no necesita
-          un worker y funciona en un plan gratuito.
+          Último paso: comprueba la maqueta y elige el formato del archivo final.
         </p>
+        <Link
+          className="btn btn-secondary"
+          href={`/books/${book.id}/${edition?.profile ? "preview" : "layout"}`}
+        >
+          {edition?.profile ? "← Revisar vista previa" : "Configurar maquetación"}
+        </Link>
         {edition?.profile ? (
           <p className="text-xs text-ink-muted">
             {edition.template
@@ -81,6 +86,8 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
           </p>
         )}
       </header>
+
+      <BookFlowNav bookId={book.id} current="export" />
 
       <section className="panel p-6" aria-label="generar archivo">
         <p className="meta-label">Generar</p>

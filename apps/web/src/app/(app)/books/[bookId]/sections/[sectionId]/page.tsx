@@ -186,12 +186,12 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
               <details className="studio-hero-menu">
                 <summary aria-label="Más acciones del libro">•••</summary>
                 <nav>
-                  <Link href={`/books/${bookId}/analysis`}>Análisis editorial</Link>
-                  <Link href={`/books/${bookId}/preview`}>Vista previa</Link>
-                  <Link href={`/books/${bookId}/layout`}>Maquetación</Link>
+                  <Link href={`/books/${bookId}`}>Libro y herramientas</Link>
+                  <Link href={`/books/${bookId}/laboratorio`}>Editar y revisar</Link>
                   <Link href={editorialGalleryHref(bookId, "legal")}>Página legal e índice</Link>
+                  <Link href={`/books/${bookId}/layout`}>Maquetación</Link>
+                  <Link href={`/books/${bookId}/preview`}>Vista previa</Link>
                   <Link href={`/books/${bookId}/export`}>Exportar libro</Link>
-                  <Link href={`/books/${bookId}`}>Gestionar secciones</Link>
                 </nav>
               </details>
             </div>

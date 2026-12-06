@@ -23,7 +23,7 @@ async function openLayout(page: Page): Promise<void> {
   await page.goto("/books");
   await page.getByRole("link", { name: BOOK_TITLE }).click();
   await page
-    .getByRole("navigation", { name: "Acciones del libro" })
+    .getByRole("navigation", { name: "Etapas del libro" })
     .getByRole("link", { name: "Maquetación" })
     .click();
   await expect(page.getByRole("heading", { name: "Maquetación" })).toBeVisible();
@@ -177,6 +177,10 @@ test.describe("Maquetación", () => {
     // Las fuentes están en el repositorio: la vista previa debe usar las
     // métricas reales, no el modelo aproximado de anchos medios.
     await expect(page.getByText(/métricas reales de la fuente/)).toBeVisible();
+    await page.getByRole("link", { name: "Siguiente: exportar" }).click();
+    await expect(page.getByRole("heading", { name: "Exportación" })).toBeVisible();
+    await page.getByRole("link", { name: "Revisar vista previa" }).click();
+    await expect(page.getByRole("heading", { name: "Vista previa paginada" })).toBeVisible();
   });
 
   test("la vista previa no esconde el final del capítulo anterior", async ({ page }) => {

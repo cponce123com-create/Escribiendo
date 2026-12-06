@@ -255,7 +255,7 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
                   <div className="mt-4 flex justify-end border-t border-line pt-4">
                     <div className="flex flex-wrap items-center gap-3">
                       <Link className="btn btn-primary" href={`/books/${book.id}`}>
-                        Continuar escribiendo
+                        Abrir libro
                       </Link>
                       <DeleteBookButton bookId={book.id} title={book.title} />
                     </div>
@@ -263,7 +263,7 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
                 ) : (
                   <div className="mt-4 flex justify-end border-t border-line pt-4">
                     <Link className="btn btn-secondary" href={`/books/${book.id}`}>
-                      Continuar escribiendo
+                      Abrir libro
                     </Link>
                   </div>
                 )}
