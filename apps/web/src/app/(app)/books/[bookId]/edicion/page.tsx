@@ -24,6 +24,7 @@ import { loadBookMatter } from "@/lib/editorial/book-matter";
 import { buildLegalMatterPreview, loadPreviewSections } from "@/lib/layout/preview";
 import { LEGAL_TEMPLATE_CATALOG, buildLegalPage } from "@escribiendo/templates";
 import { LegalTemplateGallery } from "@/components/layout/legal-template-gallery";
+import { BookFlowNav } from "@/components/books/book-flow-nav";
 
 export default async function EditionMatterPage({
   params,
@@ -100,11 +101,8 @@ export default async function EditionMatterPage({
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       <header className="space-y-3">
-        <Link href={`/books/${bookId}/layout`} className="text-sm underline">
-          Volver a Maquetación
-        </Link>
         <Link
-          className="ml-4 text-sm underline"
+          className="text-sm underline"
           href={
             manuscriptSection
               ? `/books/${bookId}/sections/${manuscriptSection.id}`
@@ -118,7 +116,11 @@ export default async function EditionMatterPage({
           Elige con los datos reales de «{book.title}». La hoja usa la misma composición que la
           vista previa y el PDF.
         </p>
+        <Link className="btn btn-primary" href={`/books/${bookId}/layout`}>
+          Siguiente: maquetación →
+        </Link>
       </header>
+      <BookFlowNav bookId={bookId} current="layout" />
       {legacyMatter ? (
         <aside className="alert space-y-2" role="status">
           <p>

@@ -7,6 +7,7 @@ import { getBook, getSectionTree } from "@/lib/books/queries";
 import { flattenSectionTree } from "@/lib/books/section-tree";
 import { laboratoryTools } from "@/lib/books/laboratory-navigation";
 import { prisma } from "@/lib/db";
+import { BookFlowNav } from "@/components/books/book-flow-nav";
 
 export const metadata = { title: "Laboratorio Editorial" };
 export default async function LaboratoryPage({
@@ -66,6 +67,10 @@ export default async function LaboratoryPage({
           </Link>
         </div>
       </header>
+      <BookFlowNav bookId={bookId} current="edit" />
+      <Link className="btn btn-primary" href={`/books/${bookId}/layout`}>
+        Siguiente: maquetación →
+      </Link>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Resumen del manuscrito">
         {[
           ["Palabras guardadas", book.wordCount],

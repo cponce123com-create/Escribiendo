@@ -70,6 +70,11 @@ it("renders one metadata action, a cover placeholder, a writing action and actua
   expect(html.match(/Editar metadatos/g)).toHaveLength(1);
   expect(html).toContain("Agregar portada");
   expect(html).toContain("Continuar escribiendo");
+  expect(html).toContain('aria-label="Etapas del libro"');
+  expect(html).toContain('href="/books/book/export"');
+  expect(html).toContain("Siguiente: editar y revisar");
+  expect(html).toContain("<summary");
+  expect(html).toContain("Buscar y reemplazar");
   expect(html).not.toContain(">9,000<");
   expect(html).toMatch(/Capítulos[\s\S]*?>1<\/p>/);
   // Real server component with isolated data fixtures, for local visual inspection.

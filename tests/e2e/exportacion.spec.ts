@@ -216,7 +216,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -235,7 +235,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Maquetación" })
       .click();
 
@@ -250,7 +250,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -316,7 +316,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Maquetación" })
       .click();
     await page.getByRole("link", { name: "Ver la vista previa paginada" }).click();
@@ -330,7 +330,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -373,7 +373,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -413,7 +413,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -437,7 +437,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -494,7 +494,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -521,7 +521,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -569,7 +569,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 
@@ -620,7 +620,7 @@ test.describe("Exportación", () => {
     await page.goto("/books");
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page
-      .getByRole("navigation", { name: "Acciones del libro" })
+      .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
 

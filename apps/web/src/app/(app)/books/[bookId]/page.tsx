@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { NewSectionForm } from "@/components/books/new-section-form";
 import { SectionTree } from "@/components/books/section-tree";
 import { BookStatusControl } from "@/components/books/book-status-control";
+import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
 import { getBook, getSectionTree } from "@/lib/books/queries";
@@ -114,38 +115,13 @@ export default async function BookPage({ params }: BookPageProps) {
           >
             {sections.length ? "Continuar escribiendo" : "Preparar mi libro"}
           </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/planning?book=${book.id}`}>
-            Planificación
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/characters?book=${book.id}`}>
-            Personajes
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/worlds?book=${book.id}`}>
-            Mundos
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}/notes`}>
-            Notas
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}/laboratorio`}>
-            Laboratorio Editorial
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}/review`}>
-            Revisión
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}/search-replace`}>
-            Buscar y reemplazar
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}/glossary`}>
-            Glosario
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}/layout`}>
-            Maquetación
-          </Link>
-          <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}/export`}>
-            Exportación
+          <Link className="btn btn-secondary" href={`/books/${book.id}/laboratorio`}>
+            Siguiente: editar y revisar →
           </Link>
         </nav>
       </header>
+
+      <BookFlowNav bookId={book.id} current="draft" />
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen del libro">
         <div className="stat-card">
@@ -189,14 +165,65 @@ export default async function BookPage({ params }: BookPageProps) {
         </div>
       </section>
 
-      <div className="mb-5 flex flex-wrap gap-2">
-        <Link className="btn btn-secondary" href={`/characters?book=${book.id}`}>
-          Personajes de este libro
-        </Link>
-        <Link className="btn btn-secondary" href={`/books/${book.id}/edicion`}>
-          Página legal e índice
-        </Link>
-      </div>
+      <section aria-labelledby="book-tools-title">
+        <p className="meta-label">Herramientas del libro</p>
+        <h2 id="book-tools-title" className="mt-1 font-serif text-2xl text-ink">
+          Abre solo lo que necesitas
+        </h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {(
+            [
+              {
+                title: "Planear la historia",
+                description: "Organiza ideas, personajes y escenarios.",
+                links: [
+                  ["Planificación", `/planning?book=${book.id}`],
+                  ["Personajes", `/characters?book=${book.id}`],
+                  ["Mundos", `/worlds?book=${book.id}`],
+                  ["Notas", `/books/${book.id}/notes`],
+                ],
+              },
+              {
+                title: "Editar y revisar",
+                description: "Corrige el manuscrito y comprueba su coherencia.",
+                links: [
+                  ["Laboratorio Editorial", `/books/${book.id}/laboratorio`],
+                  ["Revisión", `/books/${book.id}/review`],
+                  ["Buscar y reemplazar", `/books/${book.id}/search-replace`],
+                  ["Glosario", `/books/${book.id}/glossary`],
+                  ["Continuidad", `/books/${book.id}/continuity`],
+                ],
+              },
+              {
+                title: "Preparar la edición",
+                description: "Completa los preliminares y comprueba las páginas.",
+                links: [
+                  ["Página legal e índice", `/books/${book.id}/edicion`],
+                  ["Vista previa paginada", `/books/${book.id}/preview`],
+                ],
+              },
+            ] satisfies { title: string; description: string; links: [string, string][] }[]
+          ).map((group) => (
+            <details key={group.title} className="panel p-4">
+              <summary className="cursor-pointer font-medium text-ink">
+                {group.title}
+                <span className="mt-1 block text-xs font-normal text-ink-muted">
+                  {group.description}
+                </span>
+              </summary>
+              <ul className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+                {group.links.map(([label, href]) => (
+                  <li key={href}>
+                    <Link className="text-accent underline-offset-4 hover:underline" href={href}>
+                      {label} →
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+      </section>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <section className="panel p-6" aria-labelledby="structure-title">
           <p className="meta-label">Estructura</p>

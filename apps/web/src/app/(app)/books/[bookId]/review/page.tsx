@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { notFound } from "next/navigation";
 import { CommentPanel } from "@/components/review/comment-panel";
 import { ReviewActions } from "@/components/review/review-actions";
@@ -60,6 +61,11 @@ export default async function BookReviewPage({ params }: BookReviewPageProps) {
           Estado actual: {BOOK_STATUS_LABELS[book.status] ?? book.status}
         </p>
       </header>
+
+      <BookFlowNav bookId={book.id} current="edit" />
+      <Link className="btn btn-primary" href={`/books/${book.id}/layout`}>
+        Siguiente: maquetación →
+      </Link>
 
       <section className="panel p-6" aria-label="flujo de revisión">
         <h2 className="font-serif text-xl text-ink">Flujo de revisión</h2>
