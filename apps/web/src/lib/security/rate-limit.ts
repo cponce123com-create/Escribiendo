@@ -92,6 +92,19 @@ export function consumeRateLimit(input: {
 
   if (!current || current.resetAt <= now) {
     prune(now);
+    if (!store.buckets.has(key) && store.buckets.size >= MAX_BUCKETS) {
+      // No expulsar ventanas activas: permitiría reiniciar el límite de otra
+      // persona inundando la tabla. Ante saturación se rechazan claves nuevas.
+      let earliestReset = Number.POSITIVE_INFINITY;
+      for (const bucket of store.buckets.values()) {
+        earliestReset = Math.min(earliestReset, bucket.resetAt);
+      }
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterSeconds: Math.max(1, Math.ceil((earliestReset - now) / 1_000)),
+      };
+    }
     store.buckets.set(key, { count: 1, resetAt: now + input.windowMs });
     return {
       allowed: true,
