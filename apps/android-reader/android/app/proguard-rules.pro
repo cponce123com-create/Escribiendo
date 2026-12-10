@@ -1,4 +1,6 @@
 # Add project specific ProGuard rules here.
+-keep class com.editorialnoparatodos.escribiendo.NativeManuscriptReaderPlugin { *; }
+-keep class com.editorialnoparatodos.escribiendo.ManuscriptReaderService { *; }
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.
 #
