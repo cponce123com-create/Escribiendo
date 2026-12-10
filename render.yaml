@@ -25,7 +25,7 @@ services:
       pnpm build &&
       pnpm db:migrate
     startCommand: pnpm --filter @escribiendo/web start
-    healthCheckPath: /api/health/ready
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: 24.20.0
