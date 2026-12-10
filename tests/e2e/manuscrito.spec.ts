@@ -243,12 +243,17 @@ test.describe("Resiliencia del manuscrito", () => {
     await abrirSeccion(page, SECTION_TITLE);
 
     await page.locator(".ProseMirror").click();
-    await page.keyboard.type("Texto con enlace");
-    // Un enlace se aplica a lo que está seleccionado.
-    await page.keyboard.press("Shift+Home");
+    const texto = "Texto con enlace";
+    await page.keyboard.type(texto);
+    // Selecciona el texto escrito sin depender de dónde se parta la línea visual.
+    await page.keyboard.down("Shift");
+    for (let index = 0; index < texto.length; index += 1) {
+      await page.keyboard.press("ArrowLeft");
+    }
+    await page.keyboard.up("Shift");
     await expect
       .poll(() => page.evaluate(() => window.getSelection()?.toString() ?? ""))
-      .not.toBe("");
+      .toBe(texto);
 
     await page.getByRole("button", { name: "Enlace" }).click();
 

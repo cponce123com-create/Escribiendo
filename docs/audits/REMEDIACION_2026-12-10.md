@@ -30,6 +30,9 @@ PR #121, #122 y #123 se reúnen en una rama posterior, pendiente de validación.
   inmediatamente después de cambiar la selección: la prueba falló antes de
   leer la selección visible y pasó con la corrección. La batería completa de
   la rama corregida y CI siguen pendientes de confirmación.
+- La selección con Mayús+Inicio también podía quedar vacía al cambiar el
+  ajuste visual de línea. La prueba selecciona ahora exactamente el texto
+  escrito y comprueba que el navegador conserva esa selección.
 - En CI apareció otra intermitencia en el resaltado de búsqueda de
   `estudio-editorial.spec.ts`; pasó en el reintento, pero sigue sin causa
   confirmada. Pasó 20 repeticiones locales con Chromium 153, que no descartan

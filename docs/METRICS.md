@@ -16,7 +16,7 @@ El comando ejecuta las pruebas unitarias y descubre las E2E sin ejecutarlas.
 | Archivos unitarios versionados                           |      176 |
 | Pruebas E2E descubiertas, incluida preparación           |      107 |
 | Archivos E2E descubiertos                                |       20 |
-| Líneas en archivos TS/TSX versionados, incluidas pruebas |   100380 |
+| Líneas en archivos TS/TSX versionados, incluidas pruebas |   100385 |
 
 El conteo de CHECK mide apariciones en migraciones, no el estado de la base de
 datos. Las rutas son archivos del App Router y no todas tienen que ser públicas.
