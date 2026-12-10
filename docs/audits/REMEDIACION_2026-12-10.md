@@ -26,13 +26,18 @@ PR y de CI puede haber cambiado después de esa revisión.
   al Chromium descargado por CI. Falta comprobar la ejecución del comando original con Docker y CI en main.
 - En CI apareció otra intermitencia en el resaltado de búsqueda de
   `estudio-editorial.spec.ts`; pasó en el reintento, pero sigue sin causa
-  confirmada. No se han relajado reintentos ni `failOnFlakyTests`.
+  confirmada. Pasó 20 repeticiones locales con Chromium 153, que no descartan
+  una carrera infrecuente. No se han relajado reintentos ni `failOnFlakyTests`.
 - Al saturarse el limitador, se rechazan claves nuevas temporalmente en vez de
   expulsar ventanas activas; esto evita reiniciar límites de otros usuarios,
   pero reduce disponibilidad durante una saturación.
 - La auditoría de producción del árbol anterior a la evaluación de css-what
   notificó tres avisos moderados: GHSA-4x64-245j-54h4,
   GHSA-2xp8-p559-r942 y GHSA-9j36-46c5-8qff.
+- Los bancos de exportación finalizaron dentro de sus presupuestos. El caso
+  de esfuerzo de 200.000 palabras y 80 imágenes alcanzó 363,5 MB de RSS por
+  proceso; los tiempos superaron los históricos y no prueban ausencia de
+  regresión sin comparar las mismas versiones y condiciones de ejecución.
 - Siguen pendientes los bloques y criterios no relacionados arriba, incluidos
   los cambios mayores restantes, métricas y documentación, historial de
   secretos, rendimiento de exportación, limpieza de ramas y release. No se ha
