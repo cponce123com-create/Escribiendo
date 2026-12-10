@@ -63,9 +63,9 @@ gantt
     section Fase 1: Fundaciones
     Monorepo, TS estricto, ESLint, Prettier    :done, f1a, 2026-10-01, 7d
     Esquema PostgreSQL + migraciones            :done, f1b, after f1a, 5d
-    Auth: Argon2id, sesiones opacas, setup      :done, f1c, after f1b, 7d
+    Auth - Argon2id, sesiones opacas, setup      :done, f1c, after f1b, 7d
     Cloudinary firma, CSP nonce, health checks  :done, f1d, after f1c, 5d
-    Docs: arquitectura, seguridad, despliegue   :done, f1e, after f1d, 3d
+    Docs - arquitectura, seguridad, despliegue   :done, f1e, after f1d, 3d
 
     section Fase 2: Biblioteca y Manuscritos
     CRUD libros, metadatos, búsqueda            :done, f2a, after f1e, 7d
@@ -255,7 +255,7 @@ graph TD
 ```mermaid
 graph TD
     subgraph "Autenticación"
-        Setup[/setup - Instalación única<br/>SETUP_TOKEN alta entropía]
+        Setup["/setup - Instalación única y token"]
         Login[POST /login - Server Action<br/>Validación origen + Rate limit IP]
         Argon2[Argon2id<br/>19 MiB, 3 iteraciones, paralelismo 1]
         Session[Token 32 bytes aleatorio<br/>SHA-256 en BD<br/>Cookie __Host-HttpOnly-Secure]
