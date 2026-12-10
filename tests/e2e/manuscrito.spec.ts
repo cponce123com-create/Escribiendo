@@ -246,6 +246,9 @@ test.describe("Resiliencia del manuscrito", () => {
     await page.keyboard.type("Texto con enlace");
     // Un enlace se aplica a lo que está seleccionado.
     await page.keyboard.press("Shift+Home");
+    await expect
+      .poll(() => page.evaluate(() => window.getSelection()?.toString() ?? ""))
+      .not.toBe("");
 
     await page.getByRole("button", { name: "Enlace" }).click();
 
@@ -255,9 +258,11 @@ test.describe("Resiliencia del manuscrito", () => {
 
     // Un esquema que ejecuta código no se guarda: el aviso lo explica.
     await dialogo.getByLabel("Dirección del enlace").fill("javascript:alert(1)");
+    await expect(dialogo.getByLabel("Dirección del enlace")).toBeFocused();
     await expect(dialogo.getByRole("alert")).toContainText(/no se admite/u);
 
     await dialogo.getByLabel("Dirección del enlace").fill("https://ejemplo.test/libro");
+    await expect(dialogo.getByLabel("Dirección del enlace")).toBeFocused();
     await dialogo.getByRole("button", { name: "Guardar enlace" }).click();
 
     await expect(page.getByRole("dialog", { name: "Enlace" })).toHaveCount(0);

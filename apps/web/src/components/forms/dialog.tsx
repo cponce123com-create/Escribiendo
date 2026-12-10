@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from "react";
 
 interface DialogProps {
   /** Si el diálogo está abierto. */
@@ -25,6 +25,7 @@ export function Dialog({ abierto, titulo, descripcion, onCerrar, children }: Dia
   const tituloId = useId();
   const descripcionId = useId();
   const contenedor = useRef<HTMLDivElement | null>(null);
+  const cerrarDesdeTeclado = useEffectEvent(() => onCerrar());
 
   useEffect(() => {
     if (!abierto) {
@@ -50,7 +51,7 @@ export function Dialog({ abierto, titulo, descripcion, onCerrar, children }: Dia
         }
       }
       if (evento.key === "Escape") {
-        onCerrar();
+        cerrarDesdeTeclado();
       }
     };
 
@@ -63,7 +64,7 @@ export function Dialog({ abierto, titulo, descripcion, onCerrar, children }: Dia
       document.removeEventListener("keydown", alPulsar);
       previousFocus?.focus();
     };
-  }, [abierto, onCerrar]);
+  }, [abierto]);
 
   if (!abierto) {
     return null;
