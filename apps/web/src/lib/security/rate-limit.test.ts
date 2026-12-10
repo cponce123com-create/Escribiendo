@@ -34,3 +34,14 @@ it("mantiene la ventana de una instancia", () => {
   expect(consumeRateLimit(input).allowed).toBe(false);
   expect(consumeRateLimit({ ...input, now: 1002 }).allowed).toBe(true);
 });
+
+it("acota la memoria sin restablecer límites activos cuando se satura", () => {
+  const policy = { scope: "saturacion", limit: 1, windowMs: 1000, now: 1 };
+  for (let index = 0; index < 10_000; index += 1) {
+    expect(consumeRateLimit({ ...policy, identifier: `ip-${index}` }).allowed).toBe(true);
+  }
+  const nuevo = { ...policy, identifier: "nueva-ip" };
+  expect(consumeRateLimit(nuevo)).toMatchObject({ allowed: false, retryAfterSeconds: 1 });
+  expect(consumeRateLimit({ ...policy, identifier: "ip-0" }).allowed).toBe(false);
+  expect(consumeRateLimit({ ...nuevo, now: 1002 }).allowed).toBe(true);
+});
