@@ -273,6 +273,44 @@ test.describe("Resiliencia del manuscrito", () => {
     );
   });
 
+  test("conserva la selección visible al abrir inmediatamente el diálogo de enlace", async ({
+    page,
+  }) => {
+    await abrirSeccion(page, SECTION_TITLE);
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await page.keyboard.type(" Enlace inmediato");
+
+    // Reproduce el clic antes de que el evento selectionchange se procese.
+    await editor.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let match: Text | null = null;
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        if (node.data.includes("Enlace inmediato")) match = node;
+      }
+      if (!match) throw new Error("No se encontró el texto para seleccionar.");
+      const start = match.data.indexOf("Enlace inmediato");
+      const range = document.createRange();
+      range.setStart(match, start);
+      range.setEnd(match, start + "Enlace inmediato".length);
+      const selection = window.getSelection();
+      if (!selection) throw new Error("No hay selección del navegador.");
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const button = document.querySelector<HTMLButtonElement>('button[aria-label="Enlace"]');
+      if (!button) throw new Error("No se encontró el botón de enlace.");
+      button.click();
+    });
+
+    const dialogo = page.getByRole("dialog", { name: "Enlace" });
+    await dialogo.getByLabel("Dirección del enlace").fill("https://ejemplo.test/inmediato");
+    await dialogo.getByRole("button", { name: "Guardar enlace" }).click();
+    await expect(editor.locator('a[href="https://ejemplo.test/inmediato"]')).toHaveText(
+      "Enlace inmediato",
+    );
+  });
+
   test("el texto se guarda en el equipo al momento de escribir", async ({ page }) => {
     await abrirSeccion(page, SECTION_TITLE);
 
