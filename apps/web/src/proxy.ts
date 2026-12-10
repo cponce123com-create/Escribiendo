@@ -47,21 +47,16 @@ export function proxy(request: NextRequest): NextResponse {
   response.headers.set("Content-Security-Policy", contentSecurityPolicy);
   response.headers.set("X-Request-ID", requestId);
 
-  if (
-    request.nextUrl.pathname.startsWith("/dashboard") ||
-    request.nextUrl.pathname.startsWith("/account") ||
-    request.nextUrl.pathname.startsWith("/login") ||
-    request.nextUrl.pathname.startsWith("/setup") ||
-    request.nextUrl.pathname.startsWith("/reset-password") ||
-    // Las páginas con manuscrito, comentarios y datos del equipo no pueden
-    // quedar en una caché intermedia: son privadas por definición.
-    request.nextUrl.pathname.startsWith("/books") ||
-    request.nextUrl.pathname.startsWith("/notes") ||
-    request.nextUrl.pathname.startsWith("/stats") ||
-    request.nextUrl.pathname.startsWith("/team") ||
-    request.nextUrl.pathname.startsWith("/characters") ||
-    request.nextUrl.pathname.startsWith("/guide")
-  ) {
+  const pathname = request.nextUrl.pathname;
+  const staticAsset =
+    pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/images/") ||
+    pathname.startsWith("/fonts/") ||
+    pathname === "/favicon.ico" ||
+    pathname === "/icon.png";
+
+  // Toda ruta dinámica es privada por defecto, incluidas las futuras.
+  if (!staticAsset) {
     response.headers.set("Cache-Control", "private, no-store, max-age=0");
   }
 

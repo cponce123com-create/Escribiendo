@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { canPerform } from "@/lib/books/permissions";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/db";
 import { generateFile } from "@/lib/export/generate";
@@ -54,6 +55,13 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
 
   if (!session) {
     return NextResponse.json({ error: "No hay sesión." }, { status: 401 });
+  }
+
+  if (!canPerform(session.workspace.role, "export:create")) {
+    return NextResponse.json(
+      { error: "No tienes permisos para descargar exportaciones." },
+      { status: 403 },
+    );
   }
 
   // Cada descarga vuelve a generar el archivo; se acota la frecuencia para que
