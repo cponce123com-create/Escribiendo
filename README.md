@@ -23,7 +23,7 @@
 
 [![License](https://img.shields.io/badge/License-Private-red)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-Production%20Ready-brightgreen)](docs/ROADMAP.md)
-[![Tests](https://img.shields.io/badge/Tests-1140%20passing-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/Tests-consultar%20m%C3%A9tricas-blue)](docs/TESTING.md)
 [![Security](https://img.shields.io/badge/Security-Audited-blue)](docs/SECURITY_AUDIT.md)
 
 </div>
@@ -40,12 +40,12 @@ ESCRIBIENDO reúne **escritura, edición, maquetación y preparación de archivo
 
 | Métrica                                   | Valor                           |
 | ----------------------------------------- | ------------------------------- |
-| **Líneas de código**                      | ~60,000+ (TypeScript estricto)  |
-| **Pruebas unitarias**                     | 1.140 pasando                   |
-| **Pruebas E2E**                           | 101 en Chromium                 |
+| **Líneas de código**                      | Ver [métricas](docs/METRICS.md) |
+| **Pruebas unitarias**                     | Ver [métricas](docs/METRICS.md) |
+| **Pruebas E2E**                           | Ver [métricas](docs/METRICS.md) |
 | **Fases completadas**                     | 6/7 + Herramientas de historia  |
-| **Tablas en BD**                          | 37 (con 16 `CHECK` constraints) |
-| **Rutas de la app**                       | 30 (Next.js App Router)         |
+| **Modelo de datos**                       | Ver [métricas](docs/METRICS.md) |
+| **Rutas de la app**                       | Ver [métricas](docs/METRICS.md) |
 | **Paquetes internos**                     | 6 (domain-driven)               |
 | **Tiempo de exportación (200k palabras)** | < 600 ms (PDF/EPUB/DOCX)        |
 | **Memoria pico (con 80 imágenes)**        | 367 MB / 512 MB (Render Free)   |
@@ -63,9 +63,9 @@ gantt
     section Fase 1: Fundaciones
     Monorepo, TS estricto, ESLint, Prettier    :done, f1a, 2026-10-01, 7d
     Esquema PostgreSQL + migraciones            :done, f1b, after f1a, 5d
-    Auth: Argon2id, sesiones opacas, setup      :done, f1c, after f1b, 7d
+    Auth - Argon2id, sesiones opacas, setup      :done, f1c, after f1b, 7d
     Cloudinary firma, CSP nonce, health checks  :done, f1d, after f1c, 5d
-    Docs: arquitectura, seguridad, despliegue   :done, f1e, after f1d, 3d
+    Docs - arquitectura, seguridad, despliegue   :done, f1e, after f1d, 3d
 
     section Fase 2: Biblioteca y Manuscritos
     CRUD libros, metadatos, búsqueda            :done, f2a, after f1e, 7d
@@ -102,10 +102,9 @@ gantt
     Planificación (tablero Kanban)              :done, h1, after f6c, 5d
     Personajes (fichas completas)               :done, h2, after h1, 3d
     Mundos (lugares, culturas, sistemas)        :done, h3, after h2, 3d
-    Migración pendiente en Neon                 :active, h4, after h3, 2d
 
     section Fase 7: Operación Editorial
-    Cubiertas + lomo + control versiones        :active, f7a, after h4, 14d
+    Cubiertas + lomo + control versiones        :active, f7a, after h3, 14d
     Pruebas imprenta + catálogo interno         :active, f7b, after f7a, 10d
     Backups verificados + MFA + monitorización  :active, f7c, after f7b, 7d
 ```
@@ -168,7 +167,7 @@ graph TB
 │    NEON POSTGRESQL      │   │      CLOUDINARY         │
 │  • Pooled para la app   │   │  • Subida directa       │
 │  • Directa para migrate │   │  • Firma en servidor    │
-│  • 16 tablas, 18 CHECK  │   │  • Secreto nunca en     │
+│  • Prisma y migraciones │   │  • Secreto nunca en     │
 │  • 3 índices parciales  │   │    el navegador         │
 │  • Trigger inmutabilidad│   │                         │
 └─────────────────────────┘   └─────────────────────────┘
@@ -235,7 +234,7 @@ graph TD
     Scripts --> Stress[stress-export.ts]
     Scripts --> Prisma[prisma.ts - Wrapper CLI]
 
-    Tests --> E2E[e2e/ - Playwright 72 tests]
+    Tests --> E2E[e2e/ - Playwright]
 
     Docs --> Arch[ARCHITECTURE.md]
     Docs --> Sec[SECURITY.md]
@@ -256,7 +255,7 @@ graph TD
 ```mermaid
 graph TD
     subgraph "Autenticación"
-        Setup[/setup - Instalación única<br/>SETUP_TOKEN alta entropía]
+        Setup["/setup - Instalación única y token"]
         Login[POST /login - Server Action<br/>Validación origen + Rate limit IP]
         Argon2[Argon2id<br/>19 MiB, 3 iteraciones, paralelismo 1]
         Session[Token 32 bytes aleatorio<br/>SHA-256 en BD<br/>Cookie __Host-HttpOnly-Secure]
@@ -285,6 +284,8 @@ graph TD
     style Argon2 fill:#4ecdc4,color:#fff
     style Session fill:#45b7d1,color:#fff
 ```
+
+El rol global `SUPERADMIN` corresponde a la cuenta inicial y es distinto de los roles de cada espacio de trabajo.
 
 ### Matriz de Permisos (Fuente de Verdad: `permissions.ts`)
 
@@ -338,11 +339,11 @@ graph LR
 
 ### Suite de Pruebas
 
-| Suite                        | Duración | Resultado                            |
-| ---------------------------- | -------- | ------------------------------------ |
-| `pnpm test:coverage`         | ~58 s    | **1.140 pasando**; 69% líneas        |
-| `pnpm build` (producción)    | ~20 s    | **30 rutas**                         |
-| `pnpm test:e2e` (Playwright) | ~3.6 min | **101 en verde** (1 worker Chromium) |
+| Suite                        | Duración | Resultado                  |
+| ---------------------------- | -------- | -------------------------- |
+| `pnpm test:coverage`         | ~58 s    | Ver métricas y CI          |
+| `pnpm build` (producción)    | ~20 s    | Ver métricas de rutas      |
+| `pnpm test:e2e` (Playwright) | ~3.6 min | Ver CI (1 worker Chromium) |
 
 ---
 
