@@ -182,11 +182,18 @@ Si no usas Blueprint:
   pnpm --filter @escribiendo/web start
   ```
 
-- **Health Check Path:** `/api/health/ready`
+- **Health Check Path:** `/api/health`
 - **Node version:** 24.20.0 (variable `NODE_VERSION` o `.node-version`)
 
 `--prod=false` es importante: el build necesita TypeScript, Prisma CLI y
 Tailwind, que están en `devDependencies`.
+
+El health check de Render usa `/api/health` para comprobar que el proceso web
+está vivo sin depender de que Neon haya despertado. Esta señal no confirma que
+la base de datos esté disponible: usa `/api/health/ready` para diagnosticar la
+conexión y el esquema. En un servicio ya creado, actualiza también **Health
+Check Path** en su configuración de Render; cambiar el blueprint no garantiza
+que el ajuste existente se aplique automáticamente.
 
 ### Variables de entorno en Render
 
