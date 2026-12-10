@@ -2,6 +2,8 @@
 
 ## Producción
 
+[Remediación del 10 de diciembre de 2026](REMEDIACION_2026-12-10.md). Seguimiento provisional de hallazgos, pruebas y tareas pendientes.
+
 [Auditoría de producción del 4 de diciembre de 2026](produccion-2026-12-04.md). Incluye las correcciones aplicadas, las mediciones de exportación y los límites para ampliar la capacidad.
 
 ## Vigente para evaluación por módulos
