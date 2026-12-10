@@ -866,12 +866,37 @@ export function SectionEditor({
     }
 
     const anterior = editor.getAttributes("link").href;
+    const seleccion = window.getSelection();
+    let desde = editor.state.selection.from;
+    let hasta = editor.state.selection.to;
+
+    // El evento selectionchange puede llegar después del clic en la barra.
+    // Leer la selección visible evita guardar solo la marca del cursor cuando
+    // ProseMirror todavía no ha sincronizado el rango seleccionado.
+    if (
+      seleccion &&
+      !seleccion.isCollapsed &&
+      seleccion.anchorNode &&
+      seleccion.focusNode &&
+      editor.view.dom.contains(seleccion.anchorNode) &&
+      editor.view.dom.contains(seleccion.focusNode)
+    ) {
+      try {
+        const ancla = editor.view.posAtDOM(seleccion.anchorNode, seleccion.anchorOffset);
+        const foco = editor.view.posAtDOM(seleccion.focusNode, seleccion.focusOffset);
+        desde = Math.min(ancla, foco);
+        hasta = Math.max(ancla, foco);
+      } catch {
+        // Un nodo reemplazado durante la selección puede dejar de ser válido.
+        // En ese caso se conserva la última selección conocida por el editor.
+      }
+    }
 
     setDialogo({
       tipo: "enlace",
       valor: typeof anterior === "string" ? anterior : "",
-      desde: editor.state.selection.from,
-      hasta: editor.state.selection.to,
+      desde,
+      hasta,
     });
   };
 

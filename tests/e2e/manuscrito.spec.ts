@@ -243,12 +243,17 @@ test.describe("Resiliencia del manuscrito", () => {
     await abrirSeccion(page, SECTION_TITLE);
 
     await page.locator(".ProseMirror").click();
-    await page.keyboard.type("Texto con enlace");
-    // Un enlace se aplica a lo que está seleccionado.
-    await page.keyboard.press("Shift+Home");
+    const texto = "Texto con enlace";
+    await page.keyboard.type(texto);
+    // Selecciona el texto escrito sin depender de dónde se parta la línea visual.
+    await page.keyboard.down("Shift");
+    for (let index = 0; index < texto.length; index += 1) {
+      await page.keyboard.press("ArrowLeft");
+    }
+    await page.keyboard.up("Shift");
     await expect
       .poll(() => page.evaluate(() => window.getSelection()?.toString() ?? ""))
-      .not.toBe("");
+      .toBe(texto);
 
     await page.getByRole("button", { name: "Enlace" }).click();
 
@@ -270,6 +275,44 @@ test.describe("Resiliencia del manuscrito", () => {
     await expect(page.getByRole("button", { name: "Enlace" })).toHaveAttribute(
       "aria-pressed",
       "true",
+    );
+  });
+
+  test("conserva la selección visible al abrir inmediatamente el diálogo de enlace", async ({
+    page,
+  }) => {
+    await abrirSeccion(page, SECTION_TITLE);
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await page.keyboard.type(" Enlace inmediato");
+
+    // Reproduce el clic antes de que el evento selectionchange se procese.
+    await editor.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let match: Text | null = null;
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        if (node.data.includes("Enlace inmediato")) match = node;
+      }
+      if (!match) throw new Error("No se encontró el texto para seleccionar.");
+      const start = match.data.indexOf("Enlace inmediato");
+      const range = document.createRange();
+      range.setStart(match, start);
+      range.setEnd(match, start + "Enlace inmediato".length);
+      const selection = window.getSelection();
+      if (!selection) throw new Error("No hay selección del navegador.");
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const button = document.querySelector<HTMLButtonElement>('button[aria-label="Enlace"]');
+      if (!button) throw new Error("No se encontró el botón de enlace.");
+      button.click();
+    });
+
+    const dialogo = page.getByRole("dialog", { name: "Enlace" });
+    await dialogo.getByLabel("Dirección del enlace").fill("https://ejemplo.test/inmediato");
+    await dialogo.getByRole("button", { name: "Guardar enlace" }).click();
+    await expect(editor.locator('a[href="https://ejemplo.test/inmediato"]')).toHaveText(
+      "Enlace inmediato",
     );
   });
 
