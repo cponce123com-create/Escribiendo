@@ -86,6 +86,14 @@ jobs:
         working-directory: apps/android-reader/android
         run: ./gradlew assembleDebug --no-daemon
 
+      - name: Compilar y comprobar APK release sin firmar
+        working-directory: apps/android-reader/android
+        run: |
+          ./gradlew assembleRelease --no-daemon
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.editorialnoparatodos.escribiendo'"
+
       - name: Publicar APK descargable
         uses: actions/upload-artifact@v4
         with:
