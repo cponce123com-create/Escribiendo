@@ -8,6 +8,10 @@ packages:
 overrides:
   effect@<3.22.1: 3.22.1
   deepmerge-ts: 8.0.0
+  # GHSA-ghv9-86vm-4v8m: corrección en cross-spawn 7.1.0.
+  cross-spawn: 7.1.0
+  # GHSA-3g3m-2fjr-6pw4: corrección en glob 13.0.7.
+  glob: 13.0.7
 
 allowBuilds:
   "@prisma/client": true
