@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { StoryVersionInput } from "./story-version-input";
+import { PreserveEditForm } from "./preserve-edit-form";
 import Link from "next/link";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -76,6 +78,7 @@ export function PlanningBoard({
             <form action={createAction} className="mt-5 grid gap-4 sm:grid-cols-2">
               <SelectField
                 name="bookId"
+                required={false}
                 label="Libro"
                 options={bookOptions}
                 defaultValue={defaultBookId}
@@ -213,6 +216,7 @@ function PlanCard({
       {canManage ? (
         <form action={statusAction} className="mt-3 flex items-center gap-2">
           <input type="hidden" name="itemId" value={item.id} />
+          <StoryVersionInput id={item.id} version={item.version} state={updateState} />
           <label className="sr-only" htmlFor={`plan-status-${item.id}`}>
             Cambiar estado de «{item.title}»
           </label>
@@ -244,10 +248,12 @@ function PlanCard({
 
         {canManage ? (
           <>
-            <form action={updateAction} className="mt-3 space-y-3">
+            <PreserveEditForm action={updateAction} className="mt-3 space-y-3">
               <input type="hidden" name="itemId" value={item.id} />
+              <StoryVersionInput id={item.id} version={item.version} state={updateState} />
               <SelectField
                 name="bookId"
+                required={false}
                 label="Libro"
                 options={books}
                 defaultValue={item.bookId ?? ""}
@@ -286,10 +292,11 @@ function PlanCard({
                 pendingLabel="Guardando…"
                 className="btn btn-primary btn-sm"
               />
-            </form>
+            </PreserveEditForm>
 
             <form action={deleteAction} className="mt-4 border-t border-line pt-3">
               <input type="hidden" name="itemId" value={item.id} />
+              <StoryVersionInput id={item.id} version={item.version} state={updateState} />
               <ConfirmButton
                 label="Eliminar idea"
                 confirmLabel="Sí, eliminar"

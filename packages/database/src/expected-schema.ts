@@ -36,8 +36,10 @@ export const COLUMNAS_ESPERADAS: ReadonlyArray<{ tabla: string; columna: string 
 
   { tabla: "story_characters", columna: "role" },
   { tabla: "story_characters", columna: "aliases" },
+  { tabla: "story_characters", columna: "version" },
   { tabla: "story_worlds", columna: "kind" },
   { tabla: "story_worlds", columna: "aliases" },
+  { tabla: "story_worlds", columna: "version" },
   { tabla: "editorial_profiles", columna: "slug" },
   { tabla: "book_editorial_metadata", columna: "rightsHolder" },
   { tabla: "book_contributors", columna: "role" },

@@ -1,0 +1,2 @@
+ALTER TABLE "story_characters" ADD COLUMN "version" INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE "story_worlds" ADD COLUMN "version" INTEGER NOT NULL DEFAULT 1;

@@ -65,6 +65,11 @@ jobs:
       - name: Aplicar las migraciones
         run: pnpm db:migrate
 
+      - name: Concurrencia de aprobación y comentarios
+        env:
+          TEST_REVIEW_CONCURRENCY: "1"
+        run: pnpm exec vitest run scripts/review-concurrency.test.ts
+
       - name: Navegador
         timeout-minutes: 5
         # La imagen incluye las bibliotecas de Chrome; las fuentes editoriales están en el repo.

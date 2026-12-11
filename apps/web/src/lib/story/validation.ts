@@ -9,6 +9,7 @@ import {
 /** Esquemas compartidos por las acciones de las herramientas de historia. */
 
 export const storyIdSchema = z.string().uuid("El identificador no es válido.");
+export const storyVersionSchema = z.coerce.number().int().min(1).max(2_147_483_646);
 
 const optionalBookId = z
   .union([z.literal(""), z.string().uuid("El libro no es válido.")])

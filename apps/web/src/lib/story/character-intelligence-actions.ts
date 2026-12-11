@@ -600,17 +600,28 @@ export async function reviewCharacterSuggestion(
         characterId = created.id;
       } else if (target) {
         // Solo completa campos vacíos; no pisa ninguna modificación escrita por el autor.
-        await tx.storyCharacter.update({
-          where: { id: target.id },
-          data: {
-            ...(target.age === null && suggestion.suggestedAge
-              ? { age: suggestion.suggestedAge }
-              : {}),
-            ...(target.description === null && suggestion.suggestedDescription
-              ? { description: suggestion.suggestedDescription }
-              : {}),
-          },
-        });
+        if (target.age === null && suggestion.suggestedAge) {
+          await tx.storyCharacter.updateMany({
+            where: {
+              id: target.id,
+              workspaceId: start.session.workspace.id,
+              deletedAt: null,
+              age: null,
+            },
+            data: { age: suggestion.suggestedAge, version: { increment: 1 } },
+          });
+        }
+        if (target.description === null && suggestion.suggestedDescription) {
+          await tx.storyCharacter.updateMany({
+            where: {
+              id: target.id,
+              workspaceId: start.session.workspace.id,
+              deletedAt: null,
+              description: null,
+            },
+            data: { description: suggestion.suggestedDescription, version: { increment: 1 } },
+          });
+        }
         characterId = target.id;
       }
       await tx.storyCharacterSuggestion.update({

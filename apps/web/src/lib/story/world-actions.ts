@@ -11,7 +11,7 @@ import {
   revalidateStoryPaths,
   storyBookExists,
 } from "./action-helpers";
-import { storyIdSchema, worldFormSchema } from "./validation";
+import { storyIdSchema, storyVersionSchema, worldFormSchema } from "./validation";
 
 /** Mundos, lugares y reglas de la historia. */
 
@@ -95,8 +95,9 @@ export async function updateWorldAction(
 
   const { session, context } = start;
   const worldId = storyIdSchema.safeParse(formValue(formData, "worldId"));
+  const version = storyVersionSchema.safeParse(formValue(formData, "version"));
 
-  if (!worldId.success) {
+  if (!worldId.success || !version.success) {
     return errorState("El mundo no es válido.");
   }
 
@@ -127,10 +128,19 @@ export async function updateWorldAction(
   }
 
   try {
-    await prisma.storyWorld.update({
-      where: { id: existing.id },
-      data: parsed.data,
+    const changed = await prisma.storyWorld.updateMany({
+      where: {
+        id: existing.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        version: version.data,
+      },
+      data: { ...parsed.data, version: { increment: 1 } },
     });
+    if (changed.count !== 1)
+      return errorState(
+        "Esta ficha cambió en otra sesión. Copia tus cambios y recarga antes de volver a guardar.",
+      );
 
     await writeAuditLog(
       {
@@ -150,7 +160,10 @@ export async function updateWorldAction(
 
   revalidateStoryPaths("/worlds", [existing.bookId, parsed.data.bookId]);
 
-  return successState("Mundo actualizado.");
+  return {
+    ...successState("Mundo actualizado."),
+    entityVersion: { id: existing.id, version: version.data + 1 },
+  };
 }
 
 export async function deleteWorldAction(
@@ -165,8 +178,9 @@ export async function deleteWorldAction(
 
   const { session, context } = start;
   const worldId = storyIdSchema.safeParse(formValue(formData, "worldId"));
+  const version = storyVersionSchema.safeParse(formValue(formData, "version"));
 
-  if (!worldId.success) {
+  if (!worldId.success || !version.success) {
     return errorState("El mundo no es válido.");
   }
 
@@ -184,10 +198,17 @@ export async function deleteWorldAction(
   }
 
   try {
-    await prisma.storyWorld.update({
-      where: { id: existing.id },
-      data: { deletedAt: new Date() },
+    const changed = await prisma.storyWorld.updateMany({
+      where: {
+        id: existing.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        version: version.data,
+      },
+      data: { deletedAt: new Date(), version: { increment: 1 } },
     });
+    if (changed.count !== 1)
+      return errorState("Esta ficha cambió en otra sesión. Recarga antes de eliminarla.");
 
     await writeAuditLog(
       {
