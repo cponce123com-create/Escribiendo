@@ -6,6 +6,7 @@ import { FOOTNOTE_EDIT_EVENT, parseFootnoteEdit } from "@/lib/editor/footnote-ed
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { TextSelection } from "@tiptap/pm/state";
 import {
   countWordsInDocument,
   LinguisticAnalysisEngine,
@@ -210,6 +211,31 @@ export function SectionEditor({
     immediatelyRender: false,
     editable: canEdit,
     editorProps: {
+      handleDOMEvents: {
+        // ProseMirror puede restaurar una selección anterior justo después de
+        // recibir foco; sincronizar el rango evita perder una selección rápida.
+        keyup: (view, event) => {
+          if (!event.shiftKey || !event.key.startsWith("Arrow")) return false;
+          const selection = window.getSelection();
+          if (
+            !selection?.anchorNode ||
+            !selection.focusNode ||
+            !view.dom.contains(selection.anchorNode) ||
+            !view.dom.contains(selection.focusNode)
+          ) {
+            return false;
+          }
+          try {
+            const anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
+            const head = view.posAtDOM(selection.focusNode, selection.focusOffset);
+            const next = TextSelection.create(view.state.doc, anchor, head);
+            if (!view.state.selection.eq(next)) view.dispatch(view.state.tr.setSelection(next));
+          } catch {
+            // La selección puede quedar obsoleta si el documento cambió.
+          }
+          return false;
+        },
+      },
       attributes: {
         // ProseMirror es un campo de texto editable: sin nombre accesible, un
         // lector de pantalla anuncia «grupo editable» y no dice qué es.
