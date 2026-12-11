@@ -20,8 +20,12 @@
 export type DraftSyncState = "local" | "syncing" | "synced" | "conflict";
 
 export interface DraftRecord {
-  /** Clave: cuenta, libro y sección. */
+  /** Clave: cuenta, libro, sección y, para borradores nuevos, editor. */
   key: string;
+  /** Identificador único del editor que produjo esta versión. */
+  writerId?: string;
+  /** Marca sin contenido que impide resucitar escrituras anteriores ya confirmadas. */
+  deleted?: boolean;
   userId: string;
   bookId: string;
   sectionId: string;
@@ -48,6 +52,25 @@ const memoria = new Map<string, DraftRecord>();
 
 function clave(userId: string, bookId: string, sectionId: string): string {
   return `${userId}:${bookId}:${sectionId}`;
+}
+
+/** Cada editor conserva su propia versión; no compara contadores de pestañas distintas. */
+export function draftWriterKey(
+  userId: string,
+  bookId: string,
+  sectionId: string,
+  writerId: string,
+): string {
+  return `${clave(userId, bookId, sectionId)}:writer:${writerId}`;
+}
+
+function isOlderFromSameWriter(incoming: DraftRecord, current: DraftRecord | undefined): boolean {
+  return Boolean(
+    incoming.writerId &&
+    current?.writerId === incoming.writerId &&
+    (incoming.localVersion < current.localVersion ||
+      (current.deleted === true && incoming.localVersion === current.localVersion)),
+  );
 }
 
 /** Indica si el navegador puede usar IndexedDB. */
@@ -115,19 +138,36 @@ function transaccion<T>(
  * siga abierta.
  */
 export async function saveDraft(record: DraftRecord): Promise<boolean> {
-  memoria.set(record.key, record);
+  const currentMemory = memoria.get(record.key);
+  if (!isOlderFromSameWriter(record, currentMemory)) memoria.set(record.key, record);
 
   const db = await abrir();
-
-  if (!db) {
-    return false;
+  if (!db) return false;
+  try {
+    return await new Promise<boolean>((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        const request = store.get(record.key);
+        request.onsuccess = () => {
+          const current = request.result as DraftRecord | undefined;
+          if (
+            !isOlderFromSameWriter(record, current) &&
+            !isOlderFromSameWriter(record, memoria.get(record.key))
+          ) {
+            store.put(record);
+          }
+        };
+        tx.oncomplete = () => resolve(true);
+        tx.onabort = () => resolve(false);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  } finally {
+    db.close();
   }
-
-  const resultado = await transaccion(db, "readwrite", (store) => store.put(record));
-
-  db.close();
-
-  return resultado !== null;
 }
 
 /** Recupera el borrador de una sección. */
@@ -178,23 +218,55 @@ export async function deleteDraftIfContentMatches(
   bookId: string,
   sectionId: string,
   content: string,
+  recordKey = clave(userId, bookId, sectionId),
+  confirmedLocalVersion?: number,
 ): Promise<void> {
-  const key = clave(userId, bookId, sectionId);
-  if (memoria.get(key)?.content === content) memoria.delete(key);
+  const base = clave(userId, bookId, sectionId);
+  if (recordKey !== base && !recordKey.startsWith(`${base}:writer:`)) return;
+  const key = recordKey;
+  const writerId = key === base ? undefined : key.slice(`${base}:writer:`.length);
+  const tombstone = (version: number): DraftRecord => ({
+    key,
+    writerId,
+    userId,
+    bookId,
+    sectionId,
+    baseVersion: 0,
+    serverVersion: 0,
+    localVersion: version,
+    content: "",
+    updatedAt: new Date().toISOString(),
+    syncState: "synced",
+    deleted: true,
+  });
+  const currentMemory = memoria.get(key);
+  if (currentMemory?.content === content) {
+    if (writerId)
+      memoria.set(key, tombstone(Math.max(currentMemory.localVersion, confirmedLocalVersion ?? 0)));
+    else memoria.delete(key);
+  } else if (!currentMemory && writerId && confirmedLocalVersion !== undefined) {
+    memoria.set(key, tombstone(confirmedLocalVersion));
+  }
 
   const db = await abrir();
   if (!db) return;
   try {
     await new Promise<void>((resolve) => {
       try {
-        // La lectura y el borrado comparten una transacción de escritura:
-        // otra pestaña no puede sustituir el registro entre ambas operaciones.
+        // La comparación y la limpieza son atómicas frente a otras pestañas.
         const tx = db.transaction(STORE_NAME, "readwrite");
         const store = tx.objectStore(STORE_NAME);
         const request = store.get(key);
         request.onsuccess = () => {
           const draft = request.result as DraftRecord | undefined;
-          if (draft?.content === content) store.delete(key);
+          if (draft?.content === content) {
+            if (writerId)
+              store.put(tombstone(Math.max(draft.localVersion, confirmedLocalVersion ?? 0)));
+            else store.delete(key);
+          } else if (!draft && writerId && confirmedLocalVersion !== undefined) {
+            // Una escritura antigua todavía puede estar esperando la apertura de IndexedDB.
+            store.put(tombstone(confirmedLocalVersion));
+          }
         };
         tx.oncomplete = () => resolve();
         tx.onabort = () => resolve();
@@ -209,40 +281,50 @@ export async function deleteDraftIfContentMatches(
 }
 
 /** Todos los borradores de una cuenta en un libro. */
-export async function listDrafts(userId: string, bookId: string): Promise<DraftRecord[]> {
+export async function listDrafts(
+  userId: string,
+  bookId: string,
+  includeDeleted = false,
+): Promise<DraftRecord[]> {
   const db = await abrir();
-  const registros: DraftRecord[] = [];
-
+  const byKey = new Map<string, DraftRecord>();
   if (db) {
-    const indices = await transaccion<DraftRecord[]>(db, "readonly", (store) =>
+    const records = await transaccion<DraftRecord[]>(db, "readonly", (store) =>
       store.index("bookId").getAll(bookId),
     );
-
     db.close();
-
-    for (const registro of indices ?? []) {
-      if (registro.userId === userId) {
-        registros.push(registro);
-      }
+    for (const record of records ?? []) {
+      if (record.userId === userId) byKey.set(record.key, record);
     }
   }
-
-  if (registros.length === 0) {
-    for (const registro of memoria.values()) {
-      if (registro.userId === userId && registro.bookId === bookId) {
-        registros.push(registro);
-      }
-    }
+  for (const record of memoria.values()) {
+    if (record.userId !== userId || record.bookId !== bookId) continue;
+    const stored = byKey.get(record.key);
+    if (!stored || isOlderFromSameWriter(stored, record)) byKey.set(record.key, record);
   }
+  return [...byKey.values()]
+    .filter((record) => includeDeleted || !record.deleted)
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+}
 
-  return registros.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+/** Devuelve todas las versiones de una sección, incluida la clave anterior a esta función. */
+export async function listSectionDrafts(
+  userId: string,
+  bookId: string,
+  sectionId: string,
+): Promise<DraftRecord[]> {
+  return (await listDrafts(userId, bookId)).filter((record) => record.sectionId === sectionId);
 }
 
 /** Borra todos los borradores de una cuenta en un libro. */
 export async function clearDrafts(userId: string, bookId: string): Promise<void> {
-  const borradores = await listDrafts(userId, bookId);
+  const borradores = await listDrafts(userId, bookId, true);
 
   for (const borrador of borradores) {
-    await deleteDraft(userId, bookId, borrador.sectionId);
+    memoria.delete(borrador.key);
+    const db = await abrir();
+    if (!db) continue;
+    await transaccion(db, "readwrite", (store) => store.delete(borrador.key));
+    db.close();
   }
 }

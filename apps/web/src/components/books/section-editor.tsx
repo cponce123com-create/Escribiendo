@@ -10,6 +10,8 @@ import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import {
   countWordsInDocument,
+  extractPlainText,
+  parseTiptapDocument,
   LinguisticAnalysisEngine,
   MAX_FOOTNOTE_LENGTH,
   type TiptapDocument,
@@ -24,7 +26,8 @@ import {
 } from "@/components/writing/writing-preferences";
 import {
   deleteDraftIfContentMatches,
-  loadDraft,
+  draftWriterKey,
+  listSectionDrafts,
   saveDraft,
   type DraftRecord,
 } from "@/lib/editor/drafts";
@@ -132,6 +135,14 @@ function sincronizarSeleccionVisible(view: EditorView): void {
   }
 }
 
+function textoBorrador(record: DraftRecord): string {
+  try {
+    return extractPlainText(parseTiptapDocument(JSON.parse(record.content)));
+  } catch {
+    return "No se pudo mostrar este borrador; sigue conservado en el equipo.";
+  }
+}
+
 export function SectionEditor({
   sectionId,
   sectionTitle,
@@ -175,6 +186,14 @@ export function SectionEditor({
    * en silencio.
    */
   const [borradorLocal, setBorradorLocal] = useState<string | null>(null);
+  const [draftChoices, setDraftChoices] = useState<DraftRecord[]>([]);
+  const draftChoiceResolver = useRef<((draft: DraftRecord | null) => void) | null>(null);
+  const selectedDraftKeyRef = useRef<string | null>(null);
+  const writerIdRef = useRef<string | null>(null);
+  const draftIdentity = useCallback(() => {
+    const writerId = (writerIdRef.current ??= crypto.randomUUID());
+    return { writerId, key: draftWriterKey(userId, bookId, sectionId, writerId) };
+  }, [userId, bookId, sectionId]);
   const [online, setOnline] = useState(true);
   const [recovered, setRecovered] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
@@ -408,7 +427,9 @@ export function SectionEditor({
   // --- Recuperación del borrador local -------------------------------------
 
   useEffect(() => {
-    if (!canEdit || !editor) {
+    if (!editor) return;
+    if (!canEdit) {
+      editor.setEditable(false, false);
       return;
     }
 
@@ -420,11 +441,18 @@ export function SectionEditor({
     editor.setEditable(false, false);
 
     const recuperar = async (): Promise<void> => {
-      const borrador = await loadDraft(userId, bookId, sectionId);
-
-      if (!vivo || !borrador || !editor) {
-        return;
+      setDraftChoices([]);
+      const borradores = await listSectionDrafts(userId, bookId, sectionId);
+      if (!vivo || !editor || borradores.length === 0) return;
+      let borrador: DraftRecord | null = borradores[0] ?? null;
+      if (borradores.length > 1) {
+        borrador = await new Promise<DraftRecord | null>((resolve) => {
+          draftChoiceResolver.current = resolve;
+          setDraftChoices(borradores);
+        });
       }
+      if (!vivo || !borrador) return;
+      selectedDraftKeyRef.current = borrador.key;
 
       const decision = draftRecoveryDecision(
         borrador,
@@ -437,7 +465,14 @@ export function SectionEditor({
         // Tampoco se confirma una edición nueva hecha durante loadDraft.
         if (localVersionRef.current === 0) {
           dispatch({ type: "sync-ok", version: versionRef.current });
-          await deleteDraftIfContentMatches(userId, bookId, sectionId, borrador.content);
+          await deleteDraftIfContentMatches(
+            userId,
+            bookId,
+            sectionId,
+            borrador.content,
+            borrador.key,
+          );
+          selectedDraftKeyRef.current = null;
         }
         return;
       }
@@ -497,6 +532,8 @@ export function SectionEditor({
     return () => {
       vivo = false;
       draftReadyRef.current = false;
+      draftChoiceResolver.current?.(null);
+      draftChoiceResolver.current = null;
     };
   }, [bookId, canEdit, dispatch, editor, sectionId, userId]);
 
@@ -511,7 +548,7 @@ export function SectionEditor({
 
     const contenido = JSON.stringify(editorActual.getJSON());
     const registro: DraftRecord = {
-      key: `${userId}:${bookId}:${sectionId}`,
+      ...draftIdentity(),
       userId,
       bookId,
       sectionId,
@@ -527,7 +564,7 @@ export function SectionEditor({
     if (registro.localVersion === localVersionRef.current) {
       dispatch({ type: "local-saved", persisted });
     }
-  }, [bookId, dispatch, editor, sectionId, userId]);
+  }, [bookId, dispatch, draftIdentity, editor, sectionId, userId]);
 
   // --- Sincronización con el servidor --------------------------------------
 
@@ -574,6 +611,8 @@ export function SectionEditor({
       formData.set("sectionId", sectionId);
       formData.set("version", String(versionRef.current));
       const contenidoAlEnviar = latestContentRef.current;
+      const ownDraftKey = draftIdentity().key;
+      const selectedDraftKey = selectedDraftKeyRef.current;
       formData.set("content", contenidoAlEnviar);
       formData.set("intent", intent);
 
@@ -630,7 +669,23 @@ export function SectionEditor({
         } else {
           savedVersions.set(sectionId, versionGuardada);
           dispatch({ type: "sync-ok", version: versionGuardada });
-          await deleteDraftIfContentMatches(userId, bookId, sectionId, contenidoAlEnviar);
+          await deleteDraftIfContentMatches(
+            userId,
+            bookId,
+            sectionId,
+            contenidoAlEnviar,
+            ownDraftKey,
+            versionLocalAlEnviar,
+          );
+          if (selectedDraftKey && selectedDraftKey !== ownDraftKey) {
+            await deleteDraftIfContentMatches(
+              userId,
+              bookId,
+              sectionId,
+              contenidoAlEnviar,
+              selectedDraftKey,
+            );
+          }
           // No se refresca la ruta aquí. La página monta este editor con una
           // clave que incluye la versión de la sección: un refresco tras
           // guardar lo desmontaría y se perderían la confirmación visible, el
@@ -651,7 +706,7 @@ export function SectionEditor({
         }
       }
     },
-    [bookId, canEdit, dispatch, editor, sectionId, userId],
+    [bookId, canEdit, dispatch, draftIdentity, editor, sectionId, userId],
   );
 
   // --- Programación de las tareas ------------------------------------------
@@ -754,7 +809,7 @@ export function SectionEditor({
     flushPendingRef.current = () => {
       if (!canEdit || !hasUnsavedWork(machineRef.current)) return;
       void saveDraft({
-        key: `${userId}:${bookId}:${sectionId}`,
+        ...draftIdentity(),
         userId,
         bookId,
         sectionId,
@@ -771,7 +826,7 @@ export function SectionEditor({
         void sincronizar("manual");
       }
     };
-  }, [bookId, canEdit, sectionId, sincronizar, userId]);
+  }, [bookId, canEdit, draftIdentity, sectionId, sincronizar, userId]);
 
   useEffect(() => {
     const onHidden = () => {
@@ -1599,7 +1654,7 @@ export function SectionEditor({
         <EditorContent editor={editor} />
       </div>
 
-      {canEdit && !draftReady ? (
+      {canEdit && !draftReady && draftChoices.length === 0 ? (
         <p role="status">Comprobando el borrador guardado en este equipo…</p>
       ) : null}
 
@@ -1647,6 +1702,54 @@ export function SectionEditor({
         </p>
       ) : null}
 
+      {canEdit && !draftReady && draftChoices.length > 1 ? (
+        <section className="panel p-5" aria-label="Borradores locales disponibles">
+          <h3>Hay varias versiones guardadas en este equipo</h3>
+          <p>
+            Elige una para revisarla. Las demás permanecerán guardadas y podrás volver a abrirlas.
+            La vista previa muestra texto; la versión conservada incluye su formato y elementos.
+          </p>
+          {draftChoices.map((draft, index) => (
+            <div key={draft.key} className="mt-4">
+              <label className="field-label" htmlFor={`local-draft-${index}`}>
+                Versión local {index + 1}
+              </label>
+              <textarea
+                id={`local-draft-${index}`}
+                className="field-input"
+                readOnly
+                rows={4}
+                value={textoBorrador(draft)}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  const resolver = draftChoiceResolver.current;
+                  draftChoiceResolver.current = null;
+                  setDraftChoices([]);
+                  resolver?.(draft);
+                }}
+              >
+                Revisar versión local {index + 1}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              const resolver = draftChoiceResolver.current;
+              draftChoiceResolver.current = null;
+              setDraftChoices([]);
+              resolver?.(null);
+            }}
+          >
+            Continuar con el servidor
+          </button>
+        </section>
+      ) : null}
+
       {recovered ? (
         <p className="alert alert-success" role="status">
           Se ha recuperado el texto que estaba guardado en este equipo.
@@ -1678,6 +1781,8 @@ export function SectionEditor({
           }}
           onTakeServer={() => {
             const contenidoDescartado = borradorLocal ?? latestContentRef.current;
+            const ownDraftKey = draftIdentity().key;
+            const selectedDraftKey = selectedDraftKeyRef.current;
             if (!editor) return;
             try {
               editor.commands.setContent(JSON.parse(conflict.serverContent) as TiptapDocument);
@@ -1688,10 +1793,27 @@ export function SectionEditor({
 
             versionRef.current = conflict.serverVersion;
             localVersionRef.current = 0;
+            writerIdRef.current = null;
+            selectedDraftKeyRef.current = null;
             setBorradorLocal(null);
             setConflict(null);
             dispatch({ type: "sync-ok", version: conflict.serverVersion });
-            void deleteDraftIfContentMatches(userId, bookId, sectionId, contenidoDescartado);
+            void deleteDraftIfContentMatches(
+              userId,
+              bookId,
+              sectionId,
+              contenidoDescartado,
+              ownDraftKey,
+            );
+            if (selectedDraftKey && selectedDraftKey !== ownDraftKey) {
+              void deleteDraftIfContentMatches(
+                userId,
+                bookId,
+                sectionId,
+                contenidoDescartado,
+                selectedDraftKey,
+              );
+            }
           }}
         />
       ) : null}

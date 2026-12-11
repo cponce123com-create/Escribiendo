@@ -500,6 +500,291 @@ test.describe("Resiliencia del manuscrito", () => {
     await expect(editor).toContainText("Y una frase escrita durante el envío.");
   });
 
+  test("conserva borradores de dos pestañas y rechaza una escritura antigua retrasada", async ({
+    context,
+  }) => {
+    const first = await context.newPage();
+    const second = await context.newPage();
+    await abrirSeccion(first, SECTION_TITLE);
+    await abrirSeccion(second, SECTION_TITLE);
+    const sectionUrl = first.url();
+    await context.setOffline(true);
+
+    await first.evaluate(() => {
+      const state = window as unknown as {
+        held: boolean;
+        released: boolean;
+        done: boolean;
+        release?: () => void;
+      };
+      state.held = false;
+      state.released = false;
+      state.done = false;
+      const open = indexedDB.open.bind(indexedDB);
+      let intercepted = false;
+      indexedDB.open = (name, version) => {
+        const request = open(name, version);
+        if (name === "escribiendo-borradores" && !intercepted) {
+          intercepted = true;
+          Object.defineProperty(request, "onsuccess", {
+            set(callback: (event: Event) => void) {
+              request.addEventListener(
+                "success",
+                (event) => {
+                  state.held = true;
+                  state.release = () => {
+                    state.released = true;
+                    callback.call(request, event);
+                  };
+                },
+                { once: true },
+              );
+            },
+          });
+        }
+        return request;
+      };
+      const get = IDBObjectStore.prototype.get;
+      IDBObjectStore.prototype.get = function (key) {
+        if (state.released && this.name === "borradores" && this.transaction.mode === "readwrite") {
+          this.transaction.addEventListener(
+            "complete",
+            () => {
+              state.done = true;
+            },
+            { once: true },
+          );
+        }
+        return get.call(this, key);
+      };
+    });
+    const stored = () =>
+      second.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open("escribiendo-borradores", 1);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        try {
+          return await new Promise<Array<{ key: string; content: string }>>((resolve, reject) => {
+            const request = db
+              .transaction("borradores", "readonly")
+              .objectStore("borradores")
+              .getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+        } finally {
+          db.close();
+        }
+      });
+    try {
+      await first.locator(".ProseMirror").fill("Primera versión antigua");
+      await expect
+        .poll(() => first.evaluate(() => (window as unknown as { held: boolean }).held))
+        .toBe(true);
+      await first.locator(".ProseMirror").fill("Primera versión nueva");
+      await expect
+        .poll(async () =>
+          (await stored()).some((draft) => draft.content.includes("Primera versión nueva")),
+        )
+        .toBe(true);
+      await second.locator(".ProseMirror").fill("Versión de la segunda pestaña");
+      await expect
+        .poll(async () =>
+          (await stored()).some((draft) => draft.content.includes("Versión de la segunda pestaña")),
+        )
+        .toBe(true);
+      await first.evaluate(() => (window as unknown as { release?: () => void }).release?.());
+      await expect
+        .poll(() => first.evaluate(() => (window as unknown as { done: boolean }).done))
+        .toBe(true);
+      const records = await stored();
+      const newFirst = records.find((draft) => draft.content.includes("Primera versión nueva"));
+      const newSecond = records.find((draft) =>
+        draft.content.includes("Versión de la segunda pestaña"),
+      );
+      expect(newFirst).toBeDefined();
+      expect(newSecond).toBeDefined();
+      expect(newFirst?.key).not.toBe(newSecond?.key);
+      expect(records.some((draft) => draft.content.includes("Primera versión antigua"))).toBe(
+        false,
+      );
+
+      await context.route("**/*", async (route) => {
+        if (route.request().method() === "POST") await route.abort();
+        else await route.fallback();
+      });
+      await context.setOffline(false);
+      await first.close();
+      await second.close();
+      const restored = await context.newPage();
+      await restored.goto(sectionUrl);
+      const chooser = restored.getByRole("region", { name: "Borradores locales disponibles" });
+      await expect(chooser).toBeVisible();
+      await expect(chooser).toContainText("Hay varias versiones guardadas");
+      await expect(chooser.getByLabel("Versión local 1")).toBeVisible();
+      await chooser.getByRole("button", { name: "Continuar con el servidor" }).click();
+      await expect(restored.locator(".ProseMirror")).toBeEditable();
+      await restored.reload();
+      await expect(chooser).toBeVisible();
+      const previews = await chooser
+        .locator("textarea")
+        .evaluateAll((nodes) => nodes.map((node) => (node as HTMLTextAreaElement).value));
+      expect(previews).toContain("Primera versión nueva");
+      expect(previews).toContain("Versión de la segunda pestaña");
+      const index = previews.indexOf("Versión de la segunda pestaña") + 1;
+      await chooser.getByRole("button", { name: `Revisar versión local ${index}` }).click();
+      const conflict = restored.getByRole("region", { name: "conflicto de versiones" });
+      await expect
+        .poll(
+          async () =>
+            (await restored.locator(".ProseMirror").innerText()).includes(
+              "Versión de la segunda pestaña",
+            ) || (await conflict.isVisible()),
+        )
+        .toBe(true);
+      if (await conflict.isVisible()) {
+        await expect(conflict).toContainText("segunda pestaña");
+        await conflict.getByRole("button", { name: "Conservar mi versión" }).click();
+      }
+      await expect(restored.locator(".ProseMirror")).toContainText("Versión de la segunda pestaña");
+      await restored.close();
+    } finally {
+      await context.setOffline(false);
+      await context.unroute("**/*");
+      if (!first.isClosed()) {
+        await first.evaluate(() => (window as unknown as { release?: () => void }).release?.());
+        await first.close();
+      }
+      if (!second.isClosed()) await second.close();
+    }
+  });
+
+  test("una escritura retrasada no reaparece después de confirmar y limpiar", async ({ page }) => {
+    await abrirSeccion(page, SECTION_TITLE);
+    await page.evaluate(() => {
+      const state = window as unknown as {
+        held: boolean;
+        released: boolean;
+        done: boolean;
+        trackCleanup: boolean;
+        cleanupDone: boolean;
+        release?: () => void;
+      };
+      state.held = false;
+      state.released = false;
+      state.done = false;
+      state.trackCleanup = false;
+      state.cleanupDone = false;
+      const open = indexedDB.open.bind(indexedDB);
+      let intercepted = false;
+      indexedDB.open = (name, version) => {
+        const request = open(name, version);
+        if (name === "escribiendo-borradores" && !intercepted) {
+          intercepted = true;
+          Object.defineProperty(request, "onsuccess", {
+            set(callback: (event: Event) => void) {
+              request.addEventListener(
+                "success",
+                (event) => {
+                  state.held = true;
+                  state.release = () => {
+                    state.released = true;
+                    callback.call(request, event);
+                  };
+                },
+                { once: true },
+              );
+            },
+          });
+        }
+        return request;
+      };
+      const get = IDBObjectStore.prototype.get;
+      IDBObjectStore.prototype.get = function (key) {
+        if (this.name === "borradores" && this.transaction.mode === "readwrite") {
+          if (state.released) {
+            this.transaction.addEventListener(
+              "complete",
+              () => {
+                state.done = true;
+              },
+              { once: true },
+            );
+          } else if (state.trackCleanup) {
+            this.transaction.addEventListener(
+              "complete",
+              () => {
+                state.cleanupDone = true;
+              },
+              { once: true },
+            );
+          }
+        }
+        return get.call(this, key);
+      };
+    });
+    const records = () =>
+      page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open("escribiendo-borradores", 1);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        try {
+          return await new Promise<Array<{ key: string; content: string; deleted?: boolean }>>(
+            (resolve, reject) => {
+              const request = db
+                .transaction("borradores", "readonly")
+                .objectStore("borradores")
+                .getAll();
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+            },
+          );
+        } finally {
+          db.close();
+        }
+      });
+    try {
+      const editor = page.locator(".ProseMirror");
+      await editor.fill("Versión anterior retenida");
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { held: boolean }).held))
+        .toBe(true);
+      await editor.fill("Versión nueva confirmada");
+      await expect
+        .poll(async () =>
+          (await records()).some((draft) => draft.content.includes("Versión nueva confirmada")),
+        )
+        .toBe(true);
+      const key = (await records()).find((draft) =>
+        draft.content.includes("Versión nueva confirmada"),
+      )!.key;
+      await page.evaluate(() => {
+        (window as unknown as { trackCleanup: boolean }).trackCleanup = true;
+      });
+      await page.getByRole("button", { name: "Guardar manuscrito" }).click();
+      await expect(page.getByText("Guardado en el servidor.")).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() => (window as unknown as { cleanupDone: boolean }).cleanupDone),
+        )
+        .toBe(true);
+      await page.evaluate(() => (window as unknown as { release?: () => void }).release?.());
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { done: boolean }).done))
+        .toBe(true);
+      const final = (await records()).find((draft) => draft.key === key);
+      expect(final?.content ?? "").not.toContain("Versión anterior retenida");
+      await page.reload();
+      await expect(editor).toContainText("Versión nueva confirmada");
+    } finally {
+      await page.evaluate(() => (window as unknown as { release?: () => void }).release?.());
+    }
+  });
+
   test("un guardado no borra el borrador más reciente de otra pestaña", async ({ context }) => {
     const primera = await context.newPage();
     const segunda = await context.newPage();

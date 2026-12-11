@@ -3,6 +3,8 @@ import {
   clearDrafts,
   deleteDraft,
   deleteDraftIfContentMatches,
+  draftWriterKey,
+  listSectionDrafts,
   indexedDbDisponible,
   listDrafts,
   loadDraft,
@@ -64,6 +66,75 @@ describe("almacén de borradores", () => {
     expect(await loadDraft("usuario", "libro", "seccion-1")).toBeNull();
   });
 
+  it("conserva las versiones de dos editores y rechaza una escritura anterior del mismo editor", async () => {
+    const first = borrador("seccion-1", {
+      writerId: "primera",
+      key: draftWriterKey("usuario", "libro", "seccion-1", "primera"),
+      localVersion: 3,
+      content: "primera nueva",
+    });
+    const second = borrador("seccion-1", {
+      writerId: "segunda",
+      key: draftWriterKey("usuario", "libro", "seccion-1", "segunda"),
+      localVersion: 1,
+      content: "segunda",
+    });
+    await saveDraft(first);
+    await saveDraft(second);
+    await saveDraft({ ...first, localVersion: 2, content: "primera antigua" });
+    const drafts = await listSectionDrafts("usuario", "libro", "seccion-1");
+    expect(drafts.map((draft) => draft.content).sort()).toEqual(["primera nueva", "segunda"]);
+    await deleteDraftIfContentMatches("usuario", "libro", "seccion-1", first.content, first.key);
+    expect(
+      (await listSectionDrafts("usuario", "libro", "seccion-1")).map((draft) => draft.content),
+    ).toEqual(["segunda"]);
+  });
+
+  it("no resucita una escritura anterior después de confirmar y limpiar", async () => {
+    const key = draftWriterKey("usuario", "libro", "seccion-1", "escritora");
+    const current = borrador("seccion-1", {
+      key,
+      writerId: "escritora",
+      localVersion: 5,
+      content: "confirmada",
+    });
+    await saveDraft(current);
+    await deleteDraftIfContentMatches("usuario", "libro", "seccion-1", current.content, key, 5);
+    await saveDraft({ ...current, localVersion: 4, content: "antigua" });
+    expect(await listSectionDrafts("usuario", "libro", "seccion-1")).toEqual([]);
+    await saveDraft({ ...current, localVersion: 5, content: "confirmada" });
+    expect(await listSectionDrafts("usuario", "libro", "seccion-1")).toEqual([]);
+    await saveDraft({ ...current, localVersion: 6, content: "edición nueva" });
+    expect(
+      (await listSectionDrafts("usuario", "libro", "seccion-1")).map((draft) => draft.content),
+    ).toEqual(["edición nueva"]);
+  });
+
+  it("protege también una limpieza anterior al primer commit local", async () => {
+    const key = draftWriterKey("usuario", "libro", "seccion-1", "tardía");
+    await deleteDraftIfContentMatches("usuario", "libro", "seccion-1", "confirmada", key, 5);
+    await saveDraft(
+      borrador("seccion-1", { key, writerId: "tardía", localVersion: 4, content: "antigua" }),
+    );
+    expect(await listSectionDrafts("usuario", "libro", "seccion-1")).toEqual([]);
+  });
+
+  it("incluye borradores anteriores al cambio junto con los de un editor nuevo", async () => {
+    const legacy = borrador("seccion-1", { content: "borrador anterior" });
+    const current = borrador("seccion-1", {
+      key: draftWriterKey("usuario", "libro", "seccion-1", "nueva"),
+      writerId: "nueva",
+      content: "borrador nuevo",
+    });
+    await saveDraft(legacy);
+    await saveDraft(current);
+    expect(
+      (await listSectionDrafts("usuario", "libro", "seccion-1"))
+        .map((draft) => draft.content)
+        .sort(),
+    ).toEqual(["borrador anterior", "borrador nuevo"]);
+  });
+
   it("lista los borradores de un libro, del más reciente al más antiguo", async () => {
     await saveDraft(borrador("seccion-1", { updatedAt: "2026-10-20T10:00:00.000Z" }));
     await saveDraft(borrador("seccion-2", { updatedAt: "2026-10-21T10:00:00.000Z" }));
@@ -106,8 +177,15 @@ describe("almacén de borradores", () => {
 describe("confirmación de transacción IndexedDB", () => {
   it("no confirma persistencia si el commit se aborta después del put", async () => {
     const putRequest = { result: "usuario:libro:abortada" };
+    const getRequest = { result: undefined, onsuccess: null as null | (() => void) };
     const tx = {
-      objectStore: () => ({ put: () => putRequest }),
+      objectStore: () => ({
+        get: () => {
+          queueMicrotask(() => getRequest.onsuccess?.());
+          return getRequest;
+        },
+        put: () => putRequest,
+      }),
       oncomplete: null as null | (() => void),
       onabort: null as null | (() => void),
       onerror: null as null | (() => void),
