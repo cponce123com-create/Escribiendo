@@ -163,6 +163,7 @@ test("regresión editorial: recuperación de red, restauración y exportación r
   await expect(editor).toBeEditable();
   await page.context().setOffline(true);
   const offline = `${initial} Esta frase se escribió sin conexión.`;
+  await expect(editor).toBeEditable();
   await editor.fill(offline);
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "true");
   // El estado puede pasar de local a offline mientras llega el evento de red.
