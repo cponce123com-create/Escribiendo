@@ -22,7 +22,12 @@
  * Requiere DATABASE_URL o DIRECT_URL en el entorno o en el .env de la raíz.
  */
 import path from "node:path";
-import { sessionRetentionWhere, SESSION_RETENTION_DAYS } from "./lib/retention-policy";
+import {
+  RetentionArgumentError,
+  retentionDryRun,
+  sessionRetentionWhere,
+  SESSION_RETENTION_DAYS,
+} from "./lib/retention-policy";
 import { config as loadEnv } from "dotenv";
 import { prisma } from "../packages/database/src/client";
 
@@ -36,7 +41,7 @@ function informar(message: string): void {
 }
 
 async function main(): Promise<void> {
-  const dryRun = process.argv.includes("--dry-run");
+  const dryRun = retentionDryRun(process.argv.slice(2));
   const ahora = new Date();
   const filtroSesiones = sessionRetentionWhere(ahora);
   const limiteInvitaciones = new Date(
@@ -65,7 +70,7 @@ async function main(): Promise<void> {
   );
   informar(`  tokens de recuperación caducados o usados: ${tokens}`);
   informar(
-    `  invitaciones caducadas, revocadas o aceptadas (más de ${INVITATION_RETENTION_DAYS} días): ${invitaciones}`,
+    `  invitaciones caducadas o resueltas hace más de ${INVITATION_RETENTION_DAYS} días: ${invitaciones}`,
   );
 
   if (dryRun) {
@@ -104,6 +109,11 @@ async function main(): Promise<void> {
 
 main()
   .catch((error: unknown) => {
+    if (error instanceof RetentionArgumentError) {
+      process.stderr.write(`${error.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
     process.stderr.write(
       `No se ha podido aplicar la retención (${error instanceof Error ? error.name : "error desconocido"}).\n`,
     );
