@@ -172,6 +172,42 @@ export async function deleteDraft(
   db.close();
 }
 
+/** Borra solo el contenido confirmado, sin eliminar una edición posterior de otra pestaña. */
+export async function deleteDraftIfContentMatches(
+  userId: string,
+  bookId: string,
+  sectionId: string,
+  content: string,
+): Promise<void> {
+  const key = clave(userId, bookId, sectionId);
+  if (memoria.get(key)?.content === content) memoria.delete(key);
+
+  const db = await abrir();
+  if (!db) return;
+  try {
+    await new Promise<void>((resolve) => {
+      try {
+        // La lectura y el borrado comparten una transacción de escritura:
+        // otra pestaña no puede sustituir el registro entre ambas operaciones.
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        const request = store.get(key);
+        request.onsuccess = () => {
+          const draft = request.result as DraftRecord | undefined;
+          if (draft?.content === content) store.delete(key);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+
 /** Todos los borradores de una cuenta en un libro. */
 export async function listDrafts(userId: string, bookId: string): Promise<DraftRecord[]> {
   const db = await abrir();

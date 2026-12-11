@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearDrafts,
   deleteDraft,
+  deleteDraftIfContentMatches,
   indexedDbDisponible,
   listDrafts,
   loadDraft,
@@ -52,6 +53,14 @@ describe("almacén de borradores", () => {
     await saveDraft(borrador("seccion-1"));
     await deleteDraft("usuario", "libro", "seccion-1");
 
+    expect(await loadDraft("usuario", "libro", "seccion-1")).toBeNull();
+  });
+
+  it("conserva un borrador más nuevo al limpiar contenido confirmado", async () => {
+    await saveDraft(borrador("seccion-1", { content: "versión posterior" }));
+    await deleteDraftIfContentMatches("usuario", "libro", "seccion-1", "versión confirmada");
+    expect((await loadDraft("usuario", "libro", "seccion-1"))?.content).toBe("versión posterior");
+    await deleteDraftIfContentMatches("usuario", "libro", "seccion-1", "versión posterior");
     expect(await loadDraft("usuario", "libro", "seccion-1")).toBeNull();
   });
 

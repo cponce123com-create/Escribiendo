@@ -22,7 +22,12 @@ import {
   applyWritingPreferences,
   readWritingPreferences,
 } from "@/components/writing/writing-preferences";
-import { deleteDraft, loadDraft, saveDraft, type DraftRecord } from "@/lib/editor/drafts";
+import {
+  deleteDraftIfContentMatches,
+  loadDraft,
+  saveDraft,
+  type DraftRecord,
+} from "@/lib/editor/drafts";
 import {
   hasUnsavedWork,
   initialSyncMachine,
@@ -432,7 +437,7 @@ export function SectionEditor({
         // Tampoco se confirma una edición nueva hecha durante loadDraft.
         if (localVersionRef.current === 0) {
           dispatch({ type: "sync-ok", version: versionRef.current });
-          await deleteDraft(userId, bookId, sectionId);
+          await deleteDraftIfContentMatches(userId, bookId, sectionId, borrador.content);
         }
         return;
       }
@@ -455,11 +460,6 @@ export function SectionEditor({
           serverAuthor: null,
         });
         dispatch({ type: "sync-conflict" });
-        return;
-      }
-
-      if (borrador.syncState === "synced") {
-        await deleteDraft(userId, bookId, sectionId);
         return;
       }
 
@@ -573,7 +573,8 @@ export function SectionEditor({
       const formData = new FormData();
       formData.set("sectionId", sectionId);
       formData.set("version", String(versionRef.current));
-      formData.set("content", latestContentRef.current);
+      const contenidoAlEnviar = latestContentRef.current;
+      formData.set("content", contenidoAlEnviar);
       formData.set("intent", intent);
 
       if (forzar) {
@@ -629,7 +630,7 @@ export function SectionEditor({
         } else {
           savedVersions.set(sectionId, versionGuardada);
           dispatch({ type: "sync-ok", version: versionGuardada });
-          await deleteDraft(userId, bookId, sectionId);
+          await deleteDraftIfContentMatches(userId, bookId, sectionId, contenidoAlEnviar);
           // No se refresca la ruta aquí. La página monta este editor con una
           // clave que incluye la versión de la sección: un refresco tras
           // guardar lo desmontaría y se perderían la confirmación visible, el
@@ -1676,13 +1677,13 @@ export function SectionEditor({
             void sincronizar("manual", true);
           }}
           onTakeServer={() => {
-            if (editor) {
-              try {
-                editor.commands.setContent(JSON.parse(conflict.serverContent) as TiptapDocument);
-              } catch {
-                // Si el contenido del servidor está dañado, se deja el editor
-                // como está: el borrador local sigue a salvo.
-              }
+            const contenidoDescartado = borradorLocal ?? latestContentRef.current;
+            if (!editor) return;
+            try {
+              editor.commands.setContent(JSON.parse(conflict.serverContent) as TiptapDocument);
+            } catch {
+              // Si el contenido del servidor está dañado, conservar el borrador.
+              return;
             }
 
             versionRef.current = conflict.serverVersion;
@@ -1690,7 +1691,7 @@ export function SectionEditor({
             setBorradorLocal(null);
             setConflict(null);
             dispatch({ type: "sync-ok", version: conflict.serverVersion });
-            void deleteDraft(userId, bookId, sectionId);
+            void deleteDraftIfContentMatches(userId, bookId, sectionId, contenidoDescartado);
           }}
         />
       ) : null}
