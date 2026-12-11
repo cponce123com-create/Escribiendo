@@ -342,9 +342,11 @@ mensual y no son parte del servicio web gratuito (verificado 2026-10-27).
 Configura ambos secretos de Actions `DATABASE_URL` y `DIRECT_URL`, sin pegarlos
 en YAML: el workflow comprueba que los dos estén presentes. Las variables de Render no se transfieren
 solas a GitHub. Haz primero una ejecución manual con `dry_run=true`.
-El cron ejecuta borrados, no una simulación; una ejecución manual utiliza
-`dry_run=true` por defecto. El cron no estará operativo hasta añadir ambos secretos;
-Actions puede retrasar horarios programados. No se ejecutó contra producción para validar este cambio.
+El cron ejecuta únicamente una simulación; la ejecución manual también usa
+`dry_run=true` por defecto. Solo una ejecución manual con `dry_run=false` borra
+registros. La limpieza automática queda pendiente de una decisión tras verificar
+la simulación y la configuración real. El cron no estará operativo hasta añadir
+ambos secretos; Actions puede retrasar horarios programados. No se ejecutó contra producción para validar este cambio.
 El script borra sesiones caducadas **o revocadas** hace más de 30 días, tokens
 de recuperación caducados o usados e invitaciones caducadas o resueltas hace más
 de 30 días; conserva manuscritos, revisiones y auditoría. Un error registra solo su tipo, sin credenciales.
