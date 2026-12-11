@@ -30,7 +30,7 @@ Base de la auditoría: `7429b0a0b322d9bc3ae663003b61841e3021867b`. Este plan es 
 - [ ] Validar la topología real; sustituir límites y reserva de exportación por coordinación compartida antes de usar varios procesos o réplicas.
 - [ ] Probar carga representativa, memoria, reinicio, monitorización, alertas, límites y costos.
 - [ ] Revisar MFA para cuentas privilegiadas, recuperación, bajas, permisos de proveedores e historial de secretos.
-- [ ] Revisar el workflow de retención y su configuración real; ejecutar primero una simulación.
+- [ ] Revisar la configuración real del workflow de retención y ejecutar primero una simulación. El cron aplica borrados; la ejecución manual usa simulación por defecto. El comando rechaza opciones desconocidas para evitar borrados por errores al escribir `--dry-run`.
 - [ ] Si se distribuye Android, validar firma, instalación y lectura de voz en dispositivos reales.
 
 ## 4. Criterio de cierre
