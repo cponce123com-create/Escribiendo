@@ -18,6 +18,7 @@ test("estudio de referencia: búsqueda, paneles, notas, concentración y diseño
   await page.setViewportSize({ width: 1672, height: 941 });
   await expect(page.locator(".editorial-studio")).toBeVisible();
   const manuscript = page.locator(".ProseMirror");
+  await expect(manuscript).toBeEditable();
   await manuscript.fill("La tormenta cubría el puente. Andrés miró el río. La tormenta volvía.");
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
@@ -34,10 +35,12 @@ test("estudio de referencia: búsqueda, paneles, notas, concentración y diseño
   await expect(manuscript.locator(".manuscript-search-match")).toHaveCount(2);
   // El guardado puede remontar el editor con una versión nueva mientras la
   // búsqueda de la barra sigue activa. Las marcas deben sobrevivir.
+  await expect(manuscript).toBeEditable();
   await manuscript.fill(`${original} Después llegó la calma.`);
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
   await expect(manuscript.locator(".manuscript-search-match")).toHaveCount(2);
+  await expect(manuscript).toBeEditable();
   await manuscript.fill(original);
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");

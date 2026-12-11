@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import {
   countWordsInDocument,
   LinguisticAnalysisEngine,
@@ -95,6 +96,36 @@ const SERVER_SYNC_DEBOUNCE_MS = 3_000;
  * que el guardado no ha terminado. Se descarta en cuanto se vuelve a escribir.
  */
 const savedVersions = new Map<string, number>();
+
+/** Sincroniza únicamente una selección visible dentro del editor. */
+function sincronizarSeleccionVisible(view: EditorView): void {
+  if (
+    view.isDestroyed ||
+    !view.hasFocus() ||
+    view.composing ||
+    !(view.state.selection instanceof TextSelection)
+  )
+    return;
+  const selection = window.getSelection();
+  if (
+    !selection?.anchorNode ||
+    !selection.focusNode ||
+    !view.dom.contains(selection.anchorNode) ||
+    !view.dom.contains(selection.focusNode)
+  )
+    return;
+  try {
+    const anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
+    const head = view.posAtDOM(selection.focusNode, selection.focusOffset);
+    const doc = view.state.doc;
+    if (!doc.resolve(anchor).parent.inlineContent || !doc.resolve(head).parent.inlineContent)
+      return;
+    const next = TextSelection.create(doc, anchor, head);
+    if (!view.state.selection.eq(next)) view.dispatch(view.state.tr.setSelection(next));
+  } catch {
+    // El documento puede haber cambiado mientras se obtenía el rango.
+  }
+}
 
 export function SectionEditor({
   sectionId,
@@ -215,26 +246,15 @@ export function SectionEditor({
     editable: false,
     editorProps: {
       handleDOMEvents: {
-        // ProseMirror puede restaurar una selección anterior justo después de
-        // recibir foco; sincronizar el rango evita perder una selección rápida.
+        // ProseMirror restaura la selección 20 ms después de recibir foco.
+        // Sincronizamos primero el rango visible si selectionchange aún no llegó.
+        focus: (view) => {
+          window.setTimeout(() => sincronizarSeleccionVisible(view), 20);
+          return false;
+        },
         keyup: (view, event) => {
-          if (!event.shiftKey || !event.key.startsWith("Arrow")) return false;
-          const selection = window.getSelection();
-          if (
-            !selection?.anchorNode ||
-            !selection.focusNode ||
-            !view.dom.contains(selection.anchorNode) ||
-            !view.dom.contains(selection.focusNode)
-          ) {
-            return false;
-          }
-          try {
-            const anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
-            const head = view.posAtDOM(selection.focusNode, selection.focusOffset);
-            const next = TextSelection.create(view.state.doc, anchor, head);
-            if (!view.state.selection.eq(next)) view.dispatch(view.state.tr.setSelection(next));
-          } catch {
-            // La selección puede quedar obsoleta si el documento cambió.
+          if (event.shiftKey && event.key.startsWith("Arrow")) {
+            sincronizarSeleccionVisible(view);
           }
           return false;
         },
