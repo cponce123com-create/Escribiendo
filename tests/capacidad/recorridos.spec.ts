@@ -52,7 +52,7 @@ for (const width of [320, 390, 768, 1366]) {
         await expect(nav.locator('a[href*="/sections/"]').first()).toContainText("Continuación");
         await page.goto(bookUrl);
         await page
-          .getByRole("navigation", { name: "Acciones del libro" })
+          .getByRole("navigation", { name: "Etapas del libro" })
           .getByRole("link", { name: "Exportación" })
           .click();
         await cabeEnPantalla(page);
