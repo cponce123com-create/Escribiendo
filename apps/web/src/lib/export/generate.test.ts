@@ -115,3 +115,54 @@ describe("exportación de imágenes editoriales", () => {
     },
   );
 });
+
+describe("disponibilidad del logotipo legal", () => {
+  it.each(["PDF_DIGITAL", "PDF_PRINT", "EPUB3", "DOCX"] as ExportFormat[])(
+    "rechaza %s si una página legal activa necesita un logo inaccesible",
+    async (format) => {
+      await expect(generateFile({ ...base, format, images: new Map() })).rejects.toThrow(
+        "No se pudo recuperar el logotipo de la página legal",
+      );
+    },
+  );
+
+  it.each(["EPUB3", "DOCX"] as ExportFormat[])(
+    "permite %s si la página legal está desactivada o es manual",
+    async (format) => {
+      for (const legalPageMode of ["DISABLED", "MANUAL"] as const) {
+        await expect(
+          generateFile({
+            ...base,
+            format,
+            images: new Map(),
+            matter: { ...legalMatter, legalPageMode },
+          }),
+        ).resolves.toHaveProperty("bytes");
+      }
+    },
+  );
+
+  it.each(["HTML", "MARKDOWN", "TXT"] as ExportFormat[])(
+    "genera %s sin descargar el logo",
+    async (format) => {
+      const file = await generateFile({ ...base, format, images: new Map() });
+      const result = new TextDecoder().decode(file.bytes);
+      expect(result).toContain(format === "TXT" ? "Logotipo editorial" : logoUrl);
+    },
+  );
+
+  it("usa el logo guardado en la instantánea legal", async () => {
+    const { buildLegalPage } = await import("@escribiendo/templates");
+    const savedLogo = "https://res.cloudinary.com/demo/image/upload/guardado.png";
+    const frozenLegal = buildLegalPage({ ...legalMatter.legal!, logoUrl: savedLogo });
+    const file = await generateFile({
+      ...base,
+      format: "EPUB3",
+      matter: { ...legalMatter, frozenLegal },
+      images: new Map([[savedLogo, logo]]),
+    });
+    expect([...(await zipContents(file.bytes)).keys()].some((path) => path.endsWith(".png"))).toBe(
+      true,
+    );
+  });
+});

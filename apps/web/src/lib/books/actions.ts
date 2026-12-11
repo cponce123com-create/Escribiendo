@@ -1187,6 +1187,10 @@ export async function changeBookStatusAction(
     return errorState("Los datos del formulario no son válidos.");
   }
 
+  if (status.data === "COMPLETE") {
+    return errorState("Para aprobar el libro, utiliza el flujo de revisión editorial.");
+  }
+
   const book = await prisma.book.findFirst({
     where: { id: bookId.data, workspaceId: session.workspace.id, deletedAt: null },
     select: { id: true, status: true },
@@ -1205,10 +1209,20 @@ export async function changeBookStatusAction(
   }
 
   try {
-    await prisma.book.update({
-      where: { id: book.id },
+    const updated = await prisma.book.updateMany({
+      where: {
+        id: book.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        status: book.status,
+      },
       data: { status: status.data },
     });
+    if (updated.count !== 1) {
+      return errorState(
+        "El libro cambió mientras actualizabas su estado. Recarga e inténtalo de nuevo.",
+      );
+    }
   } catch (error) {
     logActionError("books.status_error", context, error);
     return errorState("No se ha podido cambiar el estado. Inténtalo de nuevo.");

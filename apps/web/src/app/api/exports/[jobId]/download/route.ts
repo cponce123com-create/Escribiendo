@@ -8,13 +8,15 @@ import { resolveExportJobInput } from "@/lib/export/reproduce";
 import { verifyDownload } from "@/lib/export/signature";
 import { liberarHuecoDeExportacion, reservarHuecoDeExportacion } from "@/lib/export/slot";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { isAppError, toSafeErrorMessage } from "@/lib/errors";
+import { createHash } from "node:crypto";
 
 /**
  * Descarga de un archivo de exportación.
  *
  * El archivo **no se guarda**: se genera aquí, a partir de las versiones del
- * manuscrito que guardó el trabajo. Como las revisiones son inmutables, el
- * resultado es el mismo que se descargó la primera vez, byte a byte.
+ * manuscrito que guardó el trabajo. Los recursos externos y la versión del
+ * generador pueden cambiar: esto no equivale a un archivo histórico inmutable.
  *
  * La descarga exige sesión y una firma de corta duración: la dirección
  * caduca y no sirve para siempre.
@@ -108,6 +110,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
       sectionVersions: true,
       createdAt: true,
       options: true,
+      resultMetadata: true,
     },
   });
 
@@ -141,6 +144,31 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     const input = await resolveExportJobInput(session, job);
     const file = await generateFile(input);
 
+    const metadata = job.resultMetadata;
+    const expected =
+      metadata && typeof metadata === "object" && !Array.isArray(metadata) && "sha256" in metadata
+        ? metadata.sha256
+        : null;
+    const actual = createHash("sha256").update(file.bytes).digest("hex");
+    if (typeof expected !== "string" || !/^[a-f0-9]{64}$/u.test(expected)) {
+      return NextResponse.json(
+        {
+          error:
+            "Esta exportación antigua no tiene una huella verificable. Genera una copia nueva desde Exportación.",
+        },
+        { status: 409, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (actual !== expected) {
+      return NextResponse.json(
+        {
+          error:
+            "El archivo ya no coincide con la edición original. Genera una copia nueva desde Exportación.",
+        },
+        { status: 409, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
     const options = (job.options ?? {}) as { fileName?: string };
     const fileName = safeFileName(options.fileName ?? file.fileName, file.fileName);
 
@@ -161,8 +189,8 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     });
 
     return NextResponse.json(
-      { error: "No se ha podido generar el archivo de exportación." },
-      { status: 500 },
+      { error: toSafeErrorMessage(error, "No se ha podido generar el archivo de exportación.") },
+      { status: isAppError(error) ? error.status : 500 },
     );
   } finally {
     liberarHuecoDeExportacion(reserva);

@@ -5,8 +5,10 @@ Base de la auditoría: `7429b0a0b322d9bc3ae663003b61841e3021867b`. Este plan es 
 ## 1. Integridad y seguridad de datos
 
 - [x] Limitar la edición, el borrado y la fijación de notas al usuario y al espacio activo en la lectura y la escritura; comprobar la condición de carrera en las pruebas unitarias.
-- [ ] Añadir control de versiones de extremo a extremo a los formularios de mundos, personajes y planificación, sin perder cambios no guardados al refrescar. Probar edición simultánea, eliminación y recuperación del conflicto con dos sesiones y PostgreSQL real.
-- [ ] Hacer atómica la aprobación editorial con las reglas de creación y reapertura de comentarios y con el resto de transiciones de estado; definir el comportamiento de comentarios posteriores a la aprobación. Demostrarlo con pruebas de concurrencia en PostgreSQL.
+- [x] Añadir control de versiones a los formularios de mundos, personajes e ideas generales. Las pruebas con dos pestañas comprueban guardado, eliminación obsoleta y conservación del texto en conflicto. La planificación vinculada a un libro usa su tablero modular y conserva sus propias verificaciones de versión.
+- [x] Coordinar la aprobación con la creación y reapertura de comentarios mediante bloqueo por libro; las pruebas concurrentes usan PostgreSQL. Para comentar después de aprobar, primero hay que devolver el libro a escritura. Las transiciones de revisión rechazan estados obsoletos.
+- [ ] Ensayar la migración de versiones sobre una copia representativa de los datos reales y verificar la recuperación ante conflictos con varios usuarios y redes intermitentes.
+- [x] Impedir que el selector general marque un libro como completo sin pasar por la aprobación editorial; rechazar cambios de estado si el valor leído ya cambió.
 - [ ] Definir para las acciones críticas la garantía de registro de auditoría, el mecanismo transaccional o de entrega y las alertas ante fallo.
 - [ ] Definir la política de borradores en equipos compartidos; probar cuota llena, desconexión, cierre de pestaña y revocación de acceso sin eliminar cambios pendientes.
 
@@ -14,8 +16,9 @@ Base de la auditoría: `7429b0a0b322d9bc3ae663003b61841e3021867b`. Este plan es 
 
 - [x] Conservar imágenes de la página legal en EPUB y DOCX, y referencias en formatos de texto; comprobar el archivo generado para cada formato cubierto.
 - [x] Corregir el diagnóstico de imágenes de HTML, Markdown y TXT.
-- [ ] Detectar explícitamente cuando un logotipo configurado para una página legal activa no se puede recuperar; ensayar PDF, EPUB, DOCX y comportamiento por formato. No impedir exportaciones de libros que tengan la página legal desactivada.
+- [x] Detectar cuando un logotipo de una página legal automática activa no se puede recuperar en PDF, EPUB y DOCX; respetar las páginas desactivadas o manuales y las referencias de texto. Mantener el logo fijado en la instantánea al reproducir una exportación.
 - [ ] Definir una solución de archivo inmutable para las ediciones finales, incluidos archivos, huellas, recursos externos y retención. Evaluar trabajos históricos y cambios de versión del generador.
+- [x] Verificar la huella guardada antes de entregar una exportación regenerada y permitir solicitar una copia nueva sin alterar el trabajo anterior. Los trabajos antiguos sin huella verificable requieren una copia nueva; esto no conserva los archivos originales.
 - [ ] Ejecutar pruebas externas de importación y exportación con libros representativos, imágenes, fuentes, idiomas, formatos y especificaciones de imprenta.
 
 ## 3. Despliegue y operación

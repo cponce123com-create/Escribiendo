@@ -12,7 +12,11 @@ import { errorState, formValue, successState } from "@/lib/form-helpers";
 import type { ActionState } from "@/lib/action-state";
 import { assertCanPerform } from "@/lib/books/permissions";
 import { canTransitionTo } from "@/lib/books/status";
-import { countOpenComments } from "./comments";
+import {
+  approveCoordinatedBook,
+  createCoordinatedComment,
+  reopenCoordinatedComment,
+} from "./coordination";
 
 /**
  * Comentarios editoriales y flujo de revisión.
@@ -96,15 +100,18 @@ export async function createCommentAction(
   }
 
   try {
-    const comment = await prisma.editorialComment.create({
-      data: {
+    const outcome = await prisma.$transaction((transaction) =>
+      createCoordinatedComment(transaction, {
+        workspaceId: session.workspace.id,
         bookId: book.id,
         sectionId,
         authorId: session.user.id,
         body: parsed.data.body,
-      },
-      select: { id: true },
-    });
+      }),
+    );
+
+    if ("error" in outcome) return errorState(outcome.error);
+    const { comment } = outcome;
 
     await writeAuditLog(
       {
@@ -180,10 +187,17 @@ export async function resolveCommentAction(
   }
 
   try {
-    await prisma.editorialComment.update({
-      where: { id: comment.id },
+    const changed = await prisma.editorialComment.updateMany({
+      where: {
+        id: comment.id,
+        deletedAt: null,
+        status: "OPEN",
+        book: { workspaceId: session.workspace.id, deletedAt: null },
+      },
       data: { status: "RESOLVED", resolvedAt: new Date(), resolvedById: session.user.id },
     });
+    if (changed.count !== 1)
+      return errorState("El comentario cambió. Recarga e inténtalo de nuevo.");
   } catch (error) {
     logActionError("review.comment_resolve_error", context, error);
     return errorState("No se ha podido resolver el comentario. Inténtalo de nuevo.");
@@ -257,10 +271,14 @@ export async function reopenCommentAction(
   }
 
   try {
-    await prisma.editorialComment.update({
-      where: { id: comment.id },
-      data: { status: "OPEN", resolvedAt: null, resolvedById: null },
-    });
+    const outcome = await prisma.$transaction((transaction) =>
+      reopenCoordinatedComment(transaction, {
+        workspaceId: session.workspace.id,
+        bookId: comment.bookId,
+        commentId: comment.id,
+      }),
+    );
+    if (outcome) return errorState(outcome);
   } catch (error) {
     logActionError("review.comment_reopen_error", context, error);
     return errorState("No se ha podido reabrir el comentario. Inténtalo de nuevo.");
@@ -313,7 +331,16 @@ export async function submitForReviewAction(
   }
 
   try {
-    await prisma.book.update({ where: { id: book.id }, data: { status: "REVIEW" } });
+    const changed = await prisma.book.updateMany({
+      where: {
+        id: book.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        status: book.status,
+      },
+      data: { status: "REVIEW" },
+    });
+    if (changed.count !== 1) return errorState("El libro cambió. Recarga e inténtalo de nuevo.");
   } catch (error) {
     logActionError("review.submit_error", context, error);
     return errorState("No se ha podido enviar a revisión. Inténtalo de nuevo.");
@@ -378,16 +405,15 @@ export async function approveBookAction(
     return errorState("Este libro no puede marcarse como completo desde su estado actual.");
   }
 
-  const open = await countOpenComments(session, book.id);
-
-  if (open > 0) {
-    return errorState(
-      `Quedan ${open} ${open === 1 ? "comentario abierto" : "comentarios abiertos"}. Resuélvelos antes de aprobar el libro.`,
-    );
-  }
-
   try {
-    await prisma.book.update({ where: { id: book.id }, data: { status: "COMPLETE" } });
+    const outcome = await prisma.$transaction((transaction) =>
+      approveCoordinatedBook(transaction, {
+        workspaceId: session.workspace.id,
+        bookId: book.id,
+        expectedStatus: book.status,
+      }),
+    );
+    if (outcome) return errorState(outcome);
   } catch (error) {
     logActionError("review.approve_error", context, error);
     return errorState("No se ha podido aprobar el libro. Inténtalo de nuevo.");
@@ -453,7 +479,16 @@ export async function requestChangesAction(
   }
 
   try {
-    await prisma.book.update({ where: { id: book.id }, data: { status: "IN_PROGRESS" } });
+    const changed = await prisma.book.updateMany({
+      where: {
+        id: book.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        status: book.status,
+      },
+      data: { status: "IN_PROGRESS" },
+    });
+    if (changed.count !== 1) return errorState("El libro cambió. Recarga e inténtalo de nuevo.");
   } catch (error) {
     logActionError("review.request_changes_error", context, error);
     return errorState("No se ha podido cambiar el estado. Inténtalo de nuevo.");

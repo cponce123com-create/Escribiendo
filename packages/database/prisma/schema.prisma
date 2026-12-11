@@ -753,6 +753,7 @@ model StoryPlanItem {
 /// inmediata y puede auditarse.
 model StoryCharacter {
   id          String        @id @default(uuid()) @db.Uuid
+  version     Int           @default(1)
   workspaceId String        @db.Uuid
   bookId      String?       @db.Uuid
   createdById String?       @db.Uuid
@@ -1057,6 +1058,7 @@ model StoryCharacterEvent {
 /// Lugar, cultura, organización o regla del mundo de una historia.
 model StoryWorld {
   id          String    @id @default(uuid()) @db.Uuid
+  version     Int       @default(1)
   workspaceId String    @db.Uuid
   bookId      String?   @db.Uuid
   createdById String?   @db.Uuid

@@ -5,6 +5,8 @@ import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
+import { prisma } from "../../packages/database/src/client";
+import { assertDisposableDatabase } from "../../scripts/lib/e2e-database";
 
 /**
  * Exportación: generación de archivos, idempotencia de la cola y descarga
@@ -515,6 +517,54 @@ test.describe("Exportación", () => {
 
     // La cola es idempotente: el mismo manuscrito no genera un trabajo nuevo.
     expect(despues).toBe(antes);
+  });
+
+  test("detecta una huella distinta y permite crear una copia nueva", async ({ page }) => {
+    assertDisposableDatabase(process.env.DATABASE_URL ?? "");
+    await page.goto("/books");
+    await page.getByRole("link", { name: BOOK_TITLE }).click();
+    await page
+      .getByRole("navigation", { name: "Etapas del libro" })
+      .getByRole("link", { name: "Exportación" })
+      .click();
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "DOCX" })
+      .getByRole("button", { name: "Generar", exact: true })
+      .click();
+    await expect(page.getByRole("link", { name: "Descargar", exact: true })).toBeVisible();
+    const originalHref = await page
+      .getByRole("link", { name: "Descargar", exact: true })
+      .getAttribute("href");
+    await page.getByRole("button", { name: "Generar copia nueva", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Descargar", exact: true })).not.toHaveAttribute(
+      "href",
+      originalHref!,
+    );
+    const copyHref = (await page
+      .getByRole("link", { name: "Descargar", exact: true })
+      .getAttribute("href"))!;
+    const originalId = originalHref!.split("/")[3];
+    const copyId = copyHref.split("/")[3]!;
+    expect(copyId).not.toBe(originalId);
+    const copy = await prisma.exportJob.findUniqueOrThrow({ where: { id: copyId } });
+    await prisma.exportJob.update({
+      where: { id: copyId },
+      data: { resultMetadata: { ...(copy.resultMetadata as object), sha256: "0".repeat(64) } },
+    });
+    const changed = await page.request.get(copyHref);
+    expect(changed.status()).toBe(409);
+    expect((await changed.json()).error).toContain("ya no coincide");
+    await page.getByRole("button", { name: "Generar copia nueva", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Descargar", exact: true })).not.toHaveAttribute(
+      "href",
+      copyHref,
+    );
+    const freshHref = (await page
+      .getByRole("link", { name: "Descargar", exact: true })
+      .getAttribute("href"))!;
+    expect(freshHref.split("/")[3]).not.toBe(copyId);
+    expect((await page.request.get(freshHref)).status()).toBe(200);
   });
 
   test("el DOCX generado es un paquete de Word", async ({ page }) => {
