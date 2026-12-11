@@ -1,0 +1,35 @@
+# Plan de remediación para producción — 11 de diciembre de 2026
+
+Base de la auditoría: `7429b0a0b322d9bc3ae663003b61841e3021867b`. Este plan es una lista de trabajo, no una certificación de lanzamiento. La puesta en producción exige verificar cada condición y la versión desplegada.
+
+## 1. Integridad y seguridad de datos
+
+- [x] Limitar la edición, el borrado y la fijación de notas al usuario y al espacio activo en la lectura y la escritura; comprobar la condición de carrera en las pruebas unitarias.
+- [ ] Añadir control de versiones de extremo a extremo a los formularios de mundos, personajes y planificación, sin perder cambios no guardados al refrescar. Probar edición simultánea, eliminación y recuperación del conflicto con dos sesiones y PostgreSQL real.
+- [ ] Hacer atómica la aprobación editorial con las reglas de creación y reapertura de comentarios y con el resto de transiciones de estado; definir el comportamiento de comentarios posteriores a la aprobación. Demostrarlo con pruebas de concurrencia en PostgreSQL.
+- [ ] Definir para las acciones críticas la garantía de registro de auditoría, el mecanismo transaccional o de entrega y las alertas ante fallo.
+- [ ] Definir la política de borradores en equipos compartidos; probar cuota llena, desconexión, cierre de pestaña y revocación de acceso sin eliminar cambios pendientes.
+
+## 2. Fidelidad y conservación editorial
+
+- [x] Conservar imágenes de la página legal en EPUB y DOCX, y referencias en formatos de texto; comprobar el archivo generado para cada formato cubierto.
+- [x] Corregir el diagnóstico de imágenes de HTML, Markdown y TXT.
+- [ ] Detectar explícitamente cuando un logotipo configurado para una página legal activa no se puede recuperar; ensayar PDF, EPUB, DOCX y comportamiento por formato. No impedir exportaciones de libros que tengan la página legal desactivada.
+- [ ] Definir una solución de archivo inmutable para las ediciones finales, incluidos archivos, huellas, recursos externos y retención. Evaluar trabajos históricos y cambios de versión del generador.
+- [ ] Ejecutar pruebas externas de importación y exportación con libros representativos, imágenes, fuentes, idiomas, formatos y especificaciones de imprenta.
+
+## 3. Despliegue y operación
+
+- [x] Ejecutar la auditoría de dependencias de producción también en PR y cambios de `main`, con el umbral existente para avisos altos.
+- [ ] Acordar tratamiento de avisos moderados, dependencias de desarrollo y lockfiles secundarios; volver a auditar el commit candidato antes de publicar.
+- [ ] Verificar copias de PostgreSQL y Cloudinary mediante restauración aislada; documentar responsables, pérdida máxima y tiempo de recuperación.
+- [ ] Verificar configuración y versión efectivamente desplegadas, migraciones, reversión y compatibilidad de esquemas.
+- [ ] Validar la topología real; sustituir límites y reserva de exportación por coordinación compartida antes de usar varios procesos o réplicas.
+- [ ] Probar carga representativa, memoria, reinicio, monitorización, alertas, límites y costos.
+- [ ] Revisar MFA para cuentas privilegiadas, recuperación, bajas, permisos de proveedores e historial de secretos.
+- [ ] Revisar el workflow de retención y su configuración real; ejecutar primero una simulación.
+- [ ] Si se distribuye Android, validar firma, instalación y lectura de voz en dispositivos reales.
+
+## 4. Criterio de cierre
+
+La rama requiere pruebas unitarias, análisis, tipos y compilación; los recorridos E2E y las pruebas de concurrencia deben ejecutarse en una base desechable. Las tareas operativas requieren evidencia del entorno correspondiente. Los puntos pendientes siguen abiertos aunque CI pase. El lanzamiento necesita una decisión explícita sobre cualquier riesgo residual.

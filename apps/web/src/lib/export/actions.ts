@@ -36,6 +36,7 @@ const formatSchema = z.enum([
 const uuidSchema = z.string().uuid("El identificador no es válido.");
 
 export interface ExportActionState extends ActionState {
+  format?: z.infer<typeof formatSchema>;
   /** Dirección de descarga firmada, cuando la exportación ha funcionado. */
   downloadUrl?: string;
   /** Identificador del trabajo, para mostrar su estado. */
@@ -155,6 +156,7 @@ export async function requestExportAction(
     message: "Archivo generado. La descarga caduca en unos minutos.",
     downloadUrl: `/api/exports/${job.id}/download?expires=${expiresAt}&signature=${encodeURIComponent(signature)}`,
     jobId: job.id,
+    format: format.data,
     metadata: job.metadata
       ? {
           bytes: job.metadata.bytes,

@@ -180,10 +180,16 @@ export async function updateNoteAction(
   }
 
   try {
-    await prisma.writingNote.update({
-      where: { id: existing.id },
+    const updated = await prisma.writingNote.updateMany({
+      where: {
+        id: existing.id,
+        userId: session.user.id,
+        deletedAt: null,
+        book: { workspaceId: session.workspace.id, deletedAt: null },
+      },
       data: { title: parsedTitle.data, content: parsedContent.data },
     });
+    if (updated.count !== 1) return errorState("La nota ya no está disponible en este espacio.");
   } catch (error) {
     logActionError("writing.note_update_error", context, error);
     return errorState("No se ha podido guardar la nota. Inténtalo de nuevo.");
@@ -220,7 +226,12 @@ export async function deleteNoteAction(
   }
 
   const note = await prisma.writingNote.findFirst({
-    where: { id: noteId.data, userId: session.user.id, deletedAt: null },
+    where: {
+      id: noteId.data,
+      userId: session.user.id,
+      deletedAt: null,
+      book: { workspaceId: session.workspace.id, deletedAt: null },
+    },
     select: { id: true, bookId: true },
   });
 
@@ -229,10 +240,16 @@ export async function deleteNoteAction(
   }
 
   try {
-    await prisma.writingNote.update({
-      where: { id: note.id },
+    const deleted = await prisma.writingNote.updateMany({
+      where: {
+        id: note.id,
+        userId: session.user.id,
+        deletedAt: null,
+        book: { workspaceId: session.workspace.id, deletedAt: null },
+      },
       data: { deletedAt: new Date() },
     });
+    if (deleted.count !== 1) return errorState("La nota ya no está disponible en este espacio.");
   } catch (error) {
     logActionError("writing.note_delete_error", context, error);
     return errorState("No se ha podido eliminar la nota. Inténtalo de nuevo.");
@@ -280,7 +297,12 @@ export async function toggleNotePinAction(
   }
 
   const note = await prisma.writingNote.findFirst({
-    where: { id: noteId.data, userId: session.user.id, deletedAt: null },
+    where: {
+      id: noteId.data,
+      userId: session.user.id,
+      deletedAt: null,
+      book: { workspaceId: session.workspace.id, deletedAt: null },
+    },
     select: { id: true, isPinned: true, bookId: true },
   });
 
@@ -289,10 +311,17 @@ export async function toggleNotePinAction(
   }
 
   try {
-    await prisma.writingNote.update({
-      where: { id: note.id },
+    const updated = await prisma.writingNote.updateMany({
+      where: {
+        id: note.id,
+        userId: session.user.id,
+        deletedAt: null,
+        isPinned: note.isPinned,
+        book: { workspaceId: session.workspace.id, deletedAt: null },
+      },
       data: { isPinned: !note.isPinned },
     });
+    if (updated.count !== 1) return errorState("La nota ha cambiado o ya no está disponible.");
   } catch (error) {
     logActionError("writing.note_pin_error", context, error);
     return errorState("No se ha podido fijar la nota. Inténtalo de nuevo.");

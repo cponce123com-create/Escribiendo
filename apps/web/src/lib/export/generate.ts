@@ -191,13 +191,12 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
   const matter = input.matter
     ? {
         ...input.matter,
-        ...(logoAsset && legalLogoUrl
+        ...(legalLogoUrl && (logoAsset || isTextFormat)
           ? {
               logoImage: {
                 src: legalLogoUrl,
                 alt: "Logotipo editorial",
-                widthPx: logoAsset.width,
-                heightPx: logoAsset.height,
+                ...(logoAsset ? { widthPx: logoAsset.width, heightPx: logoAsset.height } : {}),
                 widthPercent: 25,
                 alignment: "center" as const,
               },
@@ -226,7 +225,11 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
   let pageCount: number | null = null;
   let caracteresPerdidos: string[] = [];
   let imagenesIncrustadas = embeddedOccurrences;
-  let imagenesOmitidas = Math.max(0, imageOccurrences - embeddedOccurrences);
+  // HTML y Markdown conservan referencias; TXT sí reemplaza imágenes por texto.
+  let imagenesOmitidas =
+    input.format === "HTML" || input.format === "MARKDOWN"
+      ? 0
+      : Math.max(0, imageOccurrences - embeddedOccurrences);
   let estimatedPagination = false;
   let fuentesIncrustadas = 0;
   if (!isTextFormat && input.cover?.src && !loadedImages.assets.has(input.cover.src)) {
@@ -415,8 +418,11 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
             ? "heading"
             : block.kind === "rule"
               ? "rule"
-              : "body") as ExportBlock["kind"],
+              : block.kind === "image"
+                ? "image"
+                : "body") as ExportBlock["kind"],
           text: block.text,
+          ...(block.image ? { image: block.image } : {}),
           ...(block.runs ? { runs: block.runs } : {}),
           ...(block.tocEntry
             ? {
