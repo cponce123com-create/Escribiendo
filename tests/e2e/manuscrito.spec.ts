@@ -16,14 +16,18 @@ const BOOK_TITLE = `Manuscrito resiliente ${randomUUID()}`;
 const SECTION_TITLE = "Capítulo de pruebas";
 
 /** Espera a que el editor esté listo. */
-async function abrirSeccion(page: Page, titulo: string): Promise<void> {
+async function abrirSeccion(page: Page, titulo: string, waitForEditable = true): Promise<void> {
   await page.goto("/books");
   await page.getByRole("link", { name: BOOK_TITLE }).click();
   const escapedTitle = titulo.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   await page
     .getByRole("link", { name: new RegExp(` · ${escapedTitle} \\d[\\d.,]*$`, "u") })
     .click();
-  await expect(page.locator(".ProseMirror")).toBeVisible();
+  if (waitForEditable) {
+    await expect(page.locator(".ProseMirror")).toBeEditable();
+  } else {
+    await expect(page.locator(".ProseMirror")).toBeVisible();
+  }
 }
 
 /** Texto que hay ahora mismo en el editor. */
@@ -69,7 +73,7 @@ test.describe("Resiliencia del manuscrito", () => {
         return solicitud;
       };
     });
-    await abrirSeccion(page, SECTION_TITLE);
+    await abrirSeccion(page, SECTION_TITLE, false);
     const editor = page.locator(".ProseMirror");
     await expect(page.getByText("Comprobando el borrador guardado en este equipo…")).toBeVisible();
     await expect(editor).toHaveAttribute("contenteditable", "false");
