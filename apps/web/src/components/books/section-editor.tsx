@@ -141,6 +141,8 @@ export function SectionEditor({
   const [borradorLocal, setBorradorLocal] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
   const [recovered, setRecovered] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+  const draftReadyRef = useRef(false);
   const [assets, setAssets] = useState<BookAssetSummary[]>(() => bookAssets);
 
   const [imageToolsOpen, setImageToolsOpen] = useState(false);
@@ -209,7 +211,8 @@ export function SectionEditor({
     // El editor se inicializa en el cliente: sin esta opción, Next.js
     // intentaría renderizarlo en el servidor y la hidratación no coincidiría.
     immediatelyRender: false,
-    editable: canEdit,
+    // No aceptar ediciones hasta terminar de leer el borrador local.
+    editable: false,
     editorProps: {
       handleDOMEvents: {
         // ProseMirror puede restaurar una selección anterior justo después de
@@ -380,11 +383,16 @@ export function SectionEditor({
   // --- Recuperación del borrador local -------------------------------------
 
   useEffect(() => {
-    if (!canEdit) {
+    if (!canEdit || !editor) {
       return;
     }
 
     let vivo = true;
+    draftReadyRef.current = false;
+    // Debe ocultar los controles si cambia la sección o el permiso.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDraftReady(false);
+    editor.setEditable(false, false);
 
     const recuperar = async (): Promise<void> => {
       const borrador = await loadDraft(userId, bookId, sectionId);
@@ -450,10 +458,25 @@ export function SectionEditor({
       setRecovered(true);
     };
 
-    void recuperar();
+    void recuperar()
+      .then(() => {
+        if (!vivo) return;
+        draftReadyRef.current = true;
+        editor.setEditable(true, false);
+        setDraftReady(true);
+      })
+      .catch(() => {
+        if (!vivo) return;
+        dispatch({
+          type: "sync-error",
+          message:
+            "No se pudo leer el borrador de este equipo. Recarga la página para intentarlo de nuevo.",
+        });
+      });
 
     return () => {
       vivo = false;
+      draftReadyRef.current = false;
     };
   }, [bookId, canEdit, dispatch, editor, sectionId, userId]);
 
@@ -493,7 +516,7 @@ export function SectionEditor({
       const editorActual = editor;
       const estado = machineRef.current;
 
-      if (!editorActual || !canEdit) {
+      if (!editorActual || !canEdit || !draftReadyRef.current) {
         return;
       }
 
@@ -1002,7 +1025,7 @@ export function SectionEditor({
           {findingNavigationMessage}
         </p>
       ) : null}
-      {canEdit ? (
+      {canEdit && draftReady ? (
         <EditorToolbar
           editor={editor}
           onLink={abrirEnlace}
@@ -1550,9 +1573,14 @@ export function SectionEditor({
         className={`panel manuscript-editor ${canEdit ? "" : "manuscript-editor--readonly"}`}
         data-dirty={hasUnsavedWork(machine) ? "true" : "false"}
         data-sync-state={machine.state}
+        aria-busy={canEdit && !draftReady}
       >
         <EditorContent editor={editor} />
       </div>
+
+      {canEdit && !draftReady ? (
+        <p role="status">Comprobando el borrador guardado en este equipo…</p>
+      ) : null}
 
       <div className="studio-editor-status">
         <span className="studio-word-stats">
@@ -1574,7 +1602,7 @@ export function SectionEditor({
             aria-label="Guardar manuscrito"
             title="Guardar manuscrito (Ctrl/⌘+S)"
             onClick={() => void sincronizar("manual")}
-            disabled={sincronizando}
+            disabled={sincronizando || !draftReady}
           >
             {sincronizando ? "Guardando…" : "Guardar"}
           </button>

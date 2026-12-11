@@ -48,6 +48,36 @@ test.describe("Resiliencia del manuscrito", () => {
     await expect(page.getByRole("heading", { name: SECTION_TITLE })).toBeVisible();
   });
 
+  test("espera a leer el borrador antes de permitir escribir", async ({ page }) => {
+    await page.addInitScript(() => {
+      const abrir = indexedDB.open.bind(indexedDB);
+      indexedDB.open = (nombre, version) => {
+        const solicitud = abrir(nombre, version);
+        if (nombre === "escribiendo-borradores") {
+          Object.defineProperty(solicitud, "onsuccess", {
+            set(callback: (event: Event) => void) {
+              solicitud.addEventListener(
+                "success",
+                (event) => {
+                  window.setTimeout(() => callback.call(solicitud, event), 3000);
+                },
+                { once: true },
+              );
+            },
+          });
+        }
+        return solicitud;
+      };
+    });
+    await abrirSeccion(page, SECTION_TITLE);
+    const editor = page.locator(".ProseMirror");
+    await expect(page.getByText("Comprobando el borrador guardado en este equipo…")).toBeVisible();
+    await expect(editor).toHaveAttribute("contenteditable", "false");
+    await expect(page.getByRole("button", { name: "Guardar manuscrito" })).toBeDisabled();
+    await expect(editor).toHaveAttribute("contenteditable", "true", { timeout: 10000 });
+    await expect(page.getByText("Comprobando el borrador guardado en este equipo…")).toHaveCount(0);
+  });
+
   test("el panel editorial se retrae, amplía el editor y recuerda su estado", async ({ page }) => {
     await abrirSeccion(page, SECTION_TITLE);
 
