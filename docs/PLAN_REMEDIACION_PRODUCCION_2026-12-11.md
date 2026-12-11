@@ -18,6 +18,7 @@ Base de la auditoría: `7429b0a0b322d9bc3ae663003b61841e3021867b`. Este plan es 
 - [x] Corregir el diagnóstico de imágenes de HTML, Markdown y TXT.
 - [x] Detectar cuando un logotipo de una página legal automática activa no se puede recuperar en PDF, EPUB y DOCX; respetar las páginas desactivadas o manuales y las referencias de texto. Mantener el logo fijado en la instantánea al reproducir una exportación.
 - [ ] Definir una solución de archivo inmutable para las ediciones finales, incluidos archivos, huellas, recursos externos y retención. Evaluar trabajos históricos y cambios de versión del generador.
+- [x] Verificar la huella guardada antes de entregar una exportación regenerada y permitir solicitar una copia nueva sin alterar el trabajo anterior. Los trabajos antiguos sin huella verificable requieren una copia nueva; esto no conserva los archivos originales.
 - [ ] Ejecutar pruebas externas de importación y exportación con libros representativos, imágenes, fuentes, idiomas, formatos y especificaciones de imprenta.
 
 ## 3. Despliegue y operación

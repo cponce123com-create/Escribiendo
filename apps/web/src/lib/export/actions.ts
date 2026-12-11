@@ -116,7 +116,13 @@ export async function requestExportAction(
   let job;
 
   try {
-    job = await requestExport(session, bookId.data, format.data);
+    job = await requestExport(
+      session,
+      bookId.data,
+      format.data,
+      undefined,
+      formValue(formData, "newCopy") === "1",
+    );
   } catch (error) {
     logger.error("export.request_error", {
       requestId: context?.requestId,
