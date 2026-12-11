@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { StudioIcon } from "./studio-icon";
+import { rememberSearchHighlight } from "@/components/editor/search-highlight-state";
 
 /** La búsqueda envía una selección al editor abierto sin modificar su contenido. */
 export function StudioSearch() {
@@ -54,6 +55,7 @@ export function StudioSearch() {
           const nextQuery = event.target.value;
           setQuery(nextQuery);
           setResult("");
+          rememberSearchHighlight(window.location.pathname, nextQuery);
           window.dispatchEvent(new CustomEvent("studio-search-highlight", { detail: nextQuery }));
         }}
       />

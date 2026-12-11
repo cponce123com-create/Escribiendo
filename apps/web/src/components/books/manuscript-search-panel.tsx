@@ -8,6 +8,7 @@ import {
   replaceBookManuscriptAction,
 } from "@/lib/books/manuscript-search-actions";
 import type { ManuscriptMatch } from "@/lib/books/manuscript-search";
+import { rememberSearchHighlight } from "@/components/editor/search-highlight-state";
 
 export function ManuscriptSearchPanel({ bookId, canEdit }: { bookId: string; canEdit: boolean }) {
   const [query, setQuery] = useState("");
@@ -22,6 +23,7 @@ export function ManuscriptSearchPanel({ bookId, canEdit }: { bookId: string; can
   useEffect(() => {
     const requestId = ++searchRequest.current;
     const needle = query.trim();
+    rememberSearchHighlight(window.location.pathname, needle);
     window.dispatchEvent(new CustomEvent("studio-search-highlight", { detail: needle }));
     if (!needle) {
       return;
