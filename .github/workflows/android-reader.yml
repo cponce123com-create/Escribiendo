@@ -95,7 +95,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.editorialnoparatodos.escribiendo'"
 
       - name: Publicar APK descargable
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Escribiendo-Lector-Android-debug
           path: apps/android-reader/android/app/build/outputs/apk/debug/app-debug.apk
