@@ -308,6 +308,55 @@ test.describe("Resiliencia del manuscrito", () => {
     );
   });
 
+  for (const direction of ["adelante", "atrás"] as const) {
+    test(`conserva la selección hacia ${direction} si se retrasa su notificación`, async ({
+      page,
+    }) => {
+      await abrirSeccion(page, SECTION_TITLE);
+      const editor = page.locator(".ProseMirror");
+      const text = `Selección demorada ${direction} 📝`;
+      await editor.click();
+      await page.keyboard.insertText(` ${text}`);
+      const selected = await editor.evaluate(
+        async (element, { text, direction }) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          let textNode: Text | null = null;
+          while (walker.nextNode()) {
+            const node = walker.currentNode as Text;
+            if (node.data.includes(text)) textNode = node;
+          }
+          if (!textNode) throw new Error("No se encontró el texto");
+          const block = (event: Event) => event.stopImmediatePropagation();
+          document.addEventListener("selectionchange", block, true);
+          try {
+            (element as HTMLElement).blur();
+            (element as HTMLElement).focus();
+            const from = textNode.data.indexOf(text);
+            const selection = window.getSelection();
+            if (!selection) throw new Error("No hay selección");
+            selection.setBaseAndExtent(
+              textNode,
+              direction === "adelante" ? from : from + text.length,
+              textNode,
+              direction === "adelante" ? from + text.length : from,
+            );
+            await new Promise((resolve) => window.setTimeout(resolve, 60));
+            return selection.toString();
+          } finally {
+            document.removeEventListener("selectionchange", block, true);
+          }
+        },
+        { text, direction },
+      );
+      expect(selected).toBe(text);
+      await page.getByRole("button", { name: "Enlace" }).click();
+      const dialog = page.getByRole("dialog", { name: "Enlace" });
+      await dialog.getByLabel("Dirección del enlace").fill("https://ejemplo.test/demora");
+      await dialog.getByRole("button", { name: "Guardar enlace" }).click();
+      await expect(editor.locator('a[href="https://ejemplo.test/demora"]').last()).toHaveText(text);
+    });
+  }
+
   test("conserva la selección visible al abrir inmediatamente el diálogo de enlace", async ({
     page,
   }) => {
