@@ -31,7 +31,9 @@ function StatusSubmit() {
  */
 export function BookStatusControl({ bookId, status }: BookStatusControlProps) {
   const [state, formAction] = useActionState(changeBookStatusAction, initialLibraryActionState);
-  const transitions = availableTransitions(status);
+  const transitions = availableTransitions(status).filter(
+    (transition) => transition !== "COMPLETE",
+  );
 
   if (transitions.length === 0) {
     return null;

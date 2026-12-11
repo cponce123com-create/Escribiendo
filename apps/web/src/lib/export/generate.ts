@@ -1,5 +1,5 @@
 import "server-only";
-import { buildTocEntries } from "@escribiendo/templates";
+import { buildLegalPage, buildTocEntries } from "@escribiendo/templates";
 import { createHash } from "node:crypto";
 import {
   buildDocx,
@@ -49,6 +49,7 @@ import { chaptersForReflowableFormats } from "./chapter-titles";
 import { coverPlacement } from "./cover-placement";
 import type { RunningHeadTemplate } from "@/lib/layout/running-heads";
 import { applyEditionDecoration, decorationFromSettings } from "@/lib/layout/decoration";
+import { AppError } from "@/lib/errors";
 
 /**
  * Generación de los archivos de exportación.
@@ -166,16 +167,29 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
     0,
   );
 
-  const sources = sectionBlocks.flatMap((blocks) =>
-    blocks.flatMap((block) => (block.image?.src ? [block.image.src] : [])),
-  );
+  const sources: string[] = [];
   if (input.cover?.src) {
     sources.push(input.cover.src);
   }
-  const legalLogoUrl = input.matter?.legal?.logoUrl;
+  const legal = input.matter;
+  const legalEnabled =
+    legal?.legal &&
+    legal.legalPageMode !== "DISABLED" &&
+    legal.legalPageMode !== "MANUAL" &&
+    (!legal.hasCopyrightSection || legal.legalPageMode === "TEMPLATE");
+  const legalLogoUrl = legalEnabled
+    ? (legal.frozenLegal ?? buildLegalPage(legal.legal!, { mode: legal.legalMode })).blocks
+        .find((block) => block.role === "logo")
+        ?.text.trim()
+    : undefined;
   if (legalLogoUrl) {
     sources.push(legalLogoUrl);
   }
+  sources.push(
+    ...sectionBlocks.flatMap((blocks) =>
+      blocks.flatMap((block) => (block.image?.src ? [block.image.src] : [])),
+    ),
+  );
   const isTextFormat =
     input.format === "MARKDOWN" || input.format === "HTML" || input.format === "TXT";
   const target: ImageTarget =
@@ -188,6 +202,13 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
     ...(input.images ? { provided: input.images } : {}),
   });
   const logoAsset = legalLogoUrl ? loadedImages.assets.get(legalLogoUrl) : undefined;
+  if (legalLogoUrl && !isTextFormat && !logoAsset) {
+    throw new AppError(
+      "SERVICE_UNAVAILABLE",
+      "No se pudo recuperar el logotipo de la página legal. Comprueba que siga disponible y vuelve a exportar.",
+      503,
+    );
+  }
   const matter = input.matter
     ? {
         ...input.matter,

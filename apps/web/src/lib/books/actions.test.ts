@@ -88,6 +88,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import {
+  changeBookStatusAction,
   createBookAction,
   createSectionAction,
   deleteSectionAction,
@@ -128,6 +129,34 @@ describe("books actions", () => {
     otherParent: "66666666-6666-4666-8666-666666666666",
     child: "77777777-7777-4777-8777-777777777777",
   } as const;
+
+  describe("cambio de estado editorial", () => {
+    it("no permite aprobar desde el selector general, incluso enviando el formulario directamente", async () => {
+      const result = await changeBookStatusAction(
+        { status: "idle" },
+        makeFormData({ bookId: ids.book, status: "COMPLETE" }),
+      );
+      expect(result).toMatchObject({
+        status: "error",
+        message: expect.stringContaining("revisión editorial"),
+      });
+      expect(mockPrisma.book.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("rechaza el cambio si el estado o el espacio dejaron de coincidir", async () => {
+      mockPrisma.book.findFirst.mockResolvedValue({ id: ids.book, status: "REVIEW" });
+      mockPrisma.book.updateMany.mockResolvedValue({ count: 0 });
+      const result = await changeBookStatusAction(
+        { status: "idle" },
+        makeFormData({ bookId: ids.book, status: "IN_PROGRESS" }),
+      );
+      expect(result.status).toBe("error");
+      expect(mockPrisma.book.updateMany).toHaveBeenCalledWith({
+        where: { id: ids.book, workspaceId: "workspace-1", deletedAt: null, status: "REVIEW" },
+        data: { status: "IN_PROGRESS" },
+      });
+    });
+  });
 
   describe("saveSectionAction: reintentos", () => {
     const document = {

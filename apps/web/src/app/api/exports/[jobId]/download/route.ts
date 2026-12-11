@@ -8,13 +8,14 @@ import { resolveExportJobInput } from "@/lib/export/reproduce";
 import { verifyDownload } from "@/lib/export/signature";
 import { liberarHuecoDeExportacion, reservarHuecoDeExportacion } from "@/lib/export/slot";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { isAppError, toSafeErrorMessage } from "@/lib/errors";
 
 /**
  * Descarga de un archivo de exportación.
  *
  * El archivo **no se guarda**: se genera aquí, a partir de las versiones del
- * manuscrito que guardó el trabajo. Como las revisiones son inmutables, el
- * resultado es el mismo que se descargó la primera vez, byte a byte.
+ * manuscrito que guardó el trabajo. Los recursos externos y la versión del
+ * generador pueden cambiar: esto no equivale a un archivo histórico inmutable.
  *
  * La descarga exige sesión y una firma de corta duración: la dirección
  * caduca y no sirve para siempre.
@@ -161,8 +162,8 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     });
 
     return NextResponse.json(
-      { error: "No se ha podido generar el archivo de exportación." },
-      { status: 500 },
+      { error: toSafeErrorMessage(error, "No se ha podido generar el archivo de exportación.") },
+      { status: isAppError(error) ? error.status : 500 },
     );
   } finally {
     liberarHuecoDeExportacion(reserva);

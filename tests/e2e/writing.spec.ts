@@ -161,6 +161,13 @@ test.describe("Escritura asistida", () => {
     await page.getByRole("button", { name: "Enviar a revisión" }).click();
     await expect(page.getByText("Libro enviado a revisión.")).toBeVisible();
 
+    const reviewUrl = page.url();
+    await page.goto(reviewUrl.replace(/\/review$/u, ""));
+    await expect(page.getByLabel("Nuevo estado").locator('option[value="COMPLETE"]')).toHaveCount(
+      0,
+    );
+    await page.goto(reviewUrl);
+
     await page.getByRole("button", { name: "Aprobar el libro" }).click();
 
     await expect(page.getByText("Libro aprobado.")).toBeVisible();
