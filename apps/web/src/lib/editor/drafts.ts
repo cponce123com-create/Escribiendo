@@ -17,6 +17,8 @@
  * se recuperan los de esa cuenta.
  */
 
+import { parseDraftBackup } from "./draft-backup";
+
 export type DraftSyncState = "local" | "syncing" | "synced" | "conflict";
 
 export interface DraftRecord {
@@ -314,6 +316,93 @@ export async function listSectionDrafts(
   sectionId: string,
 ): Promise<DraftRecord[]> {
   return (await listDrafts(userId, bookId)).filter((record) => record.sectionId === sectionId);
+}
+
+/** Informa si fue imposible leer IndexedDB para no ocultar un respaldo parcial. */
+export async function readSectionDraftsForBackup(
+  userId: string,
+  bookId: string,
+  sectionId: string,
+): Promise<{ records: DraftRecord[]; storageAvailable: boolean }> {
+  const db = await abrir();
+  let records: DraftRecord[] | null = null;
+  if (db) {
+    try {
+      records = await transaccion<DraftRecord[]>(db, "readonly", (store) =>
+        store.index("bookId").getAll(bookId),
+      );
+    } finally {
+      db.close();
+    }
+  }
+  const byKey = new Map(
+    (records ?? [])
+      .filter(
+        (record) =>
+          record.userId === userId && record.bookId === bookId && record.sectionId === sectionId,
+      )
+      .map((record) => [record.key, record]),
+  );
+  for (const record of memoria.values()) {
+    if (record.userId !== userId || record.bookId !== bookId || record.sectionId !== sectionId)
+      continue;
+    const stored = byKey.get(record.key);
+    if (!stored || isOlderFromSameWriter(stored, record)) byKey.set(record.key, record);
+  }
+  return {
+    records: [...byKey.values()].filter((record) => !record.deleted),
+    storageAvailable: records !== null,
+  };
+}
+
+/** Importa sin reemplazar registros existentes; la transacción es todo o nada. */
+export async function importSectionDraftBackup(
+  scope: { userId: string; bookId: string; sectionId: string },
+  text: string,
+): Promise<{ coverage: "stored-and-current" | "current-tab"; requiresRepair: boolean }> {
+  const { drafts, coverage } = parseDraftBackup(text, scope);
+  const db = await abrir();
+  if (!db) throw new Error("No se pudo escribir en el almacenamiento de este equipo.");
+  try {
+    const records: DraftRecord[] = drafts.map((draft) => {
+      const writerId = crypto.randomUUID();
+      const { requiresRepair: _requiresRepair, ...data } = draft;
+      return {
+        ...data,
+        ...scope,
+        writerId,
+        key: draftWriterKey(scope.userId, scope.bookId, scope.sectionId, writerId),
+        localVersion: 1,
+        syncState: "local",
+      };
+    });
+    await new Promise<void>((resolve, reject) => {
+      let tx: IDBTransaction;
+      try {
+        tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        for (const record of records) store.add(record);
+      } catch {
+        try {
+          tx!.abort();
+        } catch {
+          /* No se abrió una transacción. */
+        }
+        reject(new Error("No se pudo importar el respaldo; no se modificaron los borradores."));
+        return;
+      }
+      tx.oncomplete = () => resolve();
+      tx.onabort = () =>
+        reject(new Error("No se pudo importar el respaldo; no se modificaron los borradores."));
+      tx.onerror = () => {
+        /* La transacción rechazará al abortarse. */
+      };
+    });
+    for (const record of records) memoria.set(record.key, record);
+    return { coverage, requiresRepair: drafts.some((draft) => draft.requiresRepair) };
+  } finally {
+    db.close();
+  }
 }
 
 /** Borra todos los borradores de una cuenta en un libro. */
