@@ -45,6 +45,10 @@ import {
   manuscriptSearchPluginKey,
 } from "@/components/editor/manuscript-search-highlights";
 import { EditorialImage } from "@/components/editor/editorial-image";
+import {
+  currentSearchHighlight,
+  rememberSearchHighlight,
+} from "@/components/editor/search-highlight-state";
 import { StudioIcon } from "./studio-icon";
 import { ManuscriptReadAloud } from "@/components/books/manuscript-read-aloud";
 import { readingMinutes, textMatches } from "@/lib/books/studio";
@@ -274,6 +278,7 @@ export function SectionEditor({
     const search = (event: Event): void => {
       if (!(event instanceof CustomEvent) || typeof event.detail !== "string" || !editor) return;
       const query = event.detail;
+      rememberSearchHighlight(window.location.pathname, query);
       editor.view.dispatch(editor.state.tr.setMeta(manuscriptSearchPluginKey, query));
       const matches: Array<{ from: number; to: number }> = [];
       editor.state.doc.descendants((node, position) => {
@@ -311,6 +316,14 @@ export function SectionEditor({
     window.addEventListener("studio-search", search);
     window.addEventListener("studio-search-highlight", highlight);
     window.addEventListener("keydown", escape);
+    if (editor) {
+      editor.view.dispatch(
+        editor.state.tr.setMeta(
+          manuscriptSearchPluginKey,
+          currentSearchHighlight(window.location.pathname),
+        ),
+      );
+    }
     return () => {
       window.removeEventListener("studio-search", search);
       window.removeEventListener("studio-search-highlight", highlight);

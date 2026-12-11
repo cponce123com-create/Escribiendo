@@ -25,6 +25,23 @@ test("estudio de referencia: búsqueda, paneles, notas, concentración y diseño
   const search = page.getByRole("textbox", { name: "Buscar en el capítulo actual", exact: true });
   await search.fill("tormenta");
   await expect(manuscript.locator(".manuscript-search-match")).toHaveCount(2);
+  // Navegar al historial desmonta el editor; al volver debe reaplicar la
+  // búsqueda que permanece en la barra, sin modificar el manuscrito.
+  await page.getByRole("link", { name: "Historial y comparador" }).click();
+  await expect(page).toHaveURL(/\/history$/u);
+  await page.goBack();
+  await expect(search).toHaveValue("tormenta");
+  await expect(manuscript.locator(".manuscript-search-match")).toHaveCount(2);
+  // El guardado puede remontar el editor con una versión nueva mientras la
+  // búsqueda de la barra sigue activa. Las marcas deben sobrevivir.
+  await manuscript.fill(`${original} Después llegó la calma.`);
+  await page.getByRole("button", { name: "Guardar manuscrito" }).click();
+  await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
+  await expect(manuscript.locator(".manuscript-search-match")).toHaveCount(2);
+  await manuscript.fill(original);
+  await page.getByRole("button", { name: "Guardar manuscrito" }).click();
+  await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
+  await expect(manuscript.locator(".manuscript-search-match")).toHaveCount(2);
   await search.press("Enter");
   await expect(page.locator(".studio-search-result")).toHaveText("1 de 2 en este capítulo");
   await expect(manuscript).toHaveText(original);
