@@ -190,6 +190,22 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
             <a className="btn btn-primary" href={state.downloadUrl} download>
               Descargar
             </a>
+            {state.format ? (
+              <form action={formAction} className="mt-3">
+                <input type="hidden" name="bookId" value={bookId} />
+                <input type="hidden" name="format" value={state.format} />
+                <input type="hidden" name="newCopy" value="1" />
+                <SubmitButton
+                  label="Generar copia nueva"
+                  pendingLabel="Generando…"
+                  className="btn btn-secondary"
+                  disabled={pending}
+                />
+                <p className="mt-2 text-xs text-ink-muted">
+                  Crea una nueva exportación si el archivo anterior ya no se puede reproducir.
+                </p>
+              </form>
+            ) : null}
           </div>
 
           {state.metadata &&

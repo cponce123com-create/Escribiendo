@@ -9,6 +9,7 @@ import { verifyDownload } from "@/lib/export/signature";
 import { liberarHuecoDeExportacion, reservarHuecoDeExportacion } from "@/lib/export/slot";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { isAppError, toSafeErrorMessage } from "@/lib/errors";
+import { createHash } from "node:crypto";
 
 /**
  * Descarga de un archivo de exportación.
@@ -109,6 +110,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
       sectionVersions: true,
       createdAt: true,
       options: true,
+      resultMetadata: true,
     },
   });
 
@@ -141,6 +143,31 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     // que se generó, con su portada y su maqueta, no una versión nueva.
     const input = await resolveExportJobInput(session, job);
     const file = await generateFile(input);
+
+    const metadata = job.resultMetadata;
+    const expected =
+      metadata && typeof metadata === "object" && !Array.isArray(metadata) && "sha256" in metadata
+        ? metadata.sha256
+        : null;
+    const actual = createHash("sha256").update(file.bytes).digest("hex");
+    if (typeof expected !== "string" || !/^[a-f0-9]{64}$/u.test(expected)) {
+      return NextResponse.json(
+        {
+          error:
+            "Esta exportación antigua no tiene una huella verificable. Genera una copia nueva desde Exportación.",
+        },
+        { status: 409, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (actual !== expected) {
+      return NextResponse.json(
+        {
+          error:
+            "El archivo ya no coincide con la edición original. Genera una copia nueva desde Exportación.",
+        },
+        { status: 409, headers: { "Cache-Control": "no-store" } },
+      );
+    }
 
     const options = (job.options ?? {}) as { fileName?: string };
     const fileName = safeFileName(options.fileName ?? file.fileName, file.fileName);

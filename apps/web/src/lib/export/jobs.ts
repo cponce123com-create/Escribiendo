@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { loadBookMatter } from "@/lib/editorial/book-matter";
 import { DEFAULT_DROP_CAP_SETTINGS } from "@/lib/editorial/template-settings";
 import { buildLegalPage } from "@escribiendo/templates";
@@ -66,7 +67,13 @@ function toSummary(row: JobRow): ExportJobSummary {
     manuscriptHash: row.manuscriptHash,
     progress: row.progress,
     errorMessage: row.errorMessage,
-    metadata: metadata && typeof metadata === "object" ? metadata : null,
+    metadata:
+      metadata &&
+      typeof metadata === "object" &&
+      !Array.isArray(metadata) &&
+      typeof metadata.sha256 === "string"
+        ? metadata
+        : null,
     createdAt: row.createdAt,
     completedAt: row.completedAt,
     fileName: options.fileName ?? null,
@@ -127,6 +134,7 @@ export async function requestExport(
   bookId: string,
   format: ExportFormat,
   dropCaps?: boolean,
+  forceNew = false,
 ): Promise<ExportJobSummary> {
   const book = await prisma.book.findFirst({
     where: { id: bookId, workspaceId: session.workspace.id, deletedAt: null },
@@ -162,7 +170,7 @@ export async function requestExport(
   // La huella incluye el formato y la maqueta: cambian el archivo, de modo
   // que tienen que dar lugar a trabajos distintos.
   const hash = manuscriptHash(manuscript, `${format}:${JSON.stringify(layoutSnapshot)}`);
-  const idempotencyKey = `${format}:${hash}`.slice(0, 120);
+  const idempotencyKey = forceNew ? `${format}:${hash}:${randomUUID()}` : `${format}:${hash}`;
 
   const existing = await prisma.exportJob.findFirst({
     where: { idempotencyKey, bookId },
