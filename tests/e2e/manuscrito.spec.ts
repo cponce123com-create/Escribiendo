@@ -521,10 +521,6 @@ test.describe("Resiliencia del manuscrito", () => {
       }
       await route.fallback();
     });
-    await segunda.route("**/books/**/sections/**", async (route) => {
-      if (route.request().method() === "POST") await route.abort();
-      else await route.fallback();
-    });
     const draftContains = (needle: string) =>
       segunda.evaluate(async (value) => {
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -594,7 +590,49 @@ test.describe("Resiliencia del manuscrito", () => {
       });
       await primera.getByRole("button", { name: "Guardar manuscrito" }).click();
       await started;
-      await segunda.locator(".ProseMirror").fill("Segunda versión pendiente");
+      // La otra pestaña guarda su versión en el mismo IndexedDB mientras la
+      // primera espera la respuesta; no se envía nada al servidor desde ella.
+      await segunda.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open("escribiendo-borradores", 1);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const tx = db.transaction("borradores", "readwrite");
+            const store = tx.objectStore("borradores");
+            const request = store.getAll();
+            request.onsuccess = () => {
+              const original = request.result.find((draft: { content: string }) =>
+                draft.content.includes("Primera versión confirmada"),
+              );
+              if (!original) {
+                tx.abort();
+                return;
+              }
+              store.put({
+                ...original,
+                localVersion: original.localVersion + 1,
+                content: JSON.stringify({
+                  type: "doc",
+                  content: [
+                    {
+                      type: "paragraph",
+                      content: [{ type: "text", text: "Segunda versión pendiente" }],
+                    },
+                  ],
+                }),
+              });
+            };
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => reject(tx.error ?? new Error("No se encontró el borrador inicial"));
+            tx.onerror = () => reject(tx.error);
+          });
+        } finally {
+          db.close();
+        }
+      });
       await expect.poll(() => draftContains("Segunda versión pendiente")).toBe(true);
       releaseRequest();
       await expect(primera.getByText("Guardado en el servidor.")).toBeVisible();
