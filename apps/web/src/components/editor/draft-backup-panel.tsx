@@ -122,7 +122,7 @@ export function DraftBackupPanel({
         Solo puede importarse en la misma cuenta, libro y sección.
       </p>
       <p>
-        No incluye cambios que otras pestañas aún no hayan guardado en este equipo. Guarda el
+        No incluye cambios que otras pestañas aún no hayan registrado en el navegador. Guarda el
         archivo en un lugar seguro.
       </p>
       <button
