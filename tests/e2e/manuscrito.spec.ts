@@ -500,6 +500,123 @@ test.describe("Resiliencia del manuscrito", () => {
     await expect(editor).toContainText("Y una frase escrita durante el envío.");
   });
 
+  test("un guardado no borra el borrador más reciente de otra pestaña", async ({ context }) => {
+    const primera = await context.newPage();
+    const segunda = await context.newPage();
+    await abrirSeccion(primera, SECTION_TITLE);
+    await abrirSeccion(segunda, SECTION_TITLE);
+
+    let releaseRequest!: () => void;
+    let markStarted!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      releaseRequest = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    await primera.route("**/books/**/sections/**", async (route) => {
+      if (route.request().method() === "POST") {
+        markStarted();
+        await blocked;
+      }
+      await route.fallback();
+    });
+    await segunda.route("**/books/**/sections/**", async (route) => {
+      if (route.request().method() === "POST") await route.abort();
+      else await route.fallback();
+    });
+    const draftContains = (needle: string) =>
+      segunda.evaluate(async (value) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const req = indexedDB.open("escribiendo-borradores", 1);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        try {
+          return await new Promise<boolean>((resolve, reject) => {
+            const req = db.transaction("borradores", "readonly").objectStore("borradores").getAll();
+            req.onsuccess = () =>
+              resolve(
+                req.result.some((draft: { content: string }) => draft.content.includes(value)),
+              );
+            req.onerror = () => reject(req.error);
+          });
+        } finally {
+          db.close();
+        }
+      }, needle);
+
+    try {
+      await primera.locator(".ProseMirror").fill("Primera versión confirmada");
+      await expect.poll(() => draftContains("Primera versión confirmada")).toBe(true);
+      await primera.evaluate(() => {
+        const state = window as unknown as {
+          cleanupDone: boolean;
+          checkedContent: string;
+          didDelete: boolean;
+        };
+        state.cleanupDone = false;
+        state.checkedContent = "";
+        state.didDelete = false;
+        const get = IDBObjectStore.prototype.get;
+        const remove = IDBObjectStore.prototype.delete;
+        const watch = (store: IDBObjectStore) => {
+          if (store.name === "borradores" && store.transaction.mode === "readwrite") {
+            store.transaction.addEventListener(
+              "complete",
+              () => {
+                state.cleanupDone = true;
+              },
+              { once: true },
+            );
+          }
+        };
+        IDBObjectStore.prototype.get = function (key) {
+          watch(this);
+          const request = get.call(this, key);
+          if (this.name === "borradores" && this.transaction.mode === "readwrite") {
+            request.addEventListener(
+              "success",
+              () => {
+                state.checkedContent = request.result?.content ?? "";
+              },
+              { once: true },
+            );
+          }
+          return request;
+        };
+        IDBObjectStore.prototype.delete = function (key) {
+          watch(this);
+          if (this.name === "borradores" && this.transaction.mode === "readwrite")
+            state.didDelete = true;
+          return remove.call(this, key);
+        };
+      });
+      await primera.getByRole("button", { name: "Guardar manuscrito" }).click();
+      await started;
+      await segunda.locator(".ProseMirror").fill("Segunda versión pendiente");
+      await expect.poll(() => draftContains("Segunda versión pendiente")).toBe(true);
+      releaseRequest();
+      await expect(primera.getByText("Guardado en el servidor.")).toBeVisible();
+      await expect
+        .poll(() =>
+          primera.evaluate(() => (window as unknown as { cleanupDone: boolean }).cleanupDone),
+        )
+        .toBe(true);
+      const cleanup = await primera.evaluate(() => {
+        const state = window as unknown as { checkedContent: string; didDelete: boolean };
+        return { checkedContent: state.checkedContent, didDelete: state.didDelete };
+      });
+      expect(cleanup.checkedContent).toContain("Segunda versión pendiente");
+      expect(cleanup.didDelete).toBe(false);
+      await expect.poll(() => draftContains("Segunda versión pendiente")).toBe(true);
+    } finally {
+      releaseRequest();
+      await primera.close();
+      await segunda.close();
+    }
+  });
+
   test("dos pestañas sobre la misma sección muestran el conflicto", async ({ context }) => {
     const primera = await context.newPage();
     await abrirSeccion(primera, SECTION_TITLE);
