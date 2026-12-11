@@ -11,7 +11,7 @@ import {
   revalidateStoryPaths,
   storyBookExists,
 } from "./action-helpers";
-import { characterFormSchema, storyIdSchema } from "./validation";
+import { characterFormSchema, storyIdSchema, storyVersionSchema } from "./validation";
 
 /** Fichas de personaje de la biblia de la historia. */
 
@@ -100,8 +100,9 @@ export async function updateCharacterAction(
 
   const { session, context } = start;
   const characterId = storyIdSchema.safeParse(formValue(formData, "characterId"));
+  const version = storyVersionSchema.safeParse(formValue(formData, "version"));
 
-  if (!characterId.success) {
+  if (!characterId.success || !version.success) {
     return errorState("El personaje no es válido.");
   }
 
@@ -132,10 +133,19 @@ export async function updateCharacterAction(
   }
 
   try {
-    await prisma.storyCharacter.update({
-      where: { id: existing.id },
-      data: parsed.data,
+    const changed = await prisma.storyCharacter.updateMany({
+      where: {
+        id: existing.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        version: version.data,
+      },
+      data: { ...parsed.data, version: { increment: 1 } },
     });
+    if (changed.count !== 1)
+      return errorState(
+        "Esta ficha cambió en otra sesión. Copia tus cambios y recarga antes de volver a guardar.",
+      );
 
     await writeAuditLog(
       {
@@ -155,7 +165,10 @@ export async function updateCharacterAction(
 
   revalidateStoryPaths("/characters", [existing.bookId, parsed.data.bookId]);
 
-  return successState("Personaje actualizado.");
+  return {
+    ...successState("Personaje actualizado."),
+    entityVersion: { id: existing.id, version: version.data + 1 },
+  };
 }
 
 export async function deleteCharacterAction(
@@ -170,8 +183,9 @@ export async function deleteCharacterAction(
 
   const { session, context } = start;
   const characterId = storyIdSchema.safeParse(formValue(formData, "characterId"));
+  const version = storyVersionSchema.safeParse(formValue(formData, "version"));
 
-  if (!characterId.success) {
+  if (!characterId.success || !version.success) {
     return errorState("El personaje no es válido.");
   }
 
@@ -189,10 +203,17 @@ export async function deleteCharacterAction(
   }
 
   try {
-    await prisma.storyCharacter.update({
-      where: { id: existing.id },
-      data: { deletedAt: new Date() },
+    const changed = await prisma.storyCharacter.updateMany({
+      where: {
+        id: existing.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        version: version.data,
+      },
+      data: { deletedAt: new Date(), version: { increment: 1 } },
     });
+    if (changed.count !== 1)
+      return errorState("Esta ficha cambió en otra sesión. Recarga antes de eliminarla.");
 
     await writeAuditLog(
       {

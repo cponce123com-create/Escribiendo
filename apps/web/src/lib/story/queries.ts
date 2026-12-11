@@ -20,6 +20,7 @@ export interface StoryBookOption {
 
 export interface PlanItemView {
   id: string;
+  version: number;
   title: string;
   summary: string | null;
   kind: PlanKind;
@@ -33,6 +34,7 @@ export interface PlanItemView {
 
 export interface CharacterView {
   id: string;
+  version: number;
   name: string;
   aliases: string[];
   role: CharacterRoleValue;
@@ -54,6 +56,7 @@ export interface CharacterView {
 
 export interface WorldView {
   id: string;
+  version: number;
   name: string;
   aliases: string[];
   kind: WorldKindValue;
@@ -133,6 +136,7 @@ export async function listPlanItems(
     orderBy: [{ createdAt: "asc" }],
     select: {
       id: true,
+      version: true,
       title: true,
       summary: true,
       kind: true,
@@ -147,6 +151,7 @@ export async function listPlanItems(
 
   return items.map((item) => ({
     id: item.id,
+    version: item.version,
     title: item.title,
     summary: item.summary,
     kind: item.kind,
@@ -185,6 +190,7 @@ export async function listCharacters(
     orderBy: [{ createdAt: "asc" }],
     select: {
       id: true,
+      version: true,
       name: true,
       aliases: true,
       role: true,
@@ -237,6 +243,7 @@ export async function listWorlds(
     orderBy: [{ createdAt: "asc" }],
     select: {
       id: true,
+      version: true,
       name: true,
       aliases: true,
       kind: true,

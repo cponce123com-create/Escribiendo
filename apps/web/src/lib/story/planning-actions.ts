@@ -11,7 +11,12 @@ import {
   revalidateStoryPaths,
   storyBookExists,
 } from "./action-helpers";
-import { planItemFormSchema, planStatusFormSchema, storyIdSchema } from "./validation";
+import {
+  planItemFormSchema,
+  planStatusFormSchema,
+  storyIdSchema,
+  storyVersionSchema,
+} from "./validation";
 
 /**
  * Planificación de la historia.
@@ -104,8 +109,9 @@ export async function updatePlanItemAction(
 
   const { session, context } = start;
   const itemId = storyIdSchema.safeParse(formValue(formData, "itemId"));
+  const version = storyVersionSchema.safeParse(formValue(formData, "version"));
 
-  if (!itemId.success) {
+  if (!itemId.success || !version.success) {
     return errorState("La idea no es válida.");
   }
 
@@ -140,16 +146,27 @@ export async function updatePlanItemAction(
   }
 
   try {
-    await prisma.storyPlanItem.update({
-      where: { id: existing.id },
+    const changed = await prisma.storyPlanItem.updateMany({
+      where: {
+        id: existing.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        bookId: null,
+        version: version.data,
+      },
       data: {
         bookId: parsed.data.bookId,
         title: parsed.data.title,
         summary: parsed.data.summary,
         kind: parsed.data.kind,
         status: parsed.data.status,
+        version: { increment: 1 },
       },
     });
+    if (changed.count !== 1)
+      return errorState(
+        "Esta idea cambió en otra sesión. Copia tus cambios y recarga antes de volver a guardar.",
+      );
 
     await writeAuditLog(
       {
@@ -169,7 +186,10 @@ export async function updatePlanItemAction(
 
   revalidateStoryPaths("/planning", [existing.bookId, parsed.data.bookId]);
 
-  return successState("Idea actualizada.");
+  return {
+    ...successState("Idea actualizada."),
+    entityVersion: { id: existing.id, version: version.data + 1 },
+  };
 }
 
 export async function updatePlanStatusAction(
@@ -184,9 +204,10 @@ export async function updatePlanStatusAction(
 
   const { session, context } = start;
   const itemId = storyIdSchema.safeParse(formValue(formData, "itemId"));
+  const version = storyVersionSchema.safeParse(formValue(formData, "version"));
   const parsed = planStatusFormSchema.safeParse({ status: formValue(formData, "status") });
 
-  if (!itemId.success || !parsed.success) {
+  if (!itemId.success || !version.success || !parsed.success) {
     return errorState("El estado no es válido.");
   }
 
@@ -209,10 +230,18 @@ export async function updatePlanStatusAction(
   }
 
   try {
-    await prisma.storyPlanItem.update({
-      where: { id: existing.id },
-      data: { status: parsed.data.status },
+    const changed = await prisma.storyPlanItem.updateMany({
+      where: {
+        id: existing.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        bookId: null,
+        version: version.data,
+      },
+      data: { status: parsed.data.status, version: { increment: 1 } },
     });
+    if (changed.count !== 1)
+      return errorState("Esta idea cambió en otra sesión. Recarga antes de cambiar su estado.");
 
     await writeAuditLog(
       {
@@ -247,8 +276,9 @@ export async function deletePlanItemAction(
 
   const { session, context } = start;
   const itemId = storyIdSchema.safeParse(formValue(formData, "itemId"));
+  const version = storyVersionSchema.safeParse(formValue(formData, "version"));
 
-  if (!itemId.success) {
+  if (!itemId.success || !version.success) {
     return errorState("La idea no es válida.");
   }
 
@@ -267,10 +297,18 @@ export async function deletePlanItemAction(
   if (existing.bookId) return errorState("Abre el tablero del libro para modificar esta tarjeta.");
 
   try {
-    await prisma.storyPlanItem.update({
-      where: { id: existing.id },
-      data: { deletedAt: new Date() },
+    const changed = await prisma.storyPlanItem.updateMany({
+      where: {
+        id: existing.id,
+        workspaceId: session.workspace.id,
+        deletedAt: null,
+        bookId: null,
+        version: version.data,
+      },
+      data: { deletedAt: new Date(), version: { increment: 1 } },
     });
+    if (changed.count !== 1)
+      return errorState("Esta idea cambió en otra sesión. Recarga antes de eliminarla.");
 
     await writeAuditLog(
       {

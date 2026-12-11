@@ -8,6 +8,8 @@ export interface ActionState {
   status: "idle" | "error" | "success";
   message?: string;
   fieldErrors?: Record<string, string>;
+  /** Versión confirmada de la ficha modificada. */
+  entityVersion?: { id: string; version: number };
 }
 
 export const initialActionState: ActionState = { status: "idle" };

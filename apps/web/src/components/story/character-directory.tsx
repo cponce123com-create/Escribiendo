@@ -24,6 +24,8 @@ import {
 } from "@/lib/story/labels";
 import type { CharacterView, StoryBookOption } from "@/lib/story/queries";
 import { formatDateTime, getInitials } from "@/lib/ui/format";
+import { StoryVersionInput } from "./story-version-input";
+import { PreserveEditForm } from "./preserve-edit-form";
 
 interface CharacterDirectoryProps {
   books: StoryBookOption[];
@@ -87,6 +89,7 @@ export function CharacterDirectory({
             <form action={createAction} className="mt-5 grid gap-4 sm:grid-cols-2">
               <SelectField
                 name="bookId"
+                required={false}
                 label="Libro"
                 options={bookOptions}
                 defaultValue={defaultBookId}
@@ -227,10 +230,16 @@ export function CharacterDirectory({
                 </summary>
 
                 {canManage ? (
-                  <form action={updateAction} className="mt-3 space-y-3">
+                  <PreserveEditForm action={updateAction} className="mt-3 space-y-3">
                     <input type="hidden" name="characterId" value={character.id} />
+                    <StoryVersionInput
+                      id={character.id}
+                      version={character.version}
+                      state={updateState}
+                    />
                     <SelectField
                       name="bookId"
+                      required={false}
                       label="Libro"
                       options={bookOptions}
                       defaultValue={character.bookId ?? ""}
@@ -328,7 +337,7 @@ export function CharacterDirectory({
                       pendingLabel="Guardando…"
                       className="btn btn-primary btn-sm"
                     />
-                  </form>
+                  </PreserveEditForm>
                 ) : (
                   <dl className="mt-3 space-y-3">
                     {FICHA_FIELDS.map(([field, label]) => {
@@ -364,6 +373,11 @@ export function CharacterDirectory({
                 {canManage ? (
                   <form action={deleteAction} className="mt-3 border-t border-line pt-3">
                     <input type="hidden" name="characterId" value={character.id} />
+                    <StoryVersionInput
+                      id={character.id}
+                      version={character.version}
+                      state={updateState}
+                    />
                     <ConfirmButton
                       label="Eliminar personaje"
                       confirmLabel="Sí, eliminar"

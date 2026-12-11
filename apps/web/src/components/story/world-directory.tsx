@@ -13,6 +13,8 @@ import { createWorldAction, deleteWorldAction, updateWorldAction } from "@/lib/s
 import { STORY_GENERAL_LABEL, WORLD_KIND_LABELS, WORLD_KIND_OPTIONS } from "@/lib/story/labels";
 import type { StoryBookOption, WorldView } from "@/lib/story/queries";
 import { formatDateTime } from "@/lib/ui/format";
+import { StoryVersionInput } from "./story-version-input";
+import { PreserveEditForm } from "./preserve-edit-form";
 
 interface WorldDirectoryProps {
   books: StoryBookOption[];
@@ -68,6 +70,7 @@ export function WorldDirectory({
             <form action={createAction} className="mt-5 grid gap-4 sm:grid-cols-2">
               <SelectField
                 name="bookId"
+                required={false}
                 label="Libro"
                 options={bookOptions}
                 defaultValue={defaultBookId}
@@ -181,10 +184,12 @@ export function WorldDirectory({
                 </summary>
 
                 {canManage ? (
-                  <form action={updateAction} className="mt-3 space-y-3">
+                  <PreserveEditForm action={updateAction} className="mt-3 space-y-3">
                     <input type="hidden" name="worldId" value={world.id} />
+                    <StoryVersionInput id={world.id} version={world.version} state={updateState} />
                     <SelectField
                       name="bookId"
+                      required={false}
                       label="Libro"
                       options={bookOptions}
                       defaultValue={world.bookId ?? ""}
@@ -247,7 +252,7 @@ export function WorldDirectory({
                       pendingLabel="Guardando…"
                       className="btn btn-primary btn-sm"
                     />
-                  </form>
+                  </PreserveEditForm>
                 ) : (
                   <dl className="mt-3 space-y-3">
                     {WORLD_FIELDS.map(([field, label]) => {
@@ -276,6 +281,7 @@ export function WorldDirectory({
                 {canManage ? (
                   <form action={deleteAction} className="mt-3 border-t border-line pt-3">
                     <input type="hidden" name="worldId" value={world.id} />
+                    <StoryVersionInput id={world.id} version={world.version} state={updateState} />
                     <ConfirmButton
                       label="Eliminar entrada"
                       confirmLabel="Sí, eliminar"
