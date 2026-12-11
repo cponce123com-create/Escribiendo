@@ -12,7 +12,7 @@ test("personajes: nombre y apellido verificados entre capítulos sin falsos posi
   await page.getByLabel("Título de la sección").fill("Presentación");
   await page.getByLabel("Tipo", { exact: true }).selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  await expect(page.locator(".ProseMirror")).toBeVisible();
+  await expect(page.locator(".ProseMirror")).toBeEditable();
   await page
     .locator(".ProseMirror")
     .fill(
@@ -24,7 +24,7 @@ test("personajes: nombre y apellido verificados entre capítulos sin falsos posi
   await page.getByLabel("Título de la sección").fill("Regreso");
   await page.getByLabel("Tipo", { exact: true }).selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  await expect(page.locator(".ProseMirror")).toBeVisible();
+  await expect(page.locator(".ProseMirror")).toBeEditable();
   await page
     .locator(".ProseMirror")
     .fill("—Sí —dijo Andrés. Andrés volvió. La Justicia avanzó. La Justicia prevaleció.");

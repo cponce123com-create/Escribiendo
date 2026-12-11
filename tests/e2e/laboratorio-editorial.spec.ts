@@ -15,7 +15,7 @@ test("laboratorio: navegación y análisis de un capítulo sin alterar el manusc
   await page.getByLabel("Tipo").selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
   const editor = page.locator(".ProseMirror");
-  await expect(editor).toBeVisible();
+  await expect(editor).toBeEditable();
   const text = "María decidió subir arriba. Entonces vio la casa. Entonces comprendió lo sucedido.";
   await editor.fill(text);
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
@@ -58,7 +58,7 @@ test("laboratorio: revisión entre navegadores, fechas, etapas y resumen persist
   await page.getByLabel("Título de la sección").fill("El regreso");
   await page.getByLabel("Tipo", { exact: true }).selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  await expect(page.locator(".ProseMirror")).toBeVisible();
+  await expect(page.locator(".ProseMirror")).toBeEditable();
   await page
     .locator(".ProseMirror")
     .fill("Lucía decidió subir arriba. Lucía tenía los ojos verdes.");
@@ -155,11 +155,12 @@ test("regresión editorial: recuperación de red, restauración y exportación r
   await page.getByRole("button", { name: "Añadir sección" }).click();
   const editor = page.locator(".ProseMirror"),
     initial = "La lluvia cubría los árboles de San Ramón.";
-  await expect(editor).toBeVisible();
+  await expect(editor).toBeEditable();
   await editor.fill(initial);
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
   const sectionUrl = page.url();
+  await expect(editor).toBeEditable();
   await page.context().setOffline(true);
   const offline = `${initial} Esta frase se escribió sin conexión.`;
   await editor.fill(offline);
