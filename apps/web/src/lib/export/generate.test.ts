@@ -22,3 +22,96 @@ describe("fileNameFor", () => {
     expect(fileNameFor("   ", "TXT")).toBe("libro.txt");
   });
 });
+
+import * as yauzl from "yauzl";
+import { generateFile, type ExportFormat } from "./generate";
+import type { BookMatter } from "@/lib/editorial/book-matter";
+
+const logoUrl = "https://res.cloudinary.com/demo/image/upload/logo.png";
+const legalMatter: BookMatter = {
+  tocSources: [],
+  tocOptions: { depth: "chapters-h1" },
+  legal: { template: "copyright-international", title: "Libro", author: "Ana", logoUrl },
+  legalPageMode: "TEMPLATE",
+  dropCap: { enabled: false, lines: 3 },
+  legalMode: "print",
+  hasTocSection: true,
+  hasCopyrightSection: false,
+};
+const logo = {
+  data: new Uint8Array([1, 2, 3]),
+  mimeType: "image/png",
+  extension: "png" as const,
+  width: 20,
+  height: 10,
+};
+const base = {
+  title: "Libro",
+  author: "Ana",
+  sections: [],
+  profile: null,
+  typography: {},
+  createdAt: new Date("2026-01-01T00:00:00Z"),
+  matter: legalMatter,
+  images: new Map([[logoUrl, logo]]),
+};
+async function zipContents(bytes: Uint8Array) {
+  const zip = await yauzl.fromBufferPromise(Buffer.from(bytes), {
+    lazyEntries: true,
+    autoClose: false,
+  });
+  const entries = new Map<string, Buffer>();
+  try {
+    for await (const entry of zip.eachEntry()) {
+      const chunks: Buffer[] = [];
+      const stream = await zip.openReadStreamPromise(entry);
+      for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+      entries.set(entry.fileName, Buffer.concat(chunks));
+    }
+  } finally {
+    zip.close();
+  }
+  return entries;
+}
+
+describe("exportación de imágenes editoriales", () => {
+  it.each(["EPUB3", "DOCX"] as ExportFormat[])("conserva el logo legal en %s", async (format) => {
+    const file = await generateFile({ ...base, format });
+    const entries = await zipContents(file.bytes);
+    const paths = [...entries.keys()];
+    expect(paths.some((path) => /\.(?:png|jpg)$/u.test(path))).toBe(true);
+    const xml = [...entries.values()].map((data) => data.toString("utf8")).join("\n");
+    expect(xml).toMatch(format === "DOCX" ? /<w:drawing>/u : /<img\b/u);
+  });
+
+  it.each(["HTML", "MARKDOWN"] as ExportFormat[])(
+    "conserva la referencia de imagen en %s sin aviso falso",
+    async (format) => {
+      const file = await generateFile({
+        ...base,
+        format,
+        sections: [
+          {
+            id: "chapter",
+            title: "Capítulo",
+            type: "CHAPTER",
+            version: 1,
+            content: {
+              type: "doc",
+              content: [{ type: "image", attrs: { src: logoUrl, alt: "Ilustración" } }],
+            },
+            startOnOddPage: false,
+            pageBreakBefore: false,
+            includeInExport: true,
+            showInToc: true,
+            showTitle: true,
+            showSectionType: false,
+            showSectionNumber: false,
+          },
+        ],
+      });
+      expect(new TextDecoder().decode(file.bytes)).toContain(logoUrl);
+      expect(file.metadata.imagenesOmitidas).toBe(0);
+    },
+  );
+});

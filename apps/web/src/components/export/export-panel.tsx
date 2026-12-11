@@ -192,13 +192,14 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
             </a>
           </div>
 
-          {state.metadata && state.metadata.imagenesOmitidas > 0 ? (
+          {state.metadata &&
+          state.metadata.imagenesOmitidas > 0 &&
+          state.format !== "MARKDOWN" &&
+          state.format !== "HTML" ? (
             <p className="alert alert-error mt-4" role="alert">
-              {state.metadata.imagenesOmitidas === 1
-                ? "Una imagen no se ha podido incorporar"
-                : `${state.metadata.imagenesOmitidas} imágenes no se han podido incorporar`}
-              . El archivo deja un marcador visible en su lugar. Comprueba que las imágenes sigan
-              disponibles en Cloudinary y vuelve a exportar.
+              {state.format === "TXT"
+                ? "El texto plano representa las imágenes mediante marcadores de texto."
+                : `${state.metadata.imagenesOmitidas === 1 ? "Una imagen no se ha podido incorporar" : `${state.metadata.imagenesOmitidas} imágenes no se han podido incorporar`}. El archivo deja un marcador visible en su lugar. Comprueba que las imágenes sigan disponibles en Cloudinary y vuelve a exportar.`}
             </p>
           ) : null}
 
