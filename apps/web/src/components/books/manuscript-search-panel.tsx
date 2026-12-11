@@ -23,8 +23,6 @@ export function ManuscriptSearchPanel({ bookId, canEdit }: { bookId: string; can
   useEffect(() => {
     const requestId = ++searchRequest.current;
     const needle = query.trim();
-    rememberSearchHighlight(window.location.pathname, needle);
-    window.dispatchEvent(new CustomEvent("studio-search-highlight", { detail: needle }));
     if (!needle) {
       return;
     }
@@ -91,7 +89,12 @@ export function ManuscriptSearchPanel({ bookId, canEdit }: { bookId: string; can
         value={query}
         maxLength={120}
         onChange={(event) => {
-          setQuery(event.target.value);
+          const nextQuery = event.target.value;
+          setQuery(nextQuery);
+          rememberSearchHighlight(window.location.pathname, nextQuery.trim());
+          window.dispatchEvent(
+            new CustomEvent("studio-search-highlight", { detail: nextQuery.trim() }),
+          );
           setMatches([]);
           setMessage("");
         }}
