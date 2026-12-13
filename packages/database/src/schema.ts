@@ -40,7 +40,7 @@ export function esEsquemaDesactualizado(error: unknown): boolean {
  * Comprueba las columnas que la aplicación usa y que se añadieron después del
  * primer despliegue.
  */
-export async function checkSchema(timeoutMs = 3_000): Promise<boolean> {
+export async function schemaStatus(timeoutMs = 3_000): Promise<"ok" | "outdated" | "unavailable"> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
 
   try {
@@ -50,18 +50,25 @@ export async function checkSchema(timeoutMs = 3_000): Promise<boolean> {
       WHERE table_schema = current_schema()
     `;
     const resultado = await Promise.race([
-      consulta.then((columnas) => missingColumns(columnas).length === 0),
-      new Promise<boolean>((resolve) => {
-        timeout = setTimeout(() => resolve(false), timeoutMs);
+      consulta.then((columnas) =>
+        missingColumns(columnas).length === 0 ? ("ok" as const) : ("outdated" as const),
+      ),
+      new Promise<"unavailable">((resolve) => {
+        timeout = setTimeout(() => resolve("unavailable"), timeoutMs);
       }),
     ]);
 
     return resultado;
   } catch {
-    return false;
+    return "unavailable";
   } finally {
     if (timeout) {
       clearTimeout(timeout);
     }
   }
+}
+
+/** Compatibilidad con los consumidores que solo necesitan una señal booleana. */
+export async function checkSchema(timeoutMs = 3000): Promise<boolean> {
+  return (await schemaStatus(timeoutMs)) === "ok";
 }

@@ -20,9 +20,12 @@ try {
     storageState: path.join(tmpdir(), "escribiendo-e2e-storage.json"),
   });
   await page.goto(`/books/${book.id}/sections/${book.sections[0]!.id}`);
-  await page.locator(".ProseMirror").waitFor();
+  await page
+    .locator('.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]')
+    .waitFor();
   assert.equal((await page.locator(".ProseMirror").innerText()).trim(), "Tres palabras guardadas");
   await page.goto(`/books/${book.id}/export`);
+  await page.getByLabel("Formato de salida").selectOption({ label: "Texto plano" });
   await page
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: "Texto plano", exact: true }) })

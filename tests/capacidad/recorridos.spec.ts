@@ -31,13 +31,23 @@ for (const width of [320, 390, 768, 1366]) {
           await page.getByLabel("Título de la sección").fill(name);
           await page.getByLabel("Tipo").selectOption("CHAPTER");
           await page.getByRole("button", { name: "Añadir sección" }).click();
-          await expect(page.locator(".ProseMirror")).toBeVisible();
+          await expect(
+            page.locator(
+              '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
+            ),
+          ).toBeVisible();
         }
-        await page.locator(".ProseMirror").fill("Texto para retomar.");
+        await page
+          .locator('.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]')
+          .fill("Texto para retomar.");
         await page.getByRole("button", { name: "Guardar manuscrito" }).click();
         await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
         await page.reload();
-        await expect(page.locator(".ProseMirror")).toHaveText("Texto para retomar.");
+        await expect(
+          page.locator(
+            '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
+          ),
+        ).toHaveText("Texto para retomar.");
         await cabeEnPantalla(page);
         await page.screenshot({ path: info.outputPath("editor.png") });
         if (width < 768) {

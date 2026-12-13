@@ -34,11 +34,16 @@ test("escritorio: vistas de biblioteca, preferencias y acceso a las herramientas
   }
   await page.goto("/stats");
   const size = page.getByLabel(/Tamaño del texto/);
+  // El HTML inicial ya muestra el control antes de que React registre los cambios.
   await expect
-    .poll(async () => {
-      await size.fill("22");
-      return page.evaluate(() => localStorage.getItem("escribiendo-writing-preferences"));
-    })
+    .poll(
+      async () => {
+        await size.fill("21");
+        await size.fill("22");
+        return page.evaluate(() => localStorage.getItem("escribiendo-writing-preferences"));
+      },
+      { timeout: 15000 },
+    )
     .toContain('"fontSize":22');
   await page.getByLabel(/Interlineado/).fill("2");
   await page.getByRole("checkbox", { name: "Abrir el editor en modo concentración" }).check();
