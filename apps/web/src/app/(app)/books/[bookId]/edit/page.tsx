@@ -41,7 +41,7 @@ export default async function EditBookPage({ params }: EditBookPageProps) {
           Editar metadatos
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Estos datos identifican la obra. No afectan al manuscrito ya escrito.
+          El manuscrito se conserva intacto.
         </p>
       </header>
 

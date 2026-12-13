@@ -110,10 +110,18 @@ export default async function BookPage({ params }: BookPageProps) {
             href={
               sections[0]
                 ? `/books/${book.id}/sections/${sections[0].id}`
-                : `/books/${book.id}/edit`
+                : canCreateSection
+                  ? "#new-section-title"
+                  : "#structure-title"
             }
           >
-            {sections.length ? "Continuar escribiendo" : "Preparar mi libro"}
+            {sections.length
+              ? canEdit
+                ? "Continuar escribiendo"
+                : "Leer manuscrito"
+              : canCreateSection
+                ? "Crear primera sección"
+                : "Ver secciones"}
           </Link>
           <Link className="btn btn-secondary" href={`/books/${book.id}/laboratorio`}>
             Siguiente: editar y revisar →
@@ -142,7 +150,8 @@ export default async function BookPage({ params }: BookPageProps) {
             {formatNumber(chapterCount)}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            {formatNumber(sections.length)} secciones en total
+            {formatNumber(sections.length)} {sections.length === 1 ? "sección" : "secciones"} en
+            total
           </p>
         </div>
 
@@ -166,16 +175,14 @@ export default async function BookPage({ params }: BookPageProps) {
       </section>
 
       <section aria-labelledby="book-tools-title">
-        <p className="meta-label">Herramientas del libro</p>
         <h2 id="book-tools-title" className="mt-1 font-serif text-2xl text-ink">
-          Abre solo lo que necesitas
+          Herramientas del libro
         </h2>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           {(
             [
               {
                 title: "Planear la historia",
-                description: "Organiza ideas, personajes y escenarios.",
                 links: [
                   ["Planificación", `/planning?book=${book.id}`],
                   ["Personajes", `/characters?book=${book.id}`],
@@ -185,7 +192,6 @@ export default async function BookPage({ params }: BookPageProps) {
               },
               {
                 title: "Editar y revisar",
-                description: "Corrige el manuscrito y comprueba su coherencia.",
                 links: [
                   ["Laboratorio Editorial", `/books/${book.id}/laboratorio`],
                   ["Revisión", `/books/${book.id}/review`],
@@ -196,21 +202,15 @@ export default async function BookPage({ params }: BookPageProps) {
               },
               {
                 title: "Preparar la edición",
-                description: "Completa los preliminares y comprueba las páginas.",
                 links: [
                   ["Página legal e índice", `/books/${book.id}/edicion`],
                   ["Vista previa paginada", `/books/${book.id}/preview`],
                 ],
               },
-            ] satisfies { title: string; description: string; links: [string, string][] }[]
+            ] satisfies { title: string; links: [string, string][] }[]
           ).map((group) => (
             <details key={group.title} className="panel p-4">
-              <summary className="cursor-pointer font-medium text-ink">
-                {group.title}
-                <span className="mt-1 block text-xs font-normal text-ink-muted">
-                  {group.description}
-                </span>
-              </summary>
+              <summary className="cursor-pointer font-medium text-ink">{group.title}</summary>
               <ul className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
                 {group.links.map(([label, href]) => (
                   <li key={href}>
@@ -226,13 +226,15 @@ export default async function BookPage({ params }: BookPageProps) {
       </section>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <section className="panel p-6" aria-labelledby="structure-title">
-          <p className="meta-label">Estructura</p>
-          <h2 id="structure-title" className="mt-1.5 font-serif text-2xl text-ink">
+          <h2
+            id="structure-title"
+            tabIndex={-1}
+            className="scroll-mt-24 mt-1.5 font-serif text-2xl text-ink"
+          >
             Secciones
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-            Cada sección guarda su propio historial de revisiones. El orden y la jerarquía se
-            reflejan en la maquetación posterior.
+            Este orden se usa en la maquetación.
           </p>
 
           <div className="mt-5">
@@ -242,12 +244,15 @@ export default async function BookPage({ params }: BookPageProps) {
 
         {canCreateSection ? (
           <section className="panel p-6" aria-labelledby="new-section-title">
-            <p className="meta-label">Añadir</p>
-            <h2 id="new-section-title" className="mt-1.5 font-serif text-2xl text-ink">
+            <h2
+              id="new-section-title"
+              tabIndex={-1}
+              className="scroll-mt-24 mt-1.5 font-serif text-2xl text-ink"
+            >
               Nueva sección
             </h2>
             <p className="mt-2 mb-5 text-sm leading-relaxed text-ink-muted">
-              Empieza por el título; el manuscrito se escribe después.
+              Escribe el título para empezar.
             </p>
 
             <NewSectionForm
@@ -257,7 +262,6 @@ export default async function BookPage({ params }: BookPageProps) {
           </section>
         ) : (
           <section className="panel p-6" aria-labelledby="structure-note">
-            <p className="meta-label">Estructura</p>
             <h2 id="structure-note" className="mt-1.5 font-serif text-2xl text-ink">
               {sections.length === 0 ? "Sin secciones todavía" : "Estructura en marcha"}
             </h2>

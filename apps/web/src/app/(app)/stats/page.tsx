@@ -30,13 +30,11 @@ export default async function StatsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <header className="space-y-3">
-        <p className="eyebrow">Escritura asistida</p>
         <h1 className="font-serif text-[clamp(1.8rem,3.5vw,2.6rem)] leading-[1.05] text-ink">
           Estadísticas y objetivos
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Las palabras escritas se calculan comparando cada revisión con la anterior de su sección,
-          de modo que las cifras reflejan el manuscrito real y no un contador aparte.
+          Contamos las palabras añadidas en cada revisión.
         </p>
       </header>
 

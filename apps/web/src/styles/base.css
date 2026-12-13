@@ -19,7 +19,7 @@
     background-color: var(--canvas);
     background-image:
       radial-gradient(ellipse at 14% -8%, var(--glow), transparent 38%),
-      radial-gradient(ellipse at 92% 100%, rgba(148, 47, 37, 0.045), transparent 35%);
+      radial-gradient(ellipse at 92% 100%, rgba(53, 119, 148, 0.045), transparent 35%);
     background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-ui);

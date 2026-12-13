@@ -15,13 +15,11 @@ export default async function NotesPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       <header className="space-y-3">
-        <p className="eyebrow">Escritura asistida</p>
         <h1 className="font-serif text-[clamp(1.8rem,3.5vw,2.6rem)] leading-[1.05] text-ink">
           Mis notas
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Apuntes privados de todos tus libros. Solo tú los ves: no se comparten con el resto del
-          estudio.
+          Solo tú puedes ver estas notas.
         </p>
       </header>
 
@@ -29,8 +27,11 @@ export default async function NotesPage() {
         <section className="panel px-6 py-12 text-center">
           <h2 className="font-serif text-2xl text-ink">Todavía no hay notas.</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-muted">
-            Abre un libro y añade una nota desde su ficha.
+            Añade tu primera nota desde la ficha de un libro.
           </p>
+          <Link className="btn btn-primary mt-4" href="/books">
+            Elegir libro
+          </Link>
         </section>
       ) : (
         <ul className="space-y-3">

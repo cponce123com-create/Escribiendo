@@ -12,9 +12,9 @@ test("personajes: nombre y apellido verificados entre capítulos sin falsos posi
   await page.getByLabel("Título de la sección").fill("Presentación");
   await page.getByLabel("Tipo", { exact: true }).selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  await expect(page.locator(".ProseMirror")).toBeEditable();
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeEditable();
   await page
-    .locator(".ProseMirror")
+    .locator('.ProseMirror[contenteditable="true"]')
     .fill(
       "Andrés Salazar llegó. La Noche cayó. La Noche volvió. Banco Central creció. Banco Central avanzó.",
     );
@@ -24,9 +24,9 @@ test("personajes: nombre y apellido verificados entre capítulos sin falsos posi
   await page.getByLabel("Título de la sección").fill("Regreso");
   await page.getByLabel("Tipo", { exact: true }).selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  await expect(page.locator(".ProseMirror")).toBeEditable();
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeEditable();
   await page
-    .locator(".ProseMirror")
+    .locator('.ProseMirror[contenteditable="true"]')
     .fill("—Sí —dijo Andrés. Andrés volvió. La Justicia avanzó. La Justicia prevaleció.");
   await page.getByRole("button", { name: "Guardar manuscrito", exact: true }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");

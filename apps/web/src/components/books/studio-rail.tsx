@@ -24,10 +24,10 @@ export function StudioRail() {
           <StudioIcon name="note" />
           <span>Notas</span>
         </Link>
-        <button type="button" disabled title="Investigación · Pendiente de implementación">
-          <StudioIcon name="search" />
-          <span>Investigación</span>
-        </button>
+        <Link href="/planning">
+          <StudioIcon name="timeline" />
+          <span>Planificación</span>
+        </Link>
         <Link href="/stats">
           <StudioIcon name="chart" />
           <span>Estadísticas</span>

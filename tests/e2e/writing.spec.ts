@@ -57,7 +57,7 @@ test.describe("Escritura asistida", () => {
     await page.goto("/notes");
 
     await expect(page.getByRole("heading", { name: "Mis notas" })).toBeVisible();
-    await expect(page.getByText("Apuntes privados de todos tus libros.")).toBeVisible();
+    await expect(page.getByText("Solo tú puedes ver estas notas.")).toBeVisible();
   });
 
   test("se define un objetivo y aparece con su progreso", async ({ page }) => {

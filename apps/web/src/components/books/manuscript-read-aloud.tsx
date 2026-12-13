@@ -10,16 +10,11 @@ export function ManuscriptReadAloud({ bookId, currentSectionId }: ManuscriptRead
   return (
     <section
       aria-label="Lector de voz del manuscrito"
-      className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 shadow-sm"
+      className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-1"
     >
-      <div>
-        <h2 className="text-sm font-semibold">Escuchar este manuscrito</h2>
-        <p className="text-xs text-ink-muted">
-          Abre el lector con páginas, progreso y resaltado sincronizado.
-        </p>
-      </div>
+      <h2 className="text-sm font-semibold">Lectura en voz alta</h2>
       <Link
-        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-contrast"
+        className="inline-flex min-h-10 items-center justify-center rounded-lg text-accent px-2 text-sm font-semibold hover:underline"
         href={`/books/${bookId}/reader?sectionId=${encodeURIComponent(currentSectionId)}`}
       >
         Abrir lector

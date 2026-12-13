@@ -56,8 +56,7 @@ export default async function LaboratoryPage({
         <p className="eyebrow">{book.title}</p>
         <h1 className="font-serif text-3xl text-ink sm:text-4xl">Laboratorio Editorial</h1>
         <p className="max-w-3xl text-sm leading-relaxed text-ink-soft">
-          Herramientas de análisis local para revisar tu obra. Tú decides qué sugerencias aceptar.
-          Ningún análisis modifica el manuscrito ni lo envía a servicios externos de análisis.
+          Análisis local. Tú decides qué cambios aplicar.
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
           <Link className="btn btn-primary" prefetch={false} href={`/books/${bookId}/analysis`}>

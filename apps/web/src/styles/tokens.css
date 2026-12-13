@@ -35,27 +35,27 @@
   --font-ui: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-display:
     "Newsreader Variable", "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --canvas: #f6f3ed;
-  --surface: #fcfaf6;
-  --surface-raised: #fffefb;
-  --ink: #1c1915;
-  --ink-soft: #5b544b;
-  --ink-muted: #756c62;
-  --line: rgba(28, 25, 21, 0.12);
-  --line-strong: rgba(28, 25, 21, 0.23);
-  --accent: #a43d29;
-  --accent-strong: #7a2118;
-  --accent-contrast: #fff8f0;
+  --canvas: #f4f7f7;
+  --surface: #fafcfb;
+  --surface-raised: #ffffff;
+  --ink: #162936;
+  --ink-soft: #445966;
+  --ink-muted: #586c75;
+  --line: rgba(30, 60, 71, 0.12);
+  --line-strong: rgba(30, 60, 71, 0.23);
+  --accent: #076b63;
+  --accent-strong: #04514b;
+  --accent-contrast: #ffffff;
   --success: #2f6a50;
   --danger: #a62d21;
-  --focus: #a43d2d;
-  --focus-ring: rgba(148, 47, 37, 0.18);
+  --focus: #076b63;
+  --focus-ring: rgba(7, 107, 99, 0.18);
   --gold: #98713b;
-  --glow: rgba(152, 113, 59, 0.14);
+  --glow: rgba(80, 163, 151, 0.1);
   --panel-dark: #191612;
   --panel-dark-soft: #221e18;
   --shadow-soft: 0 18px 45px rgba(45, 35, 25, 0.08);
-  --shadow-card: 0 2px 4px rgba(92, 58, 31, 0.025), 0 8px 24px rgba(92, 58, 31, 0.045);
+  --shadow-card: 0 2px 4px rgba(21, 54, 67, 0.025), 0 8px 24px rgba(21, 54, 67, 0.045);
 }
 
 [data-theme="dark"] {

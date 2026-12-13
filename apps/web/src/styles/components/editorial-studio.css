@@ -12,16 +12,6 @@
   display: none;
 }
 .editorial-studio {
-  --canvas: #eeeae3;
-  --surface: #f8f5ef;
-  --surface-raised: #fffdfb;
-  --ink: #171b20;
-  --ink-soft: #53565b;
-  --ink-muted: #626369;
-  --line: #e6e0d9;
-  --line-strong: #d5cec6;
-  --accent: #aa4130;
-  --accent-strong: #923325;
   background: var(--canvas);
   color: var(--ink);
   font-family: "Liberation Sans", Arial, sans-serif;

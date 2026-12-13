@@ -68,22 +68,18 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
       }
     >
       <header className="space-y-3">
-        <p className="eyebrow">
-          Herramientas ·{" "}
-          {selectedBook ? (
+        {selectedBook && (
+          <p className="eyebrow">
             <Link className="underline" href={`/books/${selectedBook.id}`}>
               {selectedBook.title}
             </Link>
-          ) : (
-            "Planificación"
-          )}
-        </p>
+          </p>
+        )}
         <h1 className="font-serif text-[clamp(2rem,4vw,3rem)] leading-[1.03] text-ink">
-          Planificación literaria
+          Planificación
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Construye el recorrido del libro: partes, capítulos y escenas. Organiza el esqueleto antes
-          de desarrollar el manuscrito.
+          Ordena partes, capítulos y escenas.
         </p>
       </header>
 
@@ -93,10 +89,6 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
             <h2 id="planning-book-choice" className="font-serif text-2xl text-ink">
               ¿Con qué libro quieres continuar?
             </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">
-              Elige un proyecto existente para seguir armando su estructura, o crea un libro nuevo
-              para comenzar desde cero.
-            </p>
           </div>
           {books.length ? (
             <ul className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
@@ -108,7 +100,6 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
                     aria-label={`Continuar planificando «${book.title}»`}
                   >
                     <span className="min-w-0">
-                      <span className="eyebrow">Proyecto · libro</span>
                       <span className="mt-1 block truncate font-serif text-lg text-ink">
                         {book.title}
                       </span>

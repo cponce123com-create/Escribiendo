@@ -40,7 +40,7 @@ export function BookStatusControl({ bookId, status }: BookStatusControlProps) {
   }
 
   return (
-    <form action={formAction} className="flex flex-wrap items-center gap-2">
+    <form action={formAction} className="book-status-form flex flex-wrap items-center gap-2">
       <input type="hidden" name="bookId" value={bookId} />
 
       <label className="sr-only" htmlFor="book-status-select">
@@ -59,7 +59,9 @@ export function BookStatusControl({ bookId, status }: BookStatusControlProps) {
         ))}
       </select>
 
-      <span className="text-xs text-ink-muted">Ahora: {BOOK_STATUS_LABELS[status] ?? status}</span>
+      <span className="book-current-status text-xs text-ink-muted">
+        Ahora: {BOOK_STATUS_LABELS[status] ?? status}
+      </span>
 
       <StatusSubmit />
 

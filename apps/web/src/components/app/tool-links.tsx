@@ -11,19 +11,12 @@ const TOOL_ITEMS = [
   { href: "/worlds", label: "Mundos", icon: BookIcon },
 ] as const;
 
-interface ToolLinksProps {
-  variant?: "sidebar" | "mobile";
-}
-
 /** Accesos a las herramientas de historia, con estado activo por ruta. */
-export function ToolLinks({ variant = "sidebar" }: ToolLinksProps) {
+export function ToolLinks() {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="Herramientas de historia"
-      className={variant === "mobile" ? "flex gap-1 overflow-x-auto px-3 pb-2" : "space-y-1"}
-    >
+    <nav aria-label="Herramientas de historia" className="space-y-1">
       {TOOL_ITEMS.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         const Icon = item.icon;
@@ -32,7 +25,7 @@ export function ToolLinks({ variant = "sidebar" }: ToolLinksProps) {
           <Link
             key={item.href}
             href={item.href}
-            className={variant === "mobile" ? "nav-item shrink-0" : "nav-item"}
+            className="nav-item"
             aria-current={active ? "page" : undefined}
           >
             <Icon />

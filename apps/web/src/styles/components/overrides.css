@@ -130,3 +130,40 @@
 [data-theme="dark"] .editorial-studio .editor-toolbar__button {
   transition: none;
 }
+@media (max-width: 39.99rem) {
+  .library-row {
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+  .library-row .book-cover-thumb {
+    width: 100%;
+  }
+  .library-row dl {
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+  }
+  .library-row dt {
+    letter-spacing: 0.025em;
+  }
+  .book-status-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+  }
+  .book-status-form select {
+    width: 100%;
+    min-width: 0;
+  }
+  .book-status-form .book-current-status {
+    grid-row: 1;
+    grid-column: 1/-1;
+  }
+  .book-status-form [role] {
+    grid-column: 1/-1;
+  }
+  .book-detail-actions .btn {
+    flex-grow: 1;
+  }
+}

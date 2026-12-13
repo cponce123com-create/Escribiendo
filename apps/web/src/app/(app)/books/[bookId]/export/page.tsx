@@ -64,9 +64,7 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
         <h1 className="font-serif text-[clamp(1.8rem,3.5vw,2.6rem)] leading-[1.05] text-ink">
           Exportación
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Último paso: comprueba la maqueta y elige el formato del archivo final.
-        </p>
+
         <Link
           className="btn btn-secondary"
           href={`/books/${book.id}/${edition?.profile ? "preview" : "layout"}`}

@@ -36,8 +36,7 @@ export default async function SearchReplacePage({ params }: SearchReplacePagePro
           </p>
           <h1 className="mt-1 font-serif text-3xl text-ink">Buscar y reemplazar</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-muted">
-            Revisa todas las secciones antes de cambiar nada. Cada sección modificada guarda una
-            revisión manual, así que el cambio se puede deshacer desde el historial.
+            Revisa los cambios antes de aplicarlos. Puedes deshacerlos desde el historial.
           </p>
         </div>
         <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}`}>

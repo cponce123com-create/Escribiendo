@@ -49,9 +49,7 @@ export default async function GlossaryPage({ params }: GlossaryPageProps) {
           </p>
           <h1 className="mt-1 font-serif text-3xl text-ink">Glosario</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-muted">
-            Define los términos propios del libro. Cuando estén listos, genera la sección de
-            glosario: se crea como una sección normal, así que se revisa y se exporta como el resto
-            del manuscrito.
+            Añade términos y genera una sección editable para exportarla con el libro.
           </p>
         </div>
         <Link className="btn btn-ghost btn-sm" href={`/books/${book.id}`}>

@@ -55,7 +55,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <AuthHeading
         eyebrow="Acceso privado"
         title="Entrar en el estudio"
-        description="Introduce las credenciales de tu cuenta. Cada sesión queda registrada en la auditoría del espacio de trabajo."
+        description="Usa tu correo y contraseña. Cada inicio de sesión queda registrado."
       />
 
       {params.reset === "1" ? (
@@ -91,8 +91,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <div className="rule my-7" />
 
       <p className="text-center text-xs leading-relaxed text-ink-muted">
-        ¿Has olvidado la contraseña? La administración del estudio puede emitir un enlace de
-        recuperación de un solo uso. No se envían correos automáticos en esta fase.
+        ¿Olvidaste tu contraseña? Pide un enlace de un solo uso a la administración del estudio.
       </p>
     </>
   );
