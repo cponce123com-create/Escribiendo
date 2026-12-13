@@ -29,9 +29,6 @@ export function LoginForm() {
         error={state.fieldErrors?.password}
       />
       <SubmitButton label="Entrar en el estudio" pendingLabel="Comprobando…" />
-      <p className="field-hint text-center">
-        El acceso es privado. Las cuentas las crea la administración del estudio.
-      </p>
     </form>
   );
 }

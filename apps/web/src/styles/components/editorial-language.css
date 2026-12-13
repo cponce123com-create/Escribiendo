@@ -131,24 +131,11 @@
   font-size: 0.48rem;
   letter-spacing: 0;
 }
-.sidebar-quote {
-  border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  padding: 1.3rem 0.5rem;
-  text-align: center;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 1rem;
-  line-height: 1.5;
-  color: var(--ink-soft);
-  background: color-mix(in srgb, var(--accent) 3%, var(--surface));
-}
 .frontend-studio #contenido {
-  padding: 1.3rem;
+  padding: clamp(1rem, 2.5vw, 2.75rem);
 }
 .frontend-studio #contenido > div > header {
-  padding: 0.75rem 0 1.25rem;
-  border-bottom: 1px solid var(--line);
+  padding: 0.4rem 0;
 }
 .frontend-studio #contenido > div > header h1 {
   font-weight: 560;
@@ -822,4 +809,63 @@
 }
 [data-theme="dark"] .dashboard-hero::before {
   opacity: 0.3;
+}
+
+.frontend-studio #contenido > .space-y-8 > :not(:last-child) {
+  margin-block-end: clamp(1rem, 2vw, 1.6rem);
+}
+.frontend-studio .dashboard-hero--active::before {
+  background: repeating-radial-gradient(
+    ellipse at 110% -12%,
+    transparent 0 15px,
+    color-mix(in srgb, var(--accent) 10%, transparent) 16px,
+    transparent 17px 23px
+  );
+  mask-image: linear-gradient(105deg, transparent 32%, black);
+}
+.dashboard-featured-cover:not(:has(img)) {
+  background:
+    linear-gradient(90deg, #142e3a, transparent 5%, #ffffff22 7%, transparent 9%),
+    linear-gradient(145deg, #194e56, #102332);
+  outline: 1px solid #dfc69b80;
+  outline-offset: -0.7rem;
+}
+.dashboard-featured-cover:not(:has(img)) svg {
+  color: #ebca97;
+}
+.frontend-studio .dashboard-hero--active h1 {
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+  margin: 0.6rem 0;
+}
+.frontend-studio .dashboard-featured-title {
+  font-size: clamp(1.9rem, 3vw, 2.75rem);
+  line-height: 1.05;
+}
+@media (max-width: 39.99rem) {
+  .frontend-studio #contenido > div > section.panel.p-6,
+  .frontend-studio .filter-panel {
+    padding: 1rem;
+  }
+  section[aria-label="Resumen del libro"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  section[aria-label="resumen del periodo"] .stat-card {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 1rem;
+  }
+  section[aria-label="resumen del periodo"] .stat-card p:nth-child(2) {
+    grid-area: 1/2/3/3;
+    margin: 0;
+  }
+  section[aria-label="Resumen del libro"] .stat-card {
+    padding: 1rem;
+    overflow-wrap: anywhere;
+  }
 }

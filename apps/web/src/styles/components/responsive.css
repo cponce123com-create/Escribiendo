@@ -6,7 +6,7 @@
 
 @media (min-width: 64rem) {
   .frontend-studio {
-    grid-template-columns: 278px minmax(0, 1fr);
+    grid-template-columns: 248px minmax(0, 1fr);
   }
   .frontend-studio.app-shell--sidebar-collapsed {
     grid-template-columns: 0 minmax(0, 1fr);

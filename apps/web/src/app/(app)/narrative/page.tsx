@@ -31,23 +31,18 @@ export default async function NarrativePage({ searchParams }: PageProps) {
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <header className="space-y-3">
-        <p className="eyebrow">
-          Herramientas ·{" "}
-          {selectedBook ? (
+        {selectedBook && (
+          <p className="eyebrow">
             <Link className="underline" href={`/books/${selectedBook.id}/laboratorio`}>
               {selectedBook.title}
             </Link>
-          ) : (
-            "Análisis narrativo"
-          )}
-        </p>
+          </p>
+        )}
         <h1 className="font-serif text-[clamp(2rem,4vw,3rem)] leading-[1.03] text-ink">
-          Personajes, diálogos y cronología
+          Análisis narrativo
         </h1>
         <p className="max-w-3xl text-sm leading-relaxed text-ink-soft">
-          Una mesa de planificación que separa evidencia del manuscrito y decisiones del autor. Las
-          relaciones solo aparecen cuando están definidas manualmente; las atribuciones de diálogo
-          se muestran como sugerencias revisables.
+          Revisa diálogos sugeridos, relaciones y cronología.
         </p>
       </header>
       <section className="panel filter-panel p-5" aria-label="Seleccionar libro">
@@ -112,7 +107,6 @@ export default async function NarrativePage({ searchParams }: PageProps) {
           <section className="panel p-6" aria-labelledby="characters-title">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="eyebrow">Módulo A</p>
                 <h2 id="characters-title" className="mt-1 font-serif text-2xl text-ink">
                   Fichas ampliadas
                 </h2>
@@ -160,7 +154,6 @@ export default async function NarrativePage({ searchParams }: PageProps) {
             </div>
           </section>
           <section className="panel p-6" aria-labelledby="dialogue-title">
-            <p className="eyebrow">Módulo C</p>
             <h2 id="dialogue-title" className="mt-1 font-serif text-2xl text-ink">
               Analizador de diálogos
             </h2>
@@ -247,7 +240,6 @@ export default async function NarrativePage({ searchParams }: PageProps) {
             </div>
           </section>
           <section className="panel p-6" aria-labelledby="relations-title">
-            <p className="eyebrow">Módulo B</p>
             <h2 id="relations-title" className="mt-1 font-serif text-2xl text-ink">
               Mapa de personajes
             </h2>
@@ -258,7 +250,6 @@ export default async function NarrativePage({ searchParams }: PageProps) {
             <RelationshipMap characters={dashboard.characters} relations={dashboard.relations} />
           </section>
           <section className="panel p-6" aria-labelledby="timeline-title">
-            <p className="eyebrow">Módulo D</p>
             <h2 id="timeline-title" className="mt-1 font-serif text-2xl text-ink">
               Cronología narrativa
             </h2>

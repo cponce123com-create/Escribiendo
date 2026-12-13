@@ -24,8 +24,7 @@ export default async function NewBookPage() {
           Nuevo libro
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Los metadatos identifican la obra. La estructura de capítulos y el manuscrito se añaden
-          después, desde la ficha del libro.
+          Podrás añadir capítulos al crear el libro.
         </p>
       </header>
 

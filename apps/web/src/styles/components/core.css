@@ -738,9 +738,9 @@
     isolation: isolate;
     overflow: hidden;
     background:
-      radial-gradient(circle at 12% 8%, rgba(189, 130, 72, 0.2), transparent 30%),
-      radial-gradient(circle at 84% 84%, rgba(148, 47, 37, 0.22), transparent 38%),
-      linear-gradient(148deg, var(--panel-dark-soft), var(--panel-dark));
+      radial-gradient(circle at 12% 8%, rgba(17, 153, 147, 0.22), transparent 30%),
+      radial-gradient(circle at 84% 84%, rgba(58, 107, 145, 0.28), transparent 38%),
+      linear-gradient(148deg, #163741, #102031);
     color: #f4eadb;
   }
 
@@ -772,9 +772,10 @@
 
   .auth-quote {
     font-family: var(--font-display);
-    font-size: clamp(1.25rem, 2.2vw, 1.75rem);
-    font-weight: 380;
-    line-height: 1.35;
+    font-size: clamp(2rem, 4vw, 4.25rem);
+    font-weight: 440;
+    line-height: 1.1;
+    text-wrap: balance;
   }
 
   .auth-form-wrap {

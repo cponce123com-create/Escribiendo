@@ -97,7 +97,7 @@ export function Dashboard({
       <div className="dashboard-primary">
         <section className={`panel dashboard-hero ${featured ? "dashboard-hero--active" : ""}`}>
           <div className="dashboard-hero-copy">
-            <p className="eyebrow">Tu estudio · {name}</p>
+            <p className="eyebrow">{name}</p>
             <h1>{featured ? "Continúa tu obra" : "Tu historia empieza aquí"}</h1>
             {featured ? (
               <>
@@ -108,8 +108,8 @@ export function Dashboard({
                     : "Prepara tu primer capítulo"}
                 </p>
                 <p className="dashboard-featured-meta">
-                  {formatNumber(featured.wordCount)} palabras · {featured.chapterCount} capítulos ·
-                  Actualizado: {featured.updated}
+                  {formatNumber(featured.wordCount)} palabras · {featured.chapterCount}{" "}
+                  {featured.chapterCount === 1 ? "capítulo" : "capítulos"}
                 </p>
                 {progress !== null && (
                   <div className="dashboard-featured-progress">
@@ -128,7 +128,11 @@ export function Dashboard({
                 )}
               </>
             ) : (
-              <p>Reúne tus capítulos, ideas y notas en un espacio para escribir a tu ritmo.</p>
+              <p>
+                {canCreate
+                  ? "Crea un libro o importa tu manuscrito."
+                  : "Consulta los libros de tu estudio."}
+              </p>
             )}
             <div className="dashboard-hero-actions">
               {featured ? (
@@ -149,9 +153,14 @@ export function Dashboard({
                   Explorar biblioteca
                 </Link>
               )}
-              {featured && (
+              {featured && continueSection && (
                 <Link href={`/books/${featured.id}`} className="btn btn-secondary">
                   Ver libro
+                </Link>
+              )}
+              {!featured && canCreate && (
+                <Link href="/books/import" className="btn btn-secondary">
+                  Importar libro
                 </Link>
               )}
               {featured && canCreate && (
@@ -228,7 +237,8 @@ export function Dashboard({
                     <p className="mt-2 line-clamp-2 text-sm text-ink-soft">{book.description}</p>
                   )}
                   <p className="mt-3 text-xs text-ink-muted">
-                    {formatNumber(book.wordCount)} palabras · {book.chapterCount} capítulos
+                    {formatNumber(book.wordCount)} palabras · {book.chapterCount}{" "}
+                    {book.chapterCount === 1 ? "capítulo" : "capítulos"}
                   </p>
                   <p className="mt-1 text-xs text-ink-muted">Actualizado: {book.updated}</p>
                 </div>

@@ -1,13 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useSyncExternalStore } from "react";
 import { switchWorkspaceAction, type TeamActionState } from "@/lib/team/actions";
 import type { ActiveWorkspace } from "@/lib/auth/session";
 import { WORKSPACE_ROLE_LABELS } from "@/lib/ui/format";
 
 const ESTADO_INICIAL: TeamActionState = { status: "idle" };
 
+function subscribeViewport(notify: () => void) {
+  const desktop = window.matchMedia("(min-width: 64rem)");
+  desktop.addEventListener("change", notify);
+  return () => desktop.removeEventListener("change", notify);
+}
 interface WorkspaceSwitcherProps {
+  mobile?: boolean;
   /** Estudio activo. */
   activo: ActiveWorkspace;
   /** Todos los estudios de la persona. */
@@ -21,10 +27,15 @@ interface WorkspaceSwitcherProps {
  * guarda la sesión, así que cambiarlo afecta a todo lo que se ve: los libros,
  * el equipo y la auditoría.
  */
-export function WorkspaceSwitcher({ activo, estudios }: WorkspaceSwitcherProps) {
+export function WorkspaceSwitcher({ activo, estudios, mobile = false }: WorkspaceSwitcherProps) {
+  const desktop = useSyncExternalStore(
+    subscribeViewport,
+    () => window.matchMedia("(min-width: 64rem)").matches,
+    () => true,
+  );
   const [state, formAction] = useActionState(switchWorkspaceAction, ESTADO_INICIAL);
 
-  if (estudios.length < 2) {
+  if (estudios.length < 2 || desktop === mobile) {
     return null;
   }
 

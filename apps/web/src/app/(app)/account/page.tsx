@@ -71,13 +71,11 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header>
-        <p className="eyebrow">Cuenta y seguridad</p>
         <h1 className="mt-3 font-serif text-[clamp(2rem,4vw,3rem)] leading-[1.03] text-ink">
           Mi cuenta
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Datos de identidad, contraseña y sesiones abiertas. Los cambios quedan registrados en la
-          auditoría del espacio de trabajo.
+          Gestiona tu perfil, contraseña y sesiones.
         </p>
       </header>
 

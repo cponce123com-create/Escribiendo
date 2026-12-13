@@ -54,8 +54,7 @@ export default async function BookReviewPage({ params }: BookReviewPageProps) {
           Revisión editorial
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Los comentarios son visibles para el espacio de trabajo. Un libro no puede aprobarse
-          mientras queden comentarios sin resolver.
+          Resuelve los comentarios compartidos antes de aprobar el libro.
         </p>
         <p className="text-xs text-ink-muted">
           Estado actual: {BOOK_STATUS_LABELS[book.status] ?? book.status}

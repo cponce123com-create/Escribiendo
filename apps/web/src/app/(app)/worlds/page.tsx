@@ -42,22 +42,16 @@ export default async function WorldsPage({ searchParams }: WorldsPageProps) {
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       <header className="space-y-3">
-        <p className="eyebrow">
-          Herramientas ·{" "}
-          {selectedBook ? (
+        {selectedBook && (
+          <p className="eyebrow">
             <Link className="underline" href={`/books/${selectedBook.id}`}>
               {selectedBook.title}
             </Link>
-          ) : (
-            "Mundos"
-          )}
-        </p>
-        <h1 className="font-serif text-[clamp(2rem,4vw,3rem)] leading-[1.03] text-ink">
-          El mundo que sostiene la historia
-        </h1>
+          </p>
+        )}
+        <h1 className="font-serif text-[clamp(2rem,4vw,3rem)] leading-[1.03] text-ink">Mundos</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Lugares, culturas, organizaciones y reglas. Todo lo que necesita ser coherente cuando los
-          personajes cruzan una puerta.
+          Define lugares, culturas y reglas de tu historia.
         </p>
       </header>
 

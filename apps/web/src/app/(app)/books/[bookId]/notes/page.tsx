@@ -48,8 +48,7 @@ export default async function BookNotesPage({ params }: BookNotesPageProps) {
           Notas de trabajo
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Apuntes privados sobre este libro. No los ve nadie más del estudio y no forman parte del
-          manuscrito.
+          Notas privadas, fuera del manuscrito.
         </p>
       </header>
 

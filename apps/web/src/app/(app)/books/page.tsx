@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const STATUS_OPTIONS = ["DRAFT", "IN_PROGRESS", "REVIEW", "COMPLETE", "ARCHIVED"] as const;
 
 const SORT_OPTIONS: Array<{ value: BookSort; label: string }> = [
-  { value: "recent", label: "Modificación reciente" },
+  { value: "recent", label: "Más recientes" },
   { value: "title", label: "Título" },
   { value: "words", label: "Extensión" },
 ];
@@ -87,10 +87,10 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
             {total === 0
               ? isFiltered
                 ? "0 libros coinciden con el filtro."
-                : "Todavía no hay ningún libro en este espacio de trabajo."
+                : "Sin libros"
               : isFiltered
                 ? `${formatNumber(total)} ${total === 1 ? "libro coincide" : "libros coinciden"} con el filtro.`
-                : `${formatNumber(total)} ${total === 1 ? "libro" : "libros"} en este espacio de trabajo.`}
+                : `${formatNumber(total)} ${total === 1 ? "libro" : "libros"}`}
           </p>
         </div>
 
@@ -158,7 +158,7 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
             <button type="submit" className="btn btn-secondary">
               Filtrar
             </button>
-            {isFiltered ? (
+            {isFiltered || sort !== "recent" ? (
               <Link className="btn btn-ghost" href="/books">
                 Limpiar
               </Link>
@@ -195,7 +195,7 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
                   href={`/books/${book.id}`}
                   className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
                 >
-                  <div className="grid gap-4 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
+                  <div className="library-row grid gap-4 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
                     <div className="book-cover-thumb">
                       {book.cover ? (
                         // Cloudinary entrega la imagen ya optimizada; no necesita otra transformación.
@@ -208,7 +208,7 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
                           loading="lazy"
                         />
                       ) : (
-                        <span className="book-cover-placeholder">Sin portada definitiva</span>
+                        <span className="book-cover-placeholder">Sin portada</span>
                       )}
                     </div>
                     <div className="flex flex-wrap items-start justify-between gap-4">

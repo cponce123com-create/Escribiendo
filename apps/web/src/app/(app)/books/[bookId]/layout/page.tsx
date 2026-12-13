@@ -65,7 +65,7 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
           Maquetación
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Elige el estilo y el tamaño base del PDF. En EPUB el texto se adapta a la pantalla.
+          El tamaño se aplica al PDF. El EPUB se adapta a la pantalla.
         </p>
       </header>
 

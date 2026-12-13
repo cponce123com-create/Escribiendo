@@ -11,7 +11,7 @@ test("la actividad real guardada cabe en su tarjeta en móvil y escritorio", asy
   await page.getByLabel("Título de la sección").fill("Un día de escritura");
   await page.getByLabel("Tipo").selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  const editor = page.locator(".ProseMirror");
+  const editor = page.locator('.ProseMirror[contenteditable="true"]');
   await expect(editor).toBeEditable();
   await editor.fill("palabra ".repeat(5209).trim());
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();

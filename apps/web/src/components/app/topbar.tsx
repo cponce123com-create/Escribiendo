@@ -6,7 +6,8 @@ import { NavLinks } from "@/components/app/nav-links";
 import { ToolLinks } from "@/components/app/tool-links";
 import { Logo } from "@/components/brand/logo";
 import { AppSidebarToggle } from "@/components/app/app-shell";
-import { LogOutIcon } from "@/components/icons";
+import { MobileNavigation } from "./mobile-navigation";
+import { BookIcon, LogOutIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { logoutAction } from "@/lib/auth/actions";
 import type { SessionContext } from "@/lib/auth/session";
@@ -25,6 +26,24 @@ export function AppTopbar({ session }: AppTopbarProps) {
           <span>EDITORIAL NO PARA TODOS</span>
         </Link>
         <AppSidebarToggle />
+        <MobileNavigation>
+          <NavLinks />
+          <p className="meta-label mt-4 mb-2 border-t pt-4">Herramientas</p>
+          <ToolLinks />
+          <Link href="/guide" className="nav-item">
+            <BookIcon />
+            Guía y recursos
+          </Link>
+          {session.workspaces.length > 1 && (
+            <WorkspaceSwitcher mobile activo={session.workspace} estudios={session.workspaces} />
+          )}
+          <form action={logoutAction} className="border-t mt-4 pt-3">
+            <button type="submit" className="nav-item w-full">
+              <LogOutIcon />
+              Cerrar sesión
+            </button>
+          </form>
+        </MobileNavigation>
         <div className="studio-search-slot">
           <StudioSearch />
         </div>
@@ -33,8 +52,6 @@ export function AppTopbar({ session }: AppTopbarProps) {
         </div>
 
         <div className="standard-workspace-label hidden min-w-0 lg:block">
-          <p className="meta-label">Mi espacio de trabajo</p>
-          <p className="truncate text-sm font-medium text-ink">{session.workspace.name}</p>
           {session.workspaces.length > 1 && (
             <details className="workspace-menu">
               <summary>Cambiar de estudio</summary>
@@ -65,22 +82,7 @@ export function AppTopbar({ session }: AppTopbarProps) {
               {session.user.name}
             </span>
           </Link>
-          <form action={logoutAction} className="lg:hidden">
-            <button
-              type="submit"
-              className="icon-button"
-              aria-label="Cerrar sesión"
-              title="Cerrar sesión"
-            >
-              <LogOutIcon />
-            </button>
-          </form>
         </div>
-      </div>
-
-      <div className="lg:hidden">
-        <NavLinks variant="mobile" />
-        <ToolLinks variant="mobile" />
       </div>
     </header>
   );
