@@ -110,6 +110,23 @@ describe("almacén de borradores", () => {
     ).toEqual(["edición nueva"]);
   });
 
+  it("conserva una edición posterior aunque repita el texto confirmado", async () => {
+    const key = draftWriterKey("usuario", "libro", "seccion-1", "autor");
+    const newer = borrador("seccion-1", { key, writerId: "autor", localVersion: 6 });
+    await saveDraft(newer);
+    await deleteDraftIfContentMatches("usuario", "libro", "seccion-1", newer.content, key, 5);
+    expect(await listSectionDrafts("usuario", "libro", "seccion-1")).toEqual([newer]);
+  });
+
+  it("retira versiones anteriores si la confirmación se adelanta al guardado local", async () => {
+    const key = draftWriterKey("usuario", "libro", "seccion-1", "autor");
+    const older = borrador("seccion-1", { key, writerId: "autor", localVersion: 4 });
+    await saveDraft(older);
+    await deleteDraftIfContentMatches("usuario", "libro", "seccion-1", "nuevo", key, 5);
+    await saveDraft({ ...older, localVersion: 5, content: "nuevo" });
+    expect(await listSectionDrafts("usuario", "libro", "seccion-1")).toEqual([]);
+  });
+
   it("protege también una limpieza anterior al primer commit local", async () => {
     const key = draftWriterKey("usuario", "libro", "seccion-1", "tardía");
     await deleteDraftIfContentMatches("usuario", "libro", "seccion-1", "confirmada", key, 5);

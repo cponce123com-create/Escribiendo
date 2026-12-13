@@ -9,18 +9,21 @@ import { auditar, resume } from "./support/axe";
  * pruebas.
  */
 
+test.describe("Accesibilidad del acceso público", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("audita el formulario de acceso sin una sesión previa", async ({ page }) => {
+    await page.goto("/login", { waitUntil: "networkidle" });
+    await expect(page.locator('input[type="password"]')).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    const resultado = await auditar(page);
+    expect(resume(resultado.graves, "/login")).toEqual([]);
+  });
+});
+
 test.describe("Accesibilidad", () => {
   test("no hay infracciones graves en las páginas principales", async ({ page }) => {
-    const rutas = [
-      "/login",
-      "/dashboard",
-      "/books",
-      "/books/new",
-      "/notes",
-      "/stats",
-      "/team",
-      "/account",
-    ];
+    const rutas = ["/dashboard", "/books", "/books/new", "/notes", "/stats", "/team", "/account"];
 
     const graves: string[] = [];
     const avisos: string[] = [];
@@ -29,6 +32,7 @@ test.describe("Accesibilidad", () => {
       // La página tiene que estar quieta: si navega mientras axe corre, el
       // contexto de ejecución desaparece.
       await page.goto(ruta, { waitUntil: "networkidle" });
+      await expect(page).toHaveURL(ruta);
       const resultado = await auditar(page);
 
       graves.push(...resume(resultado.graves, ruta));
