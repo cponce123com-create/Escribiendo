@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkDatabaseConnection, checkSchema } from "@escribiendo/database";
+import { checkDatabaseConnection, schemaStatus } from "@escribiendo/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,8 +12,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   const databaseReady = await checkDatabaseConnection(2_500);
   // Con la base conectada puede faltar una migración: es un estado distinto
   // de «la base no responde» y hay que decirlo.
-  const schemaReady = databaseReady ? await checkSchema(2_500) : false;
-  const ready = databaseReady && schemaReady;
+  const schema = databaseReady ? await schemaStatus(2_500) : "unchecked";
+  const ready = databaseReady && schema === "ok";
 
   return NextResponse.json(
     {
@@ -22,7 +22,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       checks: {
         application: "ok",
         database: databaseReady ? "ok" : "unavailable",
-        schema: schemaReady ? "ok" : "outdated",
+        schema,
       },
     },
     {

@@ -76,6 +76,10 @@ vez de dejar un «error de interfaz»:
 
 `/api/health/ready` no expone la versión, el commit desplegado ni el uptime.
 Devuelve únicamente el estado de la aplicación, la base y el esquema.
+Si falla la conexión, el esquema queda en `unchecked`. Si la consulta de columnas
+falla o agota el tiempo, queda en `unavailable`. En ambos casos, comprueba
+la conexión y repite la consulta antes de plantear una migración.
+Solo `outdated` confirma que faltan columnas esperadas.
 
 Lo que hay que hacer es:
 

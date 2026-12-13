@@ -1,5 +1,5 @@
 import "server-only";
-import { checkSchema } from "@escribiendo/database";
+import { schemaStatus } from "@escribiendo/database";
 import { scrubSecrets } from "@escribiendo/shared";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
@@ -32,7 +32,17 @@ export async function getDatabaseState(): Promise<DatabaseState> {
     // necesita además columnas concretas: si falta una migración, la sesión
     // falla después y el acceso acaba en un error sin explicación. Se
     // comprueba aquí, antes de tocar la sesión, para poder decirlo.
-    if (!(await checkSchema())) {
+    const schema = await schemaStatus();
+    if (schema === "unavailable") {
+      logger.error("db.schema_unavailable", { hasUsers: users > 0 });
+      return {
+        status: "unavailable",
+        errorCode: "SCHEMA_UNAVAILABLE",
+        errorName: "EsquemaNoVerificado",
+        errorMessage: "No se pudo comprobar el esquema. Inténtalo de nuevo.",
+      };
+    }
+    if (schema === "outdated") {
       logger.error("db.schema_outdated", { hasUsers: users > 0 });
 
       return schemaOutdatedState();

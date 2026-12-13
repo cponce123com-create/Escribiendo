@@ -52,7 +52,11 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
       await editor.getByRole("button", { name: "Entrar en el estudio" }).click();
       await editor.waitForURL(/\/dashboard$/);
       await editor.goto(`/books/${book.id}/sections/${section.id}`);
-      await expect(editor.locator(".ProseMirror")).toBeVisible();
+      await expect(
+        editor.locator(
+          '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
+        ),
+      ).toBeVisible();
       writers.push({ page: editor, sectionId: section.id });
     }
     const text = "El río cruzaba la plaza. ".repeat(20).trim();
@@ -87,6 +91,7 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
       await page.getByRole("button", { name: "Aplicar plantilla" }).click();
       await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
       await page.goto(`/books/${book.id}/export`);
+      await page.getByLabel("Formato de salida").selectOption({ label: "PDF digital" });
       for (const withExport of [false, true]) {
         let rss = serverMemoryKb();
         const timer = setInterval(() => {
@@ -110,7 +115,11 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
               await Promise.all(
                 writers.slice(0, count).map(async (writer) => {
                   const value = `Manuscrito ${randomUUID()}`;
-                  await writer.page.locator(".ProseMirror").fill(value);
+                  await writer.page
+                    .locator(
+                      '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
+                    )
+                    .fill(value);
                   await expect(writer.page.locator(".manuscript-editor")).toHaveAttribute(
                     "data-dirty",
                     "true",
@@ -159,7 +168,10 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
           data: { bookId: shared.id, title: `Capítulo ${index + 1}`, type: "CHAPTER" },
         });
         await editor.goto(`/books/${shared.id}/sections/${section.id}`);
-        await editor.locator(".ProseMirror").fill("Tres palabras guardadas");
+        await editor
+          .locator('.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]')
+          .fill("Tres palabras guardadas");
+        await expect(editor.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "true");
         await editor.getByRole("button", { name: "Guardar manuscrito" }).click();
         await expect(editor.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
       }),
