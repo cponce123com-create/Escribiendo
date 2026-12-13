@@ -25,6 +25,8 @@ import path from "node:path";
 import {
   RetentionArgumentError,
   retentionDryRun,
+  invitationRetentionWhere,
+  INVITATION_RETENTION_DAYS,
   sessionRetentionWhere,
   SESSION_RETENTION_DAYS,
 } from "./lib/retention-policy";
@@ -32,9 +34,6 @@ import { config as loadEnv } from "dotenv";
 import { prisma } from "../packages/database/src/client";
 
 loadEnv({ path: path.resolve(process.cwd(), ".env"), quiet: true });
-
-/** Días que se conserva una invitación resuelta antes de borrarla. */
-const INVITATION_RETENTION_DAYS = 30;
 
 function informar(message: string): void {
   process.stdout.write(`${message}\n`);
@@ -44,25 +43,14 @@ async function main(): Promise<void> {
   const dryRun = retentionDryRun(process.argv.slice(2));
   const ahora = new Date();
   const filtroSesiones = sessionRetentionWhere(ahora);
-  const limiteInvitaciones = new Date(
-    ahora.getTime() - INVITATION_RETENTION_DAYS * 24 * 60 * 60 * 1_000,
-  );
+  const filtroInvitaciones = invitationRetentionWhere(ahora);
+  const filtroTokens = { OR: [{ expiresAt: { lt: ahora } }, { usedAt: { not: null } }] };
 
-  const sesiones = await prisma.session.count({
-    where: filtroSesiones,
-  });
-  const tokens = await prisma.passwordResetToken.count({
-    where: { OR: [{ expiresAt: { lt: ahora } }, { usedAt: { not: null } }] },
-  });
-  const invitaciones = await prisma.workspaceInvitation.count({
-    where: {
-      OR: [
-        { expiresAt: { lt: ahora } },
-        { revokedAt: { not: null }, updatedAt: { lt: limiteInvitaciones } },
-        { acceptedAt: { not: null }, updatedAt: { lt: limiteInvitaciones } },
-      ],
-    },
-  });
+  const [sesiones, tokens, invitaciones] = await Promise.all([
+    prisma.session.count({ where: filtroSesiones }),
+    prisma.passwordResetToken.count({ where: filtroTokens }),
+    prisma.workspaceInvitation.count({ where: filtroInvitaciones }),
+  ]);
 
   informar("Retención de datos");
   informar(
@@ -85,18 +73,8 @@ async function main(): Promise<void> {
 
   const [sesionesBorradas, tokensBorrados, invitacionesBorradas] = await prisma.$transaction([
     prisma.session.deleteMany({ where: filtroSesiones }),
-    prisma.passwordResetToken.deleteMany({
-      where: { OR: [{ expiresAt: { lt: ahora } }, { usedAt: { not: null } }] },
-    }),
-    prisma.workspaceInvitation.deleteMany({
-      where: {
-        OR: [
-          { expiresAt: { lt: ahora } },
-          { revokedAt: { not: null }, updatedAt: { lt: limiteInvitaciones } },
-          { acceptedAt: { not: null }, updatedAt: { lt: limiteInvitaciones } },
-        ],
-      },
-    }),
+    prisma.passwordResetToken.deleteMany({ where: filtroTokens }),
+    prisma.workspaceInvitation.deleteMany({ where: filtroInvitaciones }),
   ]);
 
   informar(

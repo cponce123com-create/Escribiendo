@@ -239,13 +239,22 @@ export async function deleteDraftIfContentMatches(
     syncState: "synced",
     deleted: true,
   });
+  // Solo el editor que envió el cambio conoce el contador confirmado.
+  // Para otros editores y claves antiguas se exige igualdad de contenido.
+  function canClear(draft: DraftRecord | undefined): boolean {
+    if (writerId && confirmedLocalVersion !== undefined) {
+      if (!draft) return true;
+      if (draft.writerId !== writerId) return false;
+      if (draft.localVersion !== confirmedLocalVersion)
+        return draft.localVersion < confirmedLocalVersion;
+    }
+    return draft?.content === content;
+  }
+
   const currentMemory = memoria.get(key);
-  if (currentMemory?.content === content) {
-    if (writerId)
-      memoria.set(key, tombstone(Math.max(currentMemory.localVersion, confirmedLocalVersion ?? 0)));
+  if (canClear(currentMemory)) {
+    if (writerId) memoria.set(key, tombstone(confirmedLocalVersion ?? currentMemory!.localVersion));
     else memoria.delete(key);
-  } else if (!currentMemory && writerId && confirmedLocalVersion !== undefined) {
-    memoria.set(key, tombstone(confirmedLocalVersion));
   }
 
   const db = await abrir();
@@ -259,14 +268,9 @@ export async function deleteDraftIfContentMatches(
         const request = store.get(key);
         request.onsuccess = () => {
           const draft = request.result as DraftRecord | undefined;
-          if (draft?.content === content) {
-            if (writerId)
-              store.put(tombstone(Math.max(draft.localVersion, confirmedLocalVersion ?? 0)));
-            else store.delete(key);
-          } else if (!draft && writerId && confirmedLocalVersion !== undefined) {
-            // Una escritura antigua todavía puede estar esperando la apertura de IndexedDB.
-            store.put(tombstone(confirmedLocalVersion));
-          }
+          if (!canClear(draft)) return;
+          if (writerId) store.put(tombstone(confirmedLocalVersion ?? draft!.localVersion));
+          else store.delete(key);
         };
         tx.oncomplete = () => resolve();
         tx.onabort = () => resolve();
@@ -286,19 +290,36 @@ export async function listDrafts(
   bookId: string,
   includeDeleted = false,
 ): Promise<DraftRecord[]> {
+  return readDrafts(userId, bookId, includeDeleted);
+}
+
+async function readDrafts(
+  userId: string,
+  bookId: string,
+  includeDeleted: boolean,
+  sectionId?: string,
+): Promise<DraftRecord[]> {
+  const matches = (record: DraftRecord) =>
+    record.userId === userId &&
+    record.bookId === bookId &&
+    (sectionId === undefined || record.sectionId === sectionId);
   const db = await abrir();
   const byKey = new Map<string, DraftRecord>();
   if (db) {
-    const records = await transaccion<DraftRecord[]>(db, "readonly", (store) =>
-      store.index("bookId").getAll(bookId),
-    );
+    const records = await transaccion<DraftRecord[]>(db, "readonly", (store) => {
+      if (sectionId === undefined) return store.index("bookId").getAll(bookId);
+      // La clave antigua y las de sus editores comparten prefijo. El límite
+      // superior es exclusivo y sigue al separador ":" en el orden de claves.
+      const base = clave(userId, bookId, sectionId);
+      return store.getAll(IDBKeyRange.bound(base, base + ";", false, true));
+    });
     db.close();
     for (const record of records ?? []) {
-      if (record.userId === userId) byKey.set(record.key, record);
+      if (matches(record)) byKey.set(record.key, record);
     }
   }
   for (const record of memoria.values()) {
-    if (record.userId !== userId || record.bookId !== bookId) continue;
+    if (!matches(record)) continue;
     const stored = byKey.get(record.key);
     if (!stored || isOlderFromSameWriter(stored, record)) byKey.set(record.key, record);
   }
@@ -313,7 +334,7 @@ export async function listSectionDrafts(
   bookId: string,
   sectionId: string,
 ): Promise<DraftRecord[]> {
-  return (await listDrafts(userId, bookId)).filter((record) => record.sectionId === sectionId);
+  return readDrafts(userId, bookId, false, sectionId);
 }
 
 /** Borra todos los borradores de una cuenta en un libro. */
