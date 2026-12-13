@@ -1,32 +1,133 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { TypographyConfig } from "@escribiendo/editorial-engine";
 import { FormMessage } from "@/components/forms/form-message";
-import { SubmitButton } from "@/components/forms/submit-button";
 import { updateEditionAction } from "@/lib/layout/actions";
 import { initialActionState } from "@/lib/action-state";
 import type { LayoutProfileSummary, TemplateSummary } from "@/lib/layout/profiles";
 import { trimLabels, trimPage } from "@/lib/layout/trim";
+import {
+  chapterHeading,
+  chapterSchema,
+  chapterLabels,
+  type ChapterStyle,
+} from "@/lib/layout/studio";
 
-interface EditionSelectorProps {
+type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
+  body: TypographyConfig["body"];
+  heading: TypographyConfig["heading1"];
+};
+interface Props {
   bookId: string;
-  templates: Pick<TemplateSummary, "id" | "name" | "description" | "page">[];
+  userId: string;
+  templates: Style[];
   profiles: Omit<LayoutProfileSummary, "typography">[];
-  selectedTemplateId: string | null;
   profileId?: string;
+  selectedTemplateId: string | null;
+  chapterStyle: ChapterStyle;
 }
+interface Choice {
+  style: string;
+  size: string;
+  chapter: ChapterStyle;
+  copy: boolean;
+}
+const mm = (n: number) => n.toLocaleString("es-PE", { maximumFractionDigits: 2 });
 
+function subscribeDraft(notify: () => void) {
+  window.addEventListener("storage", notify);
+  return () => window.removeEventListener("storage", notify);
+}
+function readDraft(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function restoreDraft(
+  raw: string | null,
+  templates: Style[],
+  profiles: Props["profiles"],
+): Choice | null {
+  if (!raw) return null;
+  try {
+    const d: Choice = JSON.parse(raw);
+    if (
+      typeof d.size === "string" &&
+      templates.some((t) => t.id === d.style) &&
+      chapterSchema.safeParse(d.chapter).success &&
+      (d.size === "template" ||
+        Object.hasOwn(trimLabels, d.size) ||
+        profiles.some((p) => p.id === d.size))
+    ) {
+      return { style: d.style, size: d.size, chapter: d.chapter, copy: d.copy === true };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 export function EditionSelector({
   bookId,
+  userId,
   templates,
   profiles,
-  selectedTemplateId,
   profileId,
-}: EditionSelectorProps) {
-  const [state, formAction, pending] = useActionState(updateEditionAction, initialActionState);
-  const [style, setStyle] = useState(selectedTemplateId);
-  const [size, setSize] = useState(profileId ?? "template");
-  const [changed, setChanged] = useState(false);
+  selectedTemplateId,
+  chapterStyle,
+}: Props) {
+  const router = useRouter();
+  const key = `layout:v1:${userId}:${bookId}`;
+  const initial: Choice = {
+    style: selectedTemplateId ?? templates[0]?.id ?? "",
+    size: profileId ?? "template",
+    chapter: chapterStyle,
+    copy: false,
+  };
+  const [edited, setDraft] = useState<Choice | null | undefined>(undefined);
+  const [local, setLocal] = useState(true);
+  const raw = useSyncExternalStore(
+    subscribeDraft,
+    () => readDraft(key),
+    () => null,
+  );
+  const draft = edited === undefined ? restoreDraft(raw, templates, profiles) : edited;
+  const choice = draft ?? initial;
+  const { style, size, chapter, copy } = choice;
+  function change(patch: Partial<Choice>) {
+    const next = { ...choice, ...patch };
+    setDraft(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+      setLocal(true);
+    } catch {
+      setLocal(false);
+    }
+  }
+  function clear() {
+    setDraft(null);
+    try {
+      if (readDraft(key) === JSON.stringify(draft)) localStorage.removeItem(key);
+    } catch {
+      setLocal(false);
+    }
+  }
+  const [state, action, pending] = useActionState(
+    async (prev: typeof initialActionState, data: FormData) => {
+      const result = await updateEditionAction(prev, data);
+      if (result.status === "success") {
+        clear();
+        const next = data.get("next");
+        if (next === "preview" || next === "export") router.push(`/books/${bookId}/${next}`);
+      }
+      return result;
+    },
+    initialActionState,
+  );
   const template = templates.find((t) => t.id === style) ?? templates[0];
   if (!template) return <p>No hay plantillas disponibles.</p>;
   const saved = profiles.find((p) => p.id === size);
@@ -40,113 +141,256 @@ export function EditionSelector({
     marginBottomMm: bottom,
     gutterMm: gutter,
   } = page;
-  const mm = (n: number) => n.toLocaleString("es-PE", { maximumFractionDigits: 2 });
+  const heading = chapterHeading(template.heading, chapter);
+  const body = template.body;
   return (
-    <form
-      action={formAction}
-      className="space-y-4"
-      onChange={() => setChanged(true)}
-      onSubmit={() => setChanged(false)}
-    >
+    <form action={action} className="space-y-4">
       <input type="hidden" name="bookId" value={bookId} />
-      <fieldset disabled={pending} className="grid min-w-0 gap-4 sm:grid-cols-2">
-        <label className="field-label min-w-0">
-          Estilo editorial
-          <select
-            name="templateId"
-            className="field-input mt-2 min-h-11 w-full min-w-0"
-            value={template.id}
-            onChange={(e) => setStyle(e.target.value)}
-          >
+      <fieldset disabled={pending} className="min-w-0 space-y-4">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <label className="field-label min-w-0">
+            Estilo editorial
+            <select
+              className="field-input mt-2 min-h-11 w-full min-w-0"
+              name="templateId"
+              value={template.id}
+              onChange={(e) => change({ style: e.target.value })}
+            >
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field-label min-w-0">
+            Tamaño de página
+            <select
+              className="field-input mt-2 min-h-11 w-full min-w-0"
+              name="trim"
+              value={size}
+              onChange={(e) => change({ size: e.target.value, copy: false })}
+            >
+              <option value="template">
+                Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
+              </option>
+              {Object.entries(trimLabels).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+              {profiles.length > 0 && (
+                <optgroup label="Perfiles guardados">
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id === profileId ? "En uso" : p.name} · {p.pageWidthMm} × {p.pageHeightMm}{" "}
+                      mm
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+        </div>
+        {saved && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              name="copyProfile"
+              value="yes"
+              type="checkbox"
+              checked={copy}
+              onChange={(e) => change({ copy: e.target.checked })}
+            />
+            Crear una copia para este libro{" "}
+            {saved.usedBy > 1 && `(perfil compartido por ${saved.usedBy} ediciones)`}
+          </label>
+        )}
+        <details className="rounded-xl border border-line px-3">
+          <summary className="cursor-pointer py-3 text-sm font-semibold">
+            Comparar plantillas
+          </summary>
+          <div className="grid grid-cols-2 gap-2 pb-3 sm:grid-cols-3">
             {templates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
+              <button
+                type="button"
+                key={t.id}
+                aria-pressed={t.id === template.id}
+                onClick={() => change({ style: t.id })}
+                className={`min-w-0 rounded-lg border p-3 transition-colors motion-reduce:transition-none ${t.id === template.id ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="mx-auto mb-2 block max-w-28 rounded-sm bg-white p-2 text-black shadow-sm"
+                >
+                  <span
+                    className="block"
+                    style={{
+                      fontFamily: t.heading.fontFamily,
+                      textAlign: t.heading.alignment,
+                      fontSize: t.heading.fontSizePt * 0.7,
+                      fontWeight: t.heading.fontFamily === "sans-serif" ? 600 : 400,
+                    }}
+                  >
+                    Capítulo I
+                  </span>
+                  <span
+                    className="mt-1 block"
+                    style={{
+                      fontFamily: t.body.fontFamily,
+                      lineHeight: t.body.lineHeight,
+                      textAlign: t.body.alignment,
+                      fontSize: t.body.fontSizePt * 0.87,
+                    }}
+                  >
+                    La tarde caía sobre el valle. Las luces del pueblo se encendían.
+                  </span>
+                </span>
+                <span className="text-sm">{t.name}</span>
+                <span aria-hidden="true" className="mt-1 block text-xs text-ink-muted">
+                  {t.body.fontSizePt} pt · {t.body.lineHeight}
+                </span>
+              </button>
             ))}
-          </select>
-        </label>
-        <label className="field-label min-w-0">
-          Tamaño de página
-          <select
-            name="trim"
-            className="field-input mt-2 min-h-11 w-full min-w-0"
-            value={size}
-            onChange={(e) => setSize(e.target.value)}
-          >
-            <option value="template">
-              Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
-            </option>
-            {Object.entries(trimLabels).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-            {profiles.length > 0 && (
-              <optgroup label="Perfiles guardados">
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.id === profileId ? "En uso" : p.name} · {p.pageWidthMm} × {p.pageHeightMm} mm
+          </div>
+        </details>
+        <div className="grid items-center gap-4 rounded-xl bg-accent/5 p-4 sm:grid-cols-2 motion-safe:transition-colors focus-within:bg-accent/10">
+          <div aria-hidden="true" className="mx-auto w-full max-w-52">
+            <svg viewBox={`0 0 ${w} ${h}`} className="max-h-48 w-full drop-shadow-sm sm:max-h-72">
+              <rect width={w} height={h} fill="#fffdf7" />
+              <svg
+                x={inner + gutter}
+                y={top}
+                width={Math.max(0, w - inner - gutter - outer)}
+                height={Math.max(0, h - top - bottom)}
+              >
+                <rect
+                  width="100%"
+                  height="100%"
+                  stroke="#bbb6a9"
+                  strokeDasharray="2 2"
+                  fill="none"
+                />
+                <text
+                  x={
+                    heading.alignment === "center"
+                      ? "50%"
+                      : heading.alignment === "right"
+                        ? "100%"
+                        : "0%"
+                  }
+                  textAnchor={
+                    heading.alignment === "center"
+                      ? "middle"
+                      : heading.alignment === "right"
+                        ? "end"
+                        : "start"
+                  }
+                  y="14"
+                  fontSize={(heading.fontSizePt * 25.4) / 72}
+                  fontFamily={heading.fontFamily}
+                  fill="#302e28"
+                >
+                  Capítulo I
+                </text>
+                {Array.from({ length: 36 }, (_, i) => (
+                  <rect
+                    key={i}
+                    y={
+                      14 +
+                      (heading.spaceAfterPt * 25.4) / 72 +
+                      ((i + 1) * body.fontSizePt * body.lineHeight * 25.4) / 72
+                    }
+                    width={
+                      i % 7 === 6
+                        ? "62%"
+                        : body.alignment === "justify"
+                          ? "100%"
+                          : 86 + (i % 4) * 4 + "%"
+                    }
+                    height={body.fontSizePt * 0.14}
+                    rx=".4"
+                    fill="#777267"
+                  />
+                ))}
+              </svg>
+            </svg>
+          </div>
+          <div className="min-w-0 space-y-3">
+            <label className="field-label">
+              Títulos de capítulo
+              <select
+                name="chapterStyle"
+                className="field-input mt-2 min-h-11 w-full min-w-0"
+                value={chapter}
+                onChange={(e) => change({ chapter: chapterSchema.parse(e.target.value) })}
+              >
+                {Object.entries(chapterLabels).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
                   </option>
                 ))}
-              </optgroup>
-            )}
-          </select>
-        </label>
-      </fieldset>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-xl bg-accent/5 p-4">
-        <svg
-          aria-hidden="true"
-          width="76"
-          height="112"
-          viewBox={`0 0 ${w} ${h}`}
-          className="text-accent"
-        >
-          <rect
-            width={w}
-            height={h}
-            fill="currentColor"
-            fillOpacity=".08"
-            stroke="currentColor"
-            strokeWidth="4"
-          />
-          <rect
-            x={inner + gutter}
-            y={top}
-            width={Math.max(0, w - inner - gutter - outer)}
-            height={Math.max(0, h - top - bottom)}
-            fill="none"
-            stroke="currentColor"
-            strokeDasharray="4 3"
-          />
-        </svg>
-        <div className="space-y-1 text-sm text-ink-soft" aria-live="polite">
-          <p className="font-semibold text-ink">
-            {mm(w)} × {mm(h)} mm
-          </p>
-          <p>
-            Área de texto de {mm(w - inner - gutter - outer)} × {mm(h - top - bottom)} mm
-          </p>
-          <p className="text-xs">
-            {page.chapterStartsRecto
-              ? "Los capítulos empiezan a la derecha."
-              : "Los capítulos pueden empezar en ambos lados."}
-          </p>
-          {saved && saved.usedBy > 1 && <p>Perfil compartido por {saved.usedBy} ediciones.</p>}
+              </select>
+            </label>
+            <div aria-live="polite" className="space-y-1 text-sm text-ink-soft">
+              <p className="font-semibold">
+                {mm(w)} × {mm(h)} mm
+              </p>
+              <p>
+                Área de texto de {mm(w - inner - gutter - outer)} × {mm(h - top - bottom)} mm
+              </p>
+              <p>
+                Título de {heading.fontSizePt} pt · Texto de {body.fontSizePt} pt
+              </p>
+              <p>
+                {page.chapterStartsRecto
+                  ? "Los capítulos empiezan a la derecha."
+                  : "Los capítulos pueden empezar en ambos lados."}
+              </p>
+            </div>
+            <p className="field-hint">Muestra orientativa. La vista paginada usa tu manuscrito.</p>
+          </div>
         </div>
-      </div>
-      <p className="field-hint">{template.description}</p>
-      <SubmitButton
-        label="Aplicar plantilla"
-        pendingLabel="Aplicando…"
-        className="btn btn-primary min-h-11 w-full"
-      />
-      {changed ? (
-        <p role="status" className="text-sm">
-          Aplica los cambios antes de revisar o exportar el libro.
-        </p>
-      ) : (
-        <FormMessage state={state} />
-      )}
+        {draft && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p role="status">
+              {local
+                ? "Borrador guardado en este dispositivo."
+                : "No se pudo guardar el borrador local."}{" "}
+              Aplica los cambios para actualizar el libro.
+            </p>
+            <button type="button" className="underline" onClick={clear}>
+              Descartar cambios
+            </button>
+          </div>
+        )}
+        {(!draft || state.status === "error") && <FormMessage state={state} />}
+        <button className="btn btn-primary min-h-11 w-full" type="submit">
+          {pending ? "Guardando…" : "Aplicar plantilla"}
+        </button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {draft ? (
+            <>
+              <button className="btn btn-secondary" name="next" value="preview">
+                Guardar y previsualizar
+              </button>
+              <button className="btn btn-secondary" name="next" value="export">
+                Guardar y exportar
+              </button>
+            </>
+          ) : (
+            <>
+              {profileId && (
+                <Link className="btn btn-secondary" href={`/books/${bookId}/preview`}>
+                  Ver la vista previa paginada
+                </Link>
+              )}
+              <Link className="btn btn-secondary" href={`/books/${bookId}/export`}>
+                Siguiente: exportar →
+              </Link>
+            </>
+          )}
+        </div>
+      </fieldset>
     </form>
   );
 }

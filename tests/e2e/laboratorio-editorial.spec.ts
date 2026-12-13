@@ -196,6 +196,7 @@ test("regresión editorial: recuperación de red, restauración y exportación r
     ["DOCX", "docx"],
   ]) {
     await page.goto(`/books/${bookId}/export`);
+    await page.getByLabel("Formato de salida").selectOption({ label: format! });
     await page
       .getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name: format!, exact: true }) })

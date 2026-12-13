@@ -224,6 +224,7 @@ test.describe("Exportación", () => {
 
     await expect(page.getByRole("heading", { name: "Exportación" })).toBeVisible();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "PDF digital" });
     const generar = page
       .getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name: "PDF digital", exact: true }) })
@@ -257,6 +258,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "PDF digital" });
     await page
       .getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name: "PDF digital", exact: true }) })
@@ -345,6 +347,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "PDF digital" });
     await page
       .getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name: "PDF digital", exact: true }) })
@@ -389,6 +392,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "PDF de imprenta" });
     await page
       .getByRole("listitem")
       .filter({ hasText: "PDF de imprenta" })
@@ -429,6 +433,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "EPUB 3" });
     await page
       .getByRole("listitem")
       .filter({ hasText: "EPUB 3" })
@@ -453,6 +458,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "EPUB 3" });
     await page
       .getByRole("listitem")
       .filter({ hasText: "EPUB 3" })
@@ -510,6 +516,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "DOCX" });
     const generar = page
       .getByRole("listitem")
       .filter({ hasText: "DOCX" })
@@ -537,6 +544,7 @@ test.describe("Exportación", () => {
       .getByRole("navigation", { name: "Etapas del libro" })
       .getByRole("link", { name: "Exportación" })
       .click();
+    await page.getByLabel("Formato de salida").selectOption({ label: "DOCX" });
     await page
       .getByRole("listitem")
       .filter({ hasText: "DOCX" })
@@ -585,6 +593,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "DOCX" });
     await page
       .getByRole("listitem")
       .filter({ hasText: "DOCX" })
@@ -633,6 +642,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "PDF digital" });
     await page
       .getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name: "PDF digital", exact: true }) })
@@ -684,6 +694,7 @@ test.describe("Exportación", () => {
       .getByRole("link", { name: "Exportación" })
       .click();
 
+    await page.getByLabel("Formato de salida").selectOption({ label: "EPUB 3" });
     await page
       .getByRole("listitem")
       .filter({ hasText: "EPUB 3" })

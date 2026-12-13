@@ -1,4 +1,5 @@
 import "server-only";
+import { chapterFromSettings, chapterHeading } from "./studio";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import type { BookFormat, Prisma } from "@escribiendo/database";
@@ -288,6 +289,17 @@ export async function getBookEdition(
     return null;
   }
 
+  const template = edition.editorialTemplate ? mapTemplate(edition.editorialTemplate) : null;
+  if (template) {
+    const typography = template.config.typography;
+    template.config = {
+      ...template.config,
+      typography: {
+        ...typography,
+        heading1: chapterHeading(typography.heading1, chapterFromSettings(edition.settings)),
+      },
+    };
+  }
   return {
     id: edition.id,
     bookId: edition.bookId,
@@ -300,7 +312,7 @@ export async function getBookEdition(
     tocIncludeFrontMatter: edition.tocIncludeFrontMatter,
     tocIncludeBackMatter: edition.tocIncludeBackMatter,
     profile: edition.layoutProfile ? mapProfile(edition.layoutProfile) : null,
-    template: edition.editorialTemplate ? mapTemplate(edition.editorialTemplate) : null,
+    template,
   };
 }
 

@@ -5,6 +5,7 @@ import { LayoutProfileForm } from "@/components/layout/layout-profile-form";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
 import { getBook } from "@/lib/books/queries";
+import { prisma } from "@/lib/db";
 import { getLayoutProfile } from "@/lib/layout/profiles";
 
 export const metadata: Metadata = {
@@ -45,6 +46,17 @@ export default async function EditLayoutProfilePage({ params }: EditProfilePageP
     );
   }
 
+  const affected = profile.usedBy
+    ? await prisma.book.findMany({
+        where: {
+          workspaceId: session.workspace.id,
+          deletedAt: null,
+          editions: { some: { layoutProfileId: profile.id } },
+        },
+        select: { id: true, title: true },
+        orderBy: { title: "asc" },
+      })
+    : [];
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <header className="space-y-3">
@@ -61,6 +73,25 @@ export default async function EditLayoutProfilePage({ params }: EditProfilePageP
         </p>
       </header>
 
+      {affected.length > 0 && (
+        <aside className="panel p-4 text-sm">
+          <p className="font-semibold">Libros que cambiarán al guardar</p>
+          <ul className="my-2 list-inside list-disc">
+            {affected.map((item) => (
+              <li key={item.id}>{item.title}</li>
+            ))}
+          </ul>
+          {profile.usedBy > 1 && (
+            <p>
+              Para editar solo este libro,{" "}
+              <Link className="underline" href={`/books/${book.id}/layout`}>
+                vuelve a Maquetación
+              </Link>
+              , selecciona el perfil y marca «Crear una copia para este libro».
+            </p>
+          )}
+        </aside>
+      )}
       <section className="panel p-6">
         <LayoutProfileForm mode="edit" profile={profile} bookId={book.id} />
       </section>

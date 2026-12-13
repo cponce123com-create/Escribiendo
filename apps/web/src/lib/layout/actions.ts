@@ -14,6 +14,7 @@ import type { ActionState } from "@/lib/action-state";
 import { assertCanPerform } from "@/lib/books/permissions";
 import { ensureTemplateProfile, getTemplate } from "@/lib/layout/profiles";
 import { validateLayoutGeometry } from "@escribiendo/editorial-engine";
+import { chapterSchema } from "./studio";
 import { trimPage } from "./trim";
 import { editionDecorationSchema } from "./decoration";
 
@@ -524,6 +525,8 @@ export async function updateEditionAction(
   const page = trimPage(template.page, size);
   if (!page && !selected.success) return errorState("Elige un tamaño de página válido.");
 
+  const chapter = chapterSchema.safeParse(formValue(formData, "chapterStyle") || "template");
+  if (!chapter.success) return errorState("Elige un estilo de título válido.");
   let profile;
   try {
     profile = await prisma.$transaction(
@@ -531,7 +534,7 @@ export async function updateEditionAction(
         const existing = await tx.bookEdition.findFirst({
           where: { bookId: book.id },
           orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-          select: { id: true },
+          select: { id: true, settings: true },
         });
         const saved = selected.success
           ? await tx.layoutProfile.findFirst({
@@ -557,12 +560,37 @@ export async function updateEditionAction(
           validateLayoutGeometry(geometry).issues.some((issue) => issue.severity === "error")
         )
           return null;
+        const copy = saved && formValue(formData, "copyProfile") === "yes";
         const target =
-          saved ??
-          (page &&
-            (await ensureTemplateProfile(tx, session, book, { ...template, page }, existing?.id)));
+          copy && saved
+            ? await tx.layoutProfile.create({
+                data: {
+                  workspaceId: session.workspace.id,
+                  name: `Copia · ${saved.name.slice(0, 110)} · ${crypto.randomUUID().slice(0, 8)}`,
+                  ...geometry,
+                  format: saved.format,
+                  mirrorMargins: saved.mirrorMargins,
+                  showPageNumbers: saved.showPageNumbers,
+                  chapterStartsRecto: saved.chapterStartsRecto,
+                  typographyConfig: template.config.typography,
+                },
+              })
+            : (saved ??
+              (page &&
+                (await ensureTemplateProfile(
+                  tx,
+                  session,
+                  book,
+                  { ...template, page },
+                  existing?.id,
+                ))));
         if (!target) return null;
+        const old = existing?.settings;
         const data = {
+          settings: {
+            ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
+            chapterStyle: chapter.data,
+          },
           layoutProfileId: target.id,
           editorialTemplateId: template.id,
           format: target.format,

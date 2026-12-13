@@ -56,6 +56,7 @@ for (const width of [320, 390, 768, 1366]) {
           .getByRole("link", { name: "Exportación" })
           .click();
         await cabeEnPantalla(page);
+        await page.getByLabel("Formato de salida").selectOption({ label: "Texto plano" });
         const card = page
           .getByRole("listitem")
           .filter({ has: page.getByRole("heading", { name: "Texto plano", exact: true }) });
