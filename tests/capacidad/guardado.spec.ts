@@ -83,7 +83,7 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
         })),
       });
       await page.goto(`/books/${book.id}/layout`);
-      await page.getByRole("radio", { name: /Manual/ }).check();
+      await page.getByLabel("Estilo editorial").selectOption({ label: "Manual" });
       await page.getByRole("button", { name: "Aplicar plantilla" }).click();
       await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
       await page.goto(`/books/${book.id}/export`);

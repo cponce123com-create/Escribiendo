@@ -59,13 +59,21 @@ test.describe("Maquetación", () => {
     await expect(page.getByRole("heading", { name: SECTION_TITLE })).toBeVisible();
   });
 
-  test("la maquetación se elige solo con la plantilla", async ({ page }) => {
+  test("el tamaño se adapta al estilo y permite cambiarlo en móvil", async ({ page }) => {
     await openLayout(page);
 
     await expect(page.getByRole("heading", { name: "Elige una plantilla" })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /^Novela del sistema/ })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /^Novela clásica · Auvernia/ })).toBeVisible();
-    await expect(page.getByText("Márgenes (sup./inf./int./ext.): 20/20/18/14 mm")).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 780 });
+    const style = page.getByLabel("Estilo editorial");
+    await expect(style.locator("option:checked")).toHaveText("Novela");
+    await style.selectOption({ label: "Novela clásica · Auvernia" });
+    const size = page.getByLabel("Tamaño de página");
+    await size.selectOption("POCKET");
+    await expect(page.getByText("107.95 × 174.5 mm", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Aplica los cambios" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
     await expect(page.getByRole("button", { name: "Aplicar plantilla" })).toBeVisible();
 
     // La geometría no se pide en el flujo principal.
@@ -146,7 +154,7 @@ test.describe("Maquetación", () => {
   test("se aplica la plantilla al libro", async ({ page }) => {
     await openLayout(page);
 
-    await page.getByRole("radio", { name: /^Novela del sistema/ }).check();
+    await page.getByLabel("Estilo editorial").selectOption({ label: "Novela" });
     await page.getByRole("button", { name: "Aplicar plantilla" }).click();
 
     await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
@@ -177,6 +185,16 @@ test.describe("Maquetación", () => {
     // Las fuentes están en el repositorio: la vista previa debe usar las
     // métricas reales, no el modelo aproximado de anchos medios.
     await expect(page.getByText(/métricas reales de la fuente/)).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.getByRole("button", { name: "Ver al 100 %" }).click();
+    await page.getByRole("button", { name: "Ajustar al ancho" }).click();
+    await expect
+      .poll(() =>
+        page
+          .getByRole("region", { name: "páginas", exact: true })
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      )
+      .toBeLessThanOrEqual(1);
     await page.getByRole("link", { name: "Siguiente: exportar" }).click();
     await expect(page.getByRole("heading", { name: "Exportación" })).toBeVisible();
     await page.getByRole("link", { name: "Revisar vista previa" }).click();
@@ -384,5 +402,37 @@ test.describe("Maquetación", () => {
     await expect(
       page.getByRole("group", { name: "Diseño de índice", exact: true }).getByRole("radio"),
     ).toHaveCount(6);
+  });
+
+  test("dos libros con el mismo estilo conservan tamaños independientes", async ({ page }) => {
+    const second = `Bolsillo ${randomUUID()}`;
+    await page.goto("/books/new");
+    await page.getByLabel("Título", { exact: true }).fill(second);
+    await page.getByLabel("Autoría").fill("Ana Torres");
+    await page.getByRole("button", { name: "Crear libro" }).click();
+    await expect(page.getByRole("heading", { name: second })).toBeVisible();
+    await page
+      .getByRole("navigation", { name: "Etapas del libro" })
+      .getByRole("link", { name: "Maquetación" })
+      .click();
+    await page.getByLabel("Estilo editorial").selectOption({ label: "Novela" });
+    await page.getByLabel("Tamaño de página").selectOption("POCKET");
+    await page.getByRole("button", { name: "Aplicar plantilla" }).click();
+    await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/con página 107\.95 × 174\.5 mm/)).toBeVisible();
+    await openLayout(page);
+    await expect(page.getByText(/con página 148 × 210 mm/)).toBeVisible();
+    const profile = page
+      .getByLabel("Tamaño de página")
+      .locator("option")
+      .filter({ hasText: RENAMED_PROFILE_TITLE });
+    const value = await profile.getAttribute("value");
+    if (!value) throw new Error("Falta el perfil del estudio");
+    await page.getByLabel("Tamaño de página").selectOption(value);
+    await page.getByRole("button", { name: "Aplicar plantilla" }).click();
+    await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Tamaño de página")).toHaveValue(value);
   });
 });

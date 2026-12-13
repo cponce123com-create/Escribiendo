@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
-import type { BookFormat } from "@escribiendo/database";
+import type { BookFormat, Prisma } from "@escribiendo/database";
 import { withTypographyDefaults, type TypographyConfig } from "@escribiendo/editorial-engine";
 import {
   SYSTEM_TEMPLATES,
@@ -163,7 +163,10 @@ function mapTemplate(template: {
     id: template.id,
     name: template.name,
     slug: template.slug,
-    description: template.description,
+    description: template.isSystem
+      ? (SYSTEM_TEMPLATES.find((t) => t.slug === template.slug)?.description ??
+        template.description)
+      : template.description,
     isSystem: template.isSystem,
     config: withTemplateDefaults(template.config),
     page: templatePagePreset(template.slug, template.isSystem),
@@ -301,67 +304,35 @@ export async function getBookEdition(
   };
 }
 
-const TEMPLATE_PROFILE_PREFIX = "Plantilla: ";
-
-/** Nombre determinista del perfil que acompaña a una plantilla. */
-export function templateProfileName(templateName: string): string {
-  return `${TEMPLATE_PROFILE_PREFIX}${templateName}`.slice(0, 160);
-}
-
-export interface EnsuredTemplateProfile {
-  id: string;
-  name: string;
-  format: BookFormat;
-}
-
-/**
- * Crea o actualiza el perfil de página que acompaña a una plantilla.
- *
- * La plantilla es la única elección del flujo principal. Este perfil existe
- * para que la vista previa y la exportación sigan teniendo una geometría
- * persistida; se deriva de la plantilla y no se pide a mano. Si el perfil ya
- * existía, se vuelve a sincronizar con el preset: aplicar una plantilla
- * devuelve la maqueta a sus valores predeterminados.
- */
+/** Solo reutilizamos la maqueta automática de este libro si ninguna otra edición la comparte. */
 export async function ensureTemplateProfile(
+  tx: Prisma.TransactionClient,
   session: SessionContext,
+  book: { id: string; title: string },
   template: TemplateSummary,
-): Promise<EnsuredTemplateProfile> {
-  const name = templateProfileName(template.name);
-  const page = {
-    format: template.page.format as BookFormat,
-    pageWidthMm: template.page.pageWidthMm,
-    pageHeightMm: template.page.pageHeightMm,
-    marginTopMm: template.page.marginTopMm,
-    marginBottomMm: template.page.marginBottomMm,
-    marginInnerMm: template.page.marginInnerMm,
-    marginOuterMm: template.page.marginOuterMm,
-    gutterMm: template.page.gutterMm,
-    bleedMm: template.page.bleedMm,
-    headerDistanceMm: template.page.headerDistanceMm,
-    footerDistanceMm: template.page.footerDistanceMm,
-    mirrorMargins: template.page.mirrorMargins,
-    showPageNumbers: template.page.showPageNumbers,
-    chapterStartsRecto: template.page.chapterStartsRecto,
-    typographyConfig: template.config.typography,
-  };
-
-  return prisma.layoutProfile.upsert({
+  editionId?: string,
+) {
+  const workspaceId = session.workspace.id;
+  const own = await tx.layoutProfile.findFirst({
     where: {
-      workspaceId_name: {
-        workspaceId: session.workspace.id,
-        name,
-      },
-    },
-    create: {
-      workspaceId: session.workspace.id,
-      name,
-      ...page,
-    },
-    update: {
-      ...page,
+      workspaceId,
       deletedAt: null,
+      isDefault: false,
+      advancedConfig: { path: ["generatedForBook"], equals: book.id },
+      editions: editionId ? { every: { id: editionId } } : { none: {} },
     },
-    select: { id: true, name: true, format: true },
+    select: { id: true },
+  });
+  const data = { ...template.page, typographyConfig: template.config.typography };
+  const select = { id: true, format: true } as const;
+  if (own) return tx.layoutProfile.update({ where: { id: own.id }, data, select });
+  return tx.layoutProfile.create({
+    data: {
+      ...data,
+      workspaceId,
+      name: `Maqueta · ${book.title.slice(0, 110)} · ${crypto.randomUUID().slice(0, 8)}`,
+      advancedConfig: { generatedForBook: book.id },
+    },
+    select,
   });
 }

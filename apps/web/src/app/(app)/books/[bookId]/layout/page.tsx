@@ -53,7 +53,7 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
   const currentProfile = edition?.profile ?? null;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="mx-auto min-w-0 max-w-4xl space-y-5 [overflow-wrap:anywhere]">
       <header className="space-y-3">
         <p className="eyebrow">
           <Link className="underline" href={`/books/${book.id}`}>
@@ -64,17 +64,8 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
           Maquetación
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Elige la plantilla editorial del libro. Cada plantilla trae su geometría y su tipografía
-          predeterminadas: tamaño de página, márgenes, cuerpo y control de viudas y huérfanas.
+          Elige el estilo y el tamaño base del PDF. En EPUB el texto se adapta a la pantalla.
         </p>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <Link className="btn btn-secondary" href={`/books/${book.id}/edicion`}>
-            Página legal e índice
-          </Link>
-          <Link className="btn btn-primary" href={`/books/${book.id}/export`}>
-            Siguiente: exportar →
-          </Link>
-        </div>
       </header>
 
       <BookFlowNav bookId={book.id} current="layout" />
@@ -85,23 +76,21 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
         </p>
       ) : null}
 
-      {canManage && edition ? (
-        <EditionTocForm
-          bookId={book.id}
-          depth={edition.tocDepth}
-          front={edition.tocIncludeFrontMatter}
-          back={edition.tocIncludeBackMatter}
-        />
-      ) : null}
-      <section className="panel p-6" aria-label="plantilla del libro">
-        <p className="meta-label">Plantilla del libro</p>
+      <section className="panel p-4 sm:p-6" aria-label="plantilla del libro">
         <h2 className="mt-1.5 font-serif text-2xl text-ink">Elige una plantilla</h2>
 
         <div className="mt-5">
           {canManage ? (
             <EditionSelector
               bookId={book.id}
-              templates={templates}
+              templates={templates.map(({ id, name, page, description }) => ({
+                id,
+                name,
+                page,
+                description,
+              }))}
+              profiles={profiles.map(({ typography: _typography, ...rest }) => rest)}
+              profileId={currentProfile?.id}
               selectedTemplateId={edition?.template?.id ?? null}
             />
           ) : (
@@ -127,36 +116,56 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
           </p>
         )}
 
-        <div className="mt-5">
-          <Link className="btn btn-secondary" href={`/books/${book.id}/preview`}>
-            Ver la vista previa paginada
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {currentProfile && (
+            <Link className="btn btn-secondary" href={`/books/${book.id}/preview`}>
+              Ver la vista previa paginada
+            </Link>
+          )}
+          <Link className="btn btn-secondary" href={`/books/${book.id}/export`}>
+            Siguiente: exportar →
           </Link>
         </div>
       </section>
-
-      {canManage && edition ? (
-        <PageDecorationForm
-          bookId={book.id}
-          decoration={decorationFromSettings(edition.settings)}
-        />
-      ) : null}
-
-      <details className="panel p-6">
+      <details className="panel space-y-4 p-4 sm:p-6">
+        <summary className="cursor-pointer font-semibold">Índice y páginas preliminares</summary>
+        <Link className="btn btn-secondary" href={`/books/${book.id}/edicion`}>
+          Página legal e índice
+        </Link>
+        {canManage && edition ? (
+          <EditionTocForm
+            bookId={book.id}
+            depth={edition.tocDepth}
+            front={edition.tocIncludeFrontMatter}
+            back={edition.tocIncludeBackMatter}
+          />
+        ) : null}
+      </details>
+      {canManage && edition && (
+        <details className="panel space-y-4 p-4 sm:p-6">
+          <summary className="cursor-pointer font-semibold">
+            Numeración, encabezados y pies de página
+          </summary>
+          <PageDecorationForm
+            bookId={book.id}
+            decoration={decorationFromSettings(edition.settings)}
+          />
+        </details>
+      )}
+      <details className="panel p-4 sm:p-6">
         <summary className="cursor-pointer">
           <span className="meta-label">Ajustes avanzados</span>
           <h2 className="mt-1.5 font-serif text-xl text-ink">Perfiles de página</h2>
           <span className="mt-1 block text-sm leading-relaxed text-ink-muted">
-            Solo si necesitas una geometría propia. La plantilla ya define una maqueta completa;
-            estos perfiles quedan como ajuste opcional.
+            Personaliza las medidas, los márgenes y el sangrado.
           </span>
         </summary>
 
         <div className="mt-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-              Los perfiles son geometrías del estudio. Puedes crear uno propio o ajustar el que
-              genera una plantilla; si vuelves a aplicar esa plantilla, el perfil recupera sus
-              valores predeterminados.
+              Para usar un perfil, selecciónalo en Tamaño de página y aplica la plantilla. Editar un
+              perfil compartido afecta a todas las ediciones que lo usan.
             </p>
             {canManage ? (
               <Link className="btn btn-secondary" href={`/books/${book.id}/layout/profiles/new`}>

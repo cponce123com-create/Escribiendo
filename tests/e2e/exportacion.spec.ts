@@ -242,7 +242,8 @@ test.describe("Exportación", () => {
       .click();
 
     // Manual trae 3 mm de sangrado, que la prueba del PDF de imprenta necesita.
-    await page.getByRole("radio", { name: /Manual/ }).check();
+    await page.getByLabel("Estilo editorial").selectOption({ label: "Manual" });
+    await page.getByLabel("Tamaño de página").selectOption("INCH_5X8");
     await page.getByRole("button", { name: "Aplicar plantilla" }).click();
 
     await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
@@ -279,6 +280,14 @@ test.describe("Exportación", () => {
 
     const bytes = readFileSync(ruta);
 
+    // La caja de corte excluye los 3 mm de sangrado de Manual.
+    const boxes = [...bytes.toString("latin1").matchAll(/\/TrimBox\s*\[([^\]]+)\]/gu)];
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) {
+      const [x, y, right, top] = box[1]!.trim().split(/\s+/u).map(Number);
+      expect(right! - x!).toBeCloseTo(360, 2);
+      expect(top! - y!).toBeCloseTo(576, 2);
+    }
     expect(bytes.subarray(0, 8).toString("utf8")).toBe("%PDF-1.4");
     expect(bytes.subarray(bytes.length - 6).toString("utf8")).toContain("%%EOF");
 
@@ -361,7 +370,8 @@ test.describe("Exportación", () => {
     expect(extraido).toContain(SECTION_TITLE);
     // Figura en el índice automático y en el cuerpo. La deduplicación del
     // título del cuerpo se comprueba por separado en blocks.test.ts.
-    expect(extraido.match(new RegExp(SECTION_TITLE, "gu"))?.length ?? 0).toBe(2);
+    // El extractor concatena bloques de dibujo sin separar líneas en páginas estrechas.
+    expect(extraido.match(/Prólogo\s*exportable/gu)?.length ?? 0).toBe(2);
 
     // El PDF y la vista previa cuentan las mismas páginas y el archivo lleva
     // los marcadores de navegación de las secciones visibles.

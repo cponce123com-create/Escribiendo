@@ -158,7 +158,7 @@ export function LayoutProfileForm({ mode, profile, bookId }: LayoutProfileFormPr
             defaultChecked={profile?.chapterStartsRecto ?? true}
             className="size-4"
           />
-          Los capítulos empiezan en página par (la derecha)
+          Los capítulos empiezan en página impar (derecha)
         </label>
       </fieldset>
 
@@ -193,7 +193,7 @@ function MedidaField({ name, label, value, defaultValue, onChange, error }: Medi
         id={inputId}
         name={name}
         type="number"
-        step="0.5"
+        step="0.01"
         min="0"
         className="field-input"
         value={value}
