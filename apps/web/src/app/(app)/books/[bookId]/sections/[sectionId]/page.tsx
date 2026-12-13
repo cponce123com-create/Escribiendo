@@ -14,14 +14,14 @@ import { SectionTitleForm } from "@/components/books/section-title-form";
 import { SearchFragmentOnLoad } from "@/components/books/search-fragment-on-load";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
-import { getBook, getSection, getSectionTree, listRevisions } from "@/lib/books/queries";
+import { getSection, getSectionTree, listRevisions } from "@/lib/books/queries";
 import { listBookAssets } from "@/lib/books/assets";
 import {
   emptyTiptapDocument,
   parseTiptapDocument,
   type TiptapDocument,
 } from "@escribiendo/book-schema";
-import { SECTION_TYPE_LABELS, formatNumber, formatDateTime } from "@/lib/ui/format";
+import { SECTION_TYPE_LABELS, formatDateTime } from "@/lib/ui/format";
 import { AssignSelect } from "@/components/team/assign-select";
 import { listAssignableMembers } from "@/lib/team/members";
 import { ManuscriptWorkspace } from "@/components/books/manuscript-workspace";
@@ -29,7 +29,7 @@ import { ManuscriptWorkspace } from "@/components/books/manuscript-workspace";
 import { StudioInspector } from "@/components/books/studio-inspector";
 import { StudioIcon } from "@/components/books/studio-icon";
 import { listBookNotes } from "@/lib/writing/notes";
-import { readingMinutes, sectionGroup } from "@/lib/books/studio";
+import { sectionGroup } from "@/lib/books/studio";
 import { flattenSectionTree } from "@/lib/books/section-tree";
 
 export const metadata: Metadata = {
@@ -95,23 +95,23 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
   const matterKind = editorialMatterKind(section.type);
   if (matterKind && editLegacy !== "1" && !find) redirect(sectionNavigationHref(bookId, section));
 
-  const [book, revisions, miembros, imagenes, sectionTree, notes] = await Promise.all([
-    getBook(session, bookId),
-    listRevisions(session, bookId, sectionId),
-    listAssignableMembers(session),
-    listBookAssets(session, bookId),
+  const canEdit = canPerform(session.workspace.role, "section:update");
+  const [revisions, miembros, imagenes, sectionTree, notes] = await Promise.all([
+    listRevisions(session, bookId, sectionId, 3),
+    canEdit ? listAssignableMembers(session) : [],
+    canEdit ? listBookAssets(session, bookId) : [],
     getSectionTree(session, bookId),
     // Solo las notas de esta sección y las generales del libro: el cuaderno
     // completo se carga en su propia página.
     listBookNotes(session, bookId, section.id),
   ]);
 
-  const canEdit = canPerform(session.workspace.role, "section:update");
   const canRestore = canPerform(session.workspace.role, "revision:restore");
   const canMove = canPerform(session.workspace.role, "section:move");
 
+  const flatSections = flattenSectionTree(sectionTree);
   const chapterNumber =
-    flattenSectionTree(sectionTree)
+    flatSections
       .filter((node) => node.type === "CHAPTER")
       .findIndex((node) => node.id === section.id) + 1;
   const historyHref = `/books/${bookId}/sections/${section.id}/history`;
@@ -157,31 +157,28 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
               canEdit={canEdit}
             />
             <p className="studio-chapter-description">
-              {book?.title ?? "Libro"}
+              {section.book.title}
               {section.assignee ? ` · ${section.assignee.name}` : ""}
             </p>
             <div className="studio-chapter-meta">
-              <span className="studio-meta-pill">
-                <span className="studio-live-dot" />
-                {formatNumber(section.wordCount)} palabras
-              </span>
-              <span className="studio-meta-pill">
+              <Link
+                className="studio-reader-link"
+                title="Lectura en voz alta"
+                href={`/books/${bookId}/reader?sectionId=${encodeURIComponent(section.id)}`}
+              >
                 <StudioIcon name="book" />
-                {readingMinutes(section.wordCount)} min de lectura
-              </span>
-              <Link className="studio-meta-pill" href={historyHref}>
-                Versión {section.version} <span aria-hidden="true">⌄</span>
+                Abrir lector
               </Link>
               <time dateTime={section.updatedAt.toISOString()}>
                 Última edición: {formatDateTime(section.updatedAt)}
               </time>
               <Link
                 className="studio-history-link"
-                aria-label="Historial y comparador"
+                aria-label={`Historial y comparador · Versión ${section.version}`}
                 href={historyHref}
               >
                 <StudioIcon name="history" />
-                Historial y comparar
+                Historial · v{section.version}
               </Link>
               <details className="studio-hero-menu">
                 <summary aria-label="Más acciones del libro">•••</summary>
@@ -207,10 +204,14 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
             wordCount={section.wordCount}
             canEdit={canEdit}
             bookAssets={imagenes}
-            sections={flattenSectionTree(sectionTree).map((node) => ({
-              id: node.id,
-              title: node.title,
-            }))}
+            sections={
+              canEdit
+                ? flatSections.map((node) => ({
+                    id: node.id,
+                    title: node.title,
+                  }))
+                : []
+            }
             findingRange={findingRange}
           />
         </>
@@ -224,14 +225,23 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
           history={
             <RevisionList
               sectionId={section.id}
-              revisions={revisions.slice(0, 3)}
+              revisions={revisions}
               currentVersion={section.version}
               canRestore={canRestore}
             />
           }
           details={
             <div className="space-y-5">
-              <SectionOptionsForm sectionId={section.id} options={section} canEdit={canEdit} />
+              <SectionOptionsForm
+                sectionId={section.id}
+                options={{
+                  includeInExport: section.includeInExport,
+                  showInToc: section.showInToc,
+                  pageBreakBefore: section.pageBreakBefore,
+                  startOnOddPage: section.startOnOddPage,
+                }}
+                canEdit={canEdit}
+              />
               <SectionTitleForm
                 sectionId={section.id}
                 title={section.title}
@@ -242,7 +252,7 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
               />
               <dl className="studio-detail-list">
                 <dt>Libro</dt>
-                <dd>{book?.title}</dd>
+                <dd>{section.book.title}</dd>
                 <dt>Tipo de sección</dt>
                 <dd>{SECTION_TYPE_LABELS[section.type]}</dd>
                 <dt>Exportación</dt>

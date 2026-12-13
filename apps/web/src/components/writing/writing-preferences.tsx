@@ -92,11 +92,15 @@ export function applyWritingPreferences(preferences: WritingPreferences): void {
 
   root.style.setProperty("--writing-font-size", `${preferences.fontSize}px`);
   root.style.setProperty("--writing-line-height", String(preferences.lineHeight));
-  root.dataset.focusMode = preferences.focusMode ? "true" : "false";
 }
 
 function getSnapshot(): WritingPreferences {
-  const raw = window.localStorage.getItem(STORAGE_KEY);
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return snapshot;
+  }
 
   if (raw !== snapshotRaw) {
     snapshotRaw = raw;
@@ -111,9 +115,14 @@ function getServerSnapshot(): WritingPreferences {
 }
 
 function subscribe(listener: Listener): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY || event.key === null) listener();
+  };
+  window.addEventListener("storage", onStorage);
   listeners.add(listener);
 
   return () => {
+    window.removeEventListener("storage", onStorage);
     listeners.delete(listener);
   };
 }
@@ -122,13 +131,14 @@ function subscribe(listener: Listener): () => void {
 export function writeWritingPreferences(preferences: WritingPreferences): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+    snapshotRaw = undefined;
   } catch {
+    snapshot = preferences;
     // Si el almacenamiento no está disponible, el ajuste solo dura esta
     // sesión. No es motivo para interrumpir la escritura.
   }
 
   applyWritingPreferences(preferences);
-  snapshotRaw = undefined;
 
   for (const listener of listeners) {
     listener();
@@ -150,8 +160,11 @@ export function readWritingPreferences(): WritingPreferences {
  * Se guarda en cuanto cambia un control, sin necesidad de un botón de
  * guardar: la escritura no debería interrumpirse por un ajuste.
  */
+export function useWritingPreferences() {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
 export function WritingPreferencesPanel() {
-  const preferences = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const preferences = useWritingPreferences();
 
   const update = (changes: Partial<WritingPreferences>): void => {
     writeWritingPreferences({ ...preferences, ...changes });
@@ -205,7 +218,7 @@ export function WritingPreferencesPanel() {
             onChange={(event) => update({ focusMode: event.target.checked })}
             className="size-4"
           />
-          Modo concentración (oculta el panel lateral mientras escribes)
+          Abrir el editor en modo concentración
         </label>
 
         <fieldset className="space-y-3 border-t border-line pt-4">

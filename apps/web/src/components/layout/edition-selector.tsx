@@ -144,7 +144,7 @@ export function EditionSelector({
   const heading = chapterHeading(template.heading, chapter);
   const body = template.body;
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} className="edition-controls space-y-4">
       <input type="hidden" name="bookId" value={bookId} />
       <fieldset disabled={pending} className="min-w-0 space-y-4">
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -253,7 +253,7 @@ export function EditionSelector({
             ))}
           </div>
         </details>
-        <div className="grid items-center gap-4 rounded-xl bg-accent/5 p-4 sm:grid-cols-2 motion-safe:transition-colors focus-within:bg-accent/10">
+        <div className="edition-sample grid items-center gap-4 rounded-xl bg-accent/5 p-4 sm:grid-cols-2 motion-safe:transition-colors focus-within:bg-accent/10">
           <div aria-hidden="true" className="mx-auto w-full max-w-52">
             <svg viewBox={`0 0 ${w} ${h}`} className="max-h-48 w-full drop-shadow-sm sm:max-h-72">
               <rect width={w} height={h} fill="#fffdf7" />

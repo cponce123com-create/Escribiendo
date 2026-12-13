@@ -10,7 +10,7 @@ import { PageDecorationForm } from "@/components/layout/page-decoration-form";
 import { decorationFromSettings } from "@/lib/layout/decoration";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
-import { getBook } from "@/lib/books/queries";
+import { getBookHeading } from "@/lib/books/queries";
 import { getBookEdition, listLayoutProfiles, listTemplates } from "@/lib/layout/profiles";
 import { ensureSystemTemplates } from "@/lib/layout/templates";
 
@@ -33,7 +33,7 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
   const { bookId } = await params;
   const { aviso } = await searchParams;
 
-  const book = await getBook(session, bookId);
+  const book = await getBookHeading(session, bookId);
 
   if (!book) {
     notFound();
@@ -54,7 +54,7 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
   const currentProfile = edition?.profile ?? null;
 
   return (
-    <div className="mx-auto min-w-0 max-w-4xl space-y-5 [overflow-wrap:anywhere]">
+    <div className="mx-auto min-w-0 max-w-6xl space-y-5 [overflow-wrap:anywhere]">
       <header className="space-y-3">
         <p className="eyebrow">
           <Link className="underline" href={`/books/${book.id}`}>

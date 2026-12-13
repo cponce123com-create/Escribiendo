@@ -5,7 +5,7 @@ import { ExportPanel } from "@/components/export/export-panel";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
-import { getBook } from "@/lib/books/queries";
+import { getBookHeading } from "@/lib/books/queries";
 import { getBookEdition } from "@/lib/layout/profiles";
 import { listExportJobs } from "@/lib/export/jobs";
 import { formatDateTime } from "@/lib/ui/format";
@@ -40,7 +40,7 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
   const session = await requireSession();
   const { bookId } = await params;
 
-  const book = await getBook(session, bookId);
+  const book = await getBookHeading(session, bookId);
 
   if (!book) {
     notFound();
@@ -54,7 +54,7 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
   const canExport = canPerform(session.workspace.role, "export:create");
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="export-workspace mx-auto max-w-6xl space-y-8">
       <header className="space-y-3">
         <p className="eyebrow">
           <Link className="underline" href={`/books/${book.id}`}>

@@ -59,6 +59,7 @@ import {
   listBooks,
   countBooks,
   getBook,
+  getBookHeading,
   getSectionTree,
   getSection,
   listRevisions,
@@ -201,6 +202,15 @@ describe("books queries", () => {
         where: { workspaceId: "workspace-1", deletedAt: null },
       });
       expect(count).toBe(5);
+    });
+  });
+
+  it("carga solo la cabecera del libro activo en el estudio de la sesión", async () => {
+    mockPrisma.book.findFirst.mockResolvedValue(null);
+    expect(await getBookHeading(mockSession, "book-2")).toBeNull();
+    expect(mockPrisma.book.findFirst).toHaveBeenCalledWith({
+      where: { id: "book-2", workspaceId: "workspace-1", deletedAt: null },
+      select: { id: true, title: true },
     });
   });
 

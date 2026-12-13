@@ -22,6 +22,7 @@ import { saveSectionAction } from "@/lib/books/actions";
 import { formatNumber } from "@/lib/ui/format";
 import {
   applyWritingPreferences,
+  useWritingPreferences,
   readWritingPreferences,
 } from "@/components/writing/writing-preferences";
 import {
@@ -60,7 +61,7 @@ import {
   rememberSearchHighlight,
 } from "@/components/editor/search-highlight-state";
 import { StudioIcon } from "./studio-icon";
-import { ManuscriptReadAloud } from "@/components/books/manuscript-read-aloud";
+
 import { readingMinutes, textMatches } from "@/lib/books/studio";
 import type { BookAssetSummary } from "@/lib/books/assets";
 
@@ -201,7 +202,9 @@ export function SectionEditor({
   const [assets, setAssets] = useState<BookAssetSummary[]>(() => bookAssets);
 
   const [imageToolsOpen, setImageToolsOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const preferences = useWritingPreferences();
+  const [focusOverride, setFocused] = useState<boolean | null>(null);
+  const focused = focusOverride ?? preferences.focusMode;
   const [proofreadingIssues, setProofreadingIssues] = useState<ProofreadingIssue[] | null>(null);
   const [proofreadingStale, setProofreadingStale] = useState(false);
   const [proofreadingApplied, setProofreadingApplied] = useState(0);
@@ -384,7 +387,21 @@ export function SectionEditor({
       editor.view.dispatch(editor.state.tr.setMeta(manuscriptSearchPluginKey, event.detail));
     };
     const escape = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]"))
+        return;
       if (event.key === "Escape") setFocused(false);
+      if (
+        event.key === "F8" &&
+        !event.repeat &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey
+      ) {
+        event.preventDefault();
+        setFocused((current) => !(current ?? preferences.focusMode));
+        editor?.commands.focus();
+      }
     };
     window.addEventListener("studio-search", search);
     window.addEventListener("studio-search-highlight", highlight);
@@ -402,7 +419,7 @@ export function SectionEditor({
       window.removeEventListener("studio-search-highlight", highlight);
       window.removeEventListener("keydown", escape);
     };
-  }, [editor]);
+  }, [editor, preferences.focusMode]);
 
   useEffect(() => {
     if (!editor || !canEdit) return;
@@ -855,21 +872,9 @@ export function SectionEditor({
     [],
   );
 
-  // Las preferencias de escritura se aplican al documento para que el CSS
-  // las use, y se vuelven a aplicar si cambian en otra pestaña.
   useEffect(() => {
-    applyWritingPreferences(readWritingPreferences());
-
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === "escribiendo-writing-preferences") {
-        applyWritingPreferences(readWritingPreferences());
-      }
-    };
-
-    window.addEventListener("storage", onStorage);
-
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
+    applyWritingPreferences(preferences);
+  }, [preferences]);
 
   // Aviso al cerrar la pestaña con cambios sin guardar.
   useEffect(() => {
@@ -1106,7 +1111,6 @@ export function SectionEditor({
 
   return (
     <div className={`studio-editor-body ${focused ? "is-focused" : ""}`}>
-      <ManuscriptReadAloud bookId={bookId} currentSectionId={sectionId} />
       {findingNavigationMessage ? (
         <p className="alert" role="status">
           {findingNavigationMessage}
@@ -1683,12 +1687,16 @@ export function SectionEditor({
         <button
           type="button"
           className="studio-focus-button"
-          onClick={() => setFocused((value) => !value)}
+          onClick={() => setFocused(!focused)}
           aria-pressed={focused}
           aria-label={focused ? "Salir del modo concentración" : "Ampliar editor"}
-          title="Modo concentración · Esc para salir"
+          aria-keyshortcuts="F8"
+          title="Modo concentración (F8) · Esc para salir"
         >
           <StudioIcon name="expand" />
+          <span className="focus-key" aria-hidden="true">
+            F8
+          </span>
         </button>
       </div>
 

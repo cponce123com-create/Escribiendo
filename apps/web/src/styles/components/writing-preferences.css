@@ -21,14 +21,3 @@
   font-size: var(--writing-font-size);
   line-height: var(--writing-line-height);
 }
-
-/* Modo concentración: se retira el panel lateral para ampliar la
-   superficie de escritura. Es una preferencia personal, no un ajuste de
-   estilo del producto. */
-html[data-focus-mode="true"] .app-sidebar {
-  display: none;
-}
-
-html[data-focus-mode="true"] .app-topbar {
-  padding-left: 0;
-}
