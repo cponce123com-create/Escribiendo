@@ -14,6 +14,7 @@ import type { ActionState } from "@/lib/action-state";
 import { assertCanPerform } from "@/lib/books/permissions";
 import { ensureTemplateProfile, getTemplate } from "@/lib/layout/profiles";
 import { validateLayoutGeometry } from "@escribiendo/editorial-engine";
+import { trimPage } from "./trim";
 import { editionDecorationSchema } from "./decoration";
 
 /**
@@ -249,26 +250,49 @@ export async function updateLayoutProfileAction(
   }
 
   try {
-    const result = await prisma.layoutProfile.updateMany({
-      where: { id: profileId.data, workspaceId: session.workspace.id, deletedAt: null },
-      data: {
-        name: parsed.data.name,
-        format: parsed.data.format,
-        pageWidthMm: parsed.data.pageWidthMm,
-        pageHeightMm: parsed.data.pageHeightMm,
-        marginTopMm: parsed.data.marginTopMm,
-        marginBottomMm: parsed.data.marginBottomMm,
-        marginInnerMm: parsed.data.marginInnerMm,
-        marginOuterMm: parsed.data.marginOuterMm,
-        gutterMm: parsed.data.gutterMm,
-        bleedMm: parsed.data.bleedMm,
-        headerDistanceMm: parsed.data.headerDistanceMm,
-        footerDistanceMm: parsed.data.footerDistanceMm,
-        mirrorMargins: parsed.data.mirrorMargins,
-        showPageNumbers: parsed.data.showPageNumbers,
-        chapterStartsRecto: parsed.data.chapterStartsRecto,
+    // Una maqueta editada a mano pasa a ser un perfil propio. Cambiar de
+    // tamaño en el asistente ya no debe sobrescribir sus ajustes.
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const where = { id: profileId.data, workspaceId: session.workspace.id, deletedAt: null };
+        const current = await tx.layoutProfile.findFirst({
+          where,
+          select: { advancedConfig: true },
+        });
+        const config = current?.advancedConfig;
+        const custom =
+          config &&
+          typeof config === "object" &&
+          !Array.isArray(config) &&
+          "generatedForBook" in config
+            ? Object.fromEntries(
+                Object.entries(config).filter(([key]) => key !== "generatedForBook"),
+              )
+            : undefined;
+        return tx.layoutProfile.updateMany({
+          where,
+          data: {
+            ...(custom ? { advancedConfig: custom } : {}),
+            name: parsed.data.name,
+            format: parsed.data.format,
+            pageWidthMm: parsed.data.pageWidthMm,
+            pageHeightMm: parsed.data.pageHeightMm,
+            marginTopMm: parsed.data.marginTopMm,
+            marginBottomMm: parsed.data.marginBottomMm,
+            marginInnerMm: parsed.data.marginInnerMm,
+            marginOuterMm: parsed.data.marginOuterMm,
+            gutterMm: parsed.data.gutterMm,
+            bleedMm: parsed.data.bleedMm,
+            headerDistanceMm: parsed.data.headerDistanceMm,
+            footerDistanceMm: parsed.data.footerDistanceMm,
+            mirrorMargins: parsed.data.mirrorMargins,
+            showPageNumbers: parsed.data.showPageNumbers,
+            chapterStartsRecto: parsed.data.chapterStartsRecto,
+          },
+        });
       },
-    });
+      { isolationLevel: "Serializable" },
+    );
 
     if (result.count === 0) {
       return errorState("El perfil no existe en este espacio de trabajo.");
@@ -495,43 +519,67 @@ export async function updateEditionAction(
     return errorState("El libro no existe en este espacio de trabajo.");
   }
 
-  let profile: Awaited<ReturnType<typeof ensureTemplateProfile>>;
+  const size = formValue(formData, "trim") || "template";
+  const selected = uuidSchema.safeParse(size);
+  const page = trimPage(template.page, size);
+  if (!page && !selected.success) return errorState("Elige un tamaño de página válido.");
 
+  let profile;
   try {
-    profile = await ensureTemplateProfile(session, template);
-  } catch (error) {
-    logActionError("layout.template_profile_error", context, error);
-    return errorState("No se ha podido preparar la maqueta de la plantilla.");
-  }
-
-  try {
-    const existing = await prisma.bookEdition.findFirst({
-      where: { bookId: book.id },
-      orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-      select: { id: true },
-    });
-
-    if (existing) {
-      await prisma.bookEdition.update({
-        where: { id: existing.id },
-        data: {
-          layoutProfileId: profile.id,
+    profile = await prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.bookEdition.findFirst({
+          where: { bookId: book.id },
+          orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+          select: { id: true },
+        });
+        const saved = selected.success
+          ? await tx.layoutProfile.findFirst({
+              where: { id: selected.data, workspaceId: session.workspace.id, deletedAt: null },
+            })
+          : null;
+        const geometry = saved
+          ? {
+              pageWidthMm: Number(saved.pageWidthMm),
+              pageHeightMm: Number(saved.pageHeightMm),
+              marginTopMm: Number(saved.marginTopMm),
+              marginBottomMm: Number(saved.marginBottomMm),
+              marginInnerMm: Number(saved.marginInnerMm),
+              marginOuterMm: Number(saved.marginOuterMm),
+              gutterMm: Number(saved.gutterMm),
+              bleedMm: Number(saved.bleedMm),
+              headerDistanceMm: Number(saved.headerDistanceMm),
+              footerDistanceMm: Number(saved.footerDistanceMm),
+            }
+          : page;
+        if (
+          !geometry ||
+          validateLayoutGeometry(geometry).issues.some((issue) => issue.severity === "error")
+        )
+          return null;
+        const target =
+          saved ??
+          (page &&
+            (await ensureTemplateProfile(tx, session, book, { ...template, page }, existing?.id)));
+        if (!target) return null;
+        const data = {
+          layoutProfileId: target.id,
           editorialTemplateId: template.id,
-          format: profile.format,
-        },
-      });
-    } else {
-      await prisma.bookEdition.create({
-        data: {
-          bookId: book.id,
-          layoutProfileId: profile.id,
-          editorialTemplateId: template.id,
-          format: profile.format,
-          name: `Edición de ${book.title}`,
-          isDefault: true,
-        },
-      });
-    }
+          format: target.format,
+        };
+        if (existing) await tx.bookEdition.update({ where: { id: existing.id }, data });
+        else
+          await tx.bookEdition.create({
+            data: { ...data, bookId: book.id, name: `Edición de ${book.title}`, isDefault: true },
+          });
+        return target;
+      },
+      { isolationLevel: "Serializable" },
+    );
+    if (!profile)
+      return errorState(
+        "El perfil no está disponible o sus márgenes no dejan espacio para el texto.",
+      );
   } catch (error) {
     logActionError("layout.edition_update_error", context, error);
     return errorState("No se ha podido aplicar la plantilla al libro.");
@@ -557,6 +605,7 @@ export async function updateEditionAction(
   revalidatePath(`/books/${book.id}/layout`);
   revalidatePath(`/books/${book.id}/preview`);
 
+  revalidatePath(`/books/${book.id}/export`);
   return successState("Plantilla aplicada al libro.");
 }
 

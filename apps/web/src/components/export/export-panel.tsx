@@ -87,58 +87,13 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
     <div className="space-y-6">
       {pending ? <p role="status">Generando el archivo…</p> : <FormMessage state={state} />}
 
-      <section className="panel p-5" aria-labelledby="export-options-title">
-        <h2 id="export-options-title" className="font-serif text-lg text-ink">
-          Composición de la edición
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          La letra capital y las líneas que ocupa se configuran una vez en{" "}
-          <Link className="underline" href={`/books/${bookId}/edicion`}>
-            Páginas de la edición
-          </Link>
-          . La exportación usa esa misma decisión: no hay un interruptor aquí que pueda contradecir
-          la vista previa.
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Contrato de formatos: los PDF reproducen la vista previa página por página; EPUB, DOCX,
-          Markdown, HTML y texto conservan contenido y jerarquía, pero el texto refluye y no fijan
-          folios.
-        </p>
-      </section>
-
-      <ul className="space-y-3">
-        {FORMATOS.map((formato) => {
-          const sinMaqueta = formato.id.startsWith("PDF") && !hasLayout;
-
-          return (
-            <li key={formato.id} className="panel p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="font-serif text-lg text-ink">{formato.label}</h3>
-                  <p className="mt-1 text-sm text-ink-muted">
-                    {sinMaqueta
-                      ? "El libro necesita una plantilla de maquetación para componer el PDF. Elígela en Maquetación."
-                      : formato.description}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">{formato.guarantee}</p>
-                </div>
-
-                <form action={formAction}>
-                  <input type="hidden" name="bookId" value={bookId} />
-                  <input type="hidden" name="format" value={formato.id} />
-                  <SubmitButton
-                    label="Generar"
-                    pendingLabel="Generando…"
-                    className="btn btn-secondary"
-                    disabled={sinMaqueta || pending}
-                  />
-                </form>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
+      <p className="text-sm text-ink-soft">
+        El PDF conserva la paginación. Para ajustar la letra capital, abre{" "}
+        <Link className="underline" href={`/books/${bookId}/edicion`}>
+          Páginas de la edición
+        </Link>
+        .
+      </p>
       {!pending && state.status === "success" && state.downloadUrl ? (
         <section className="panel p-5" aria-label="descarga">
           <h3 className="font-serif text-lg text-ink">Archivo listo</h3>
@@ -198,7 +153,7 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
                 <SubmitButton
                   label="Generar copia nueva"
                   pendingLabel="Generando…"
-                  className="btn btn-secondary"
+                  className="btn btn-secondary min-h-11 w-full sm:w-auto"
                   disabled={pending}
                 />
                 <p className="mt-2 text-xs text-ink-muted">
@@ -243,6 +198,41 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
           </p>
         </section>
       ) : null}
+      <ul className="space-y-3">
+        {FORMATOS.map((formato) => {
+          const sinMaqueta = formato.id.startsWith("PDF") && !hasLayout;
+
+          return (
+            <li key={formato.id} className="border-b border-line py-3">
+              <div className="grid items-start gap-3 sm:grid-cols-[1fr_auto]">
+                <div className="min-w-0">
+                  <h3 className="font-serif text-lg text-ink">{formato.label}</h3>
+                  <p className="mt-1 text-sm text-ink-muted">
+                    {sinMaqueta
+                      ? "El libro necesita una plantilla de maquetación para componer el PDF. Elígela en Maquetación."
+                      : formato.description}
+                  </p>
+                  <details className="mt-1 text-xs leading-relaxed text-ink-muted">
+                    <summary className="cursor-pointer">Detalles de {formato.label}</summary>
+                    {formato.guarantee}
+                  </details>
+                </div>
+
+                <form action={formAction}>
+                  <input type="hidden" name="bookId" value={bookId} />
+                  <input type="hidden" name="format" value={formato.id} />
+                  <SubmitButton
+                    label="Generar"
+                    pendingLabel="Generando…"
+                    className="btn btn-secondary min-h-11 w-full sm:w-auto"
+                    disabled={sinMaqueta || pending}
+                  />
+                </form>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

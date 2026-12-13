@@ -34,6 +34,11 @@ export default async function LaboratoryPage({
     ),
   );
   const tools = laboratoryTools(bookId, first?.id);
+  const groups = [
+    { title: "Corrección y estilo", ids: ["ortografia", "estilo", "repeticiones", "legibilidad"] },
+    { title: "Narración y estructura", ids: ["ritmo", "dialogos", "estructura"] },
+    { title: "Personajes y continuidad", ids: ["personajes", "inconsistencias", "cronologia"] },
+  ];
   const showSummary = (await searchParams)?.resumen === "1";
   const [analysis, continuity] = showSummary
     ? await Promise.all([
@@ -135,22 +140,35 @@ export default async function LaboratoryPage({
           </p>
         )}
       </section>
-      <nav
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-        aria-label="Categorías del Laboratorio Editorial"
-      >
-        {tools.map((tool) => (
-          <article key={tool.id} className="panel flex min-w-0 flex-col p-5">
-            <h2 className="font-serif text-xl text-ink">{tool.name}</h2>
-            <p className="mt-2 flex-1 text-sm leading-relaxed text-ink-soft">{tool.description}</p>
-            <Link
-              className="btn btn-secondary btn-sm mt-4 self-start"
-              href={tool.href}
-              prefetch={false}
-            >
-              {tool.action}
-            </Link>
-          </article>
+      <nav className="space-y-3" aria-label="Categorías del Laboratorio Editorial">
+        {groups.map((group, index) => (
+          <details className="panel p-4" key={group.title} open={index === 0}>
+            <summary className="cursor-pointer py-2 font-semibold">
+              {group.title} · {group.ids.length}
+            </summary>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              {tools
+                .filter((tool) => group.ids.includes(tool.id))
+                .map((tool) => (
+                  <article
+                    key={tool.id}
+                    className="flex min-w-0 flex-col border-t border-line py-3"
+                  >
+                    <h2 className="font-serif text-xl text-ink">{tool.name}</h2>
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-ink-soft">
+                      {tool.description}
+                    </p>
+                    <Link
+                      className="btn btn-secondary btn-sm mt-4 self-start"
+                      href={tool.href}
+                      prefetch={false}
+                    >
+                      {tool.action}
+                    </Link>
+                  </article>
+                ))}
+            </div>
+          </details>
         ))}
       </nav>
     </div>

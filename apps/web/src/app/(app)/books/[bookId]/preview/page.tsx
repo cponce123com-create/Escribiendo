@@ -1,3 +1,4 @@
+import { PreviewScale } from "@/components/layout/preview-scale";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -121,14 +122,19 @@ export default async function BookPreviewPage({ params }: BookPreviewPageProps) 
         </section>
       ) : null}
 
-      <section aria-label="páginas">
+      <PreviewScale
+        widthMm={pages.reduce(
+          (max, p) => Math.max(max, p.frame?.pageWidthMm ?? 0),
+          profile.pageWidthMm,
+        )}
+      >
         <PaginatedPreview
           pages={pages}
           profile={profile}
           typography={preview.typography}
           cover={preview.cover}
         />
-      </section>
+      </PreviewScale>
     </div>
   );
 }

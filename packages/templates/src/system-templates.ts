@@ -439,8 +439,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplate[] = [
   {
     slug: "novela",
     name: "Novela",
-    description:
-      "Cuerpo de 11 pt con interlineado amplio, sangría de primera línea y capítulos en página par.",
+    description: "Cuerpo de 11 pt con interlineado amplio y sangría de primera línea.",
     config: NOVELA,
     page: NOVELA_PAGE,
   },
@@ -448,7 +447,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplate[] = [
     slug: "novela-auvernia",
     name: "Novela clásica · Auvernia",
     description:
-      "Formato 150 × 210 mm, composición compacta justificada, párrafos sangrados y folio centrado. Inspirada en El Silencio de la Auvernia.",
+      "Composición compacta justificada, párrafos sangrados y folio centrado. Inspirada en El Silencio de la Auvernia.",
     config: NOVELA_AUVERNIA,
     page: NOVELA_AUVERNIA_PAGE,
   },

@@ -14,7 +14,7 @@ test("laboratorio: navegación y análisis de un capítulo sin alterar el manusc
   await page.getByLabel("Título de la sección").fill("La casa del río");
   await page.getByLabel("Tipo").selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  const editor = page.locator(".ProseMirror");
+  const editor = page.locator('.ProseMirror[contenteditable="true"]');
   await expect(editor).toBeEditable();
   const text = "María decidió subir arriba. Entonces vio la casa. Entonces comprendió lo sucedido.";
   await editor.fill(text);
@@ -58,9 +58,9 @@ test("laboratorio: revisión entre navegadores, fechas, etapas y resumen persist
   await page.getByLabel("Título de la sección").fill("El regreso");
   await page.getByLabel("Tipo", { exact: true }).selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  await expect(page.locator(".ProseMirror")).toBeEditable();
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeEditable();
   await page
-    .locator(".ProseMirror")
+    .locator('.ProseMirror[contenteditable="true"]')
     .fill("Lucía decidió subir arriba. Lucía tenía los ojos verdes.");
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
@@ -153,7 +153,7 @@ test("regresión editorial: recuperación de red, restauración y exportación r
   await page.getByLabel("Título de la sección").fill("La lluvia");
   await page.getByLabel("Tipo", { exact: true }).selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  const editor = page.locator(".ProseMirror"),
+  const editor = page.locator('.ProseMirror[contenteditable="true"]'),
     initial = "La lluvia cubría los árboles de San Ramón.";
   await expect(editor).toBeEditable();
   await editor.fill(initial);
@@ -184,7 +184,7 @@ test("regresión editorial: recuperación de red, restauración y exportación r
   await page.goto(sectionUrl);
   await expect(editor).toHaveText(initial);
   await page.goto(`/books/${bookId}/layout`);
-  await page.getByRole("radio", { name: /Manual/ }).check();
+  await page.getByLabel("Estilo editorial").selectOption({ label: "Manual" });
   await page.getByRole("button", { name: "Aplicar plantilla", exact: true }).click();
   await expect(page.getByText("Plantilla aplicada al libro.", { exact: true })).toBeVisible();
   await page.goto(`/books/${bookId}/preview`);

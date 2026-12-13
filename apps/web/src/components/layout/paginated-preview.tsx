@@ -72,7 +72,7 @@ export function PaginatedPreview({
           />
           <figcaption className="text-xs text-ink-muted">
             Página {page.index + pageOffset} · folio {page.folio} ·{" "}
-            {page.side === "recto" ? "par" : "impar"}
+            {page.side === "recto" ? "impar" : "par"}
             {page.blank ? " · en blanco" : ""}
           </figcaption>
         </figure>
@@ -154,8 +154,8 @@ function PageSheet({
   const footerDistanceMm = frame?.footerDistanceMm ?? profile.footerDistanceMm;
   const widthPx = frame ? pageWidthMm * PX_PER_MM : pageWidth;
   const heightPx = frame ? pageHeightMm * PX_PER_MM : pageHeight;
-  // En una página par (la derecha) el margen interior queda a la izquierda;
-  // en una impar, a la derecha.
+  // En una página impar (la derecha) el margen interior queda a la izquierda;
+  // en una par, a la derecha.
   const innerOnLeft = mirror ? page.side === "recto" : true;
 
   const leftMarginMm = innerOnLeft ? marginInnerMm + gutterMm : marginOuterMm;
