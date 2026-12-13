@@ -1,0 +1,45 @@
+import { z } from "zod";
+import type { TypographyConfig } from "@escribiendo/editorial-engine";
+
+export const chapterSchema = z.enum(["template", "classic", "modern", "compact"]);
+export type ChapterStyle = z.infer<typeof chapterSchema>;
+export const chapterLabels: Record<ChapterStyle, string> = {
+  template: "Según la plantilla",
+  classic: "Clásico · centrado",
+  modern: "Moderno · izquierda",
+  compact: "Compacto · izquierda",
+};
+export function chapterFromSettings(settings: unknown): ChapterStyle {
+  return (
+    z.object({ chapterStyle: chapterSchema }).safeParse(settings).data?.chapterStyle ?? "template"
+  );
+}
+export function chapterHeading<
+  T extends Pick<
+    TypographyConfig["heading1"],
+    "fontFamily" | "fontSizePt" | "alignment" | "spaceAfterPt"
+  >,
+>(base: T, style: ChapterStyle) {
+  if (style === "template") return base;
+  return {
+    ...base,
+    fontFamily: style === "modern" ? ("sans-serif" as const) : ("serif" as const),
+    alignment: style === "classic" ? ("center" as const) : ("left" as const),
+    fontSizePt: style === "compact" ? 16 : style === "classic" ? 22 : 20,
+    spaceAfterPt: style === "compact" ? 12 : 24,
+  };
+}
+
+// La primera hoja es derecha. Los bloques siguientes empiezan en página par.
+export function previewWindow(count: number, requested: string | undefined) {
+  const size = 40;
+  const last = Math.max(1, Math.floor(count / size) + 1);
+  const n = Number(requested);
+  const current = Number.isSafeInteger(n) && n > 0 ? Math.min(n, last) : 1;
+  return {
+    current,
+    last,
+    start: Math.max(0, (current - 1) * size - 1),
+    end: Math.min(count, current * size - 1),
+  };
+}

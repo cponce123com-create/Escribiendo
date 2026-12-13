@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useState, useActionState } from "react";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { FormMessage } from "@/components/forms/form-message";
 import { requestExportAction, type ExportActionState } from "@/lib/export/actions";
@@ -78,6 +78,7 @@ const FORMATOS: Array<{
  * caduca a los pocos minutos: si caduca, se vuelve a pedir.
  */
 export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
+  const [format, setFormat] = useState<ExportFormat>(hasLayout ? "PDF_DIGITAL" : "EPUB3");
   const [state, formAction, pending] = useActionState<ExportActionState, FormData>(
     requestExportAction,
     initialActionState,
@@ -85,16 +86,39 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
 
   return (
     <div className="space-y-6">
-      {pending ? <p role="status">Generando el archivo…</p> : <FormMessage state={state} />}
+      {pending ? (
+        <p role="status">Generando el archivo…</p>
+      ) : !state.format || state.format === format ? (
+        <FormMessage state={state} />
+      ) : null}
 
+      <label className="field-label block">
+        Formato de salida
+        <select
+          disabled={pending}
+          className="field-input mt-2 min-h-11 w-full"
+          value={format}
+          onChange={(e) => setFormat(e.target.value as ExportFormat)}
+        >
+          {FORMATOS.map((f) => (
+            <option value={f.id} key={f.id}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <p className="text-sm text-ink-soft">
-        El PDF conserva la paginación. Para ajustar la letra capital, abre{" "}
-        <Link className="underline" href={`/books/${bookId}/edicion`}>
-          Páginas de la edición
-        </Link>
-        .
+        Puedes{" "}
+        <Link href={`/books/${bookId}/layout`} className="underline">
+          ajustar la maqueta
+        </Link>{" "}
+        o{" "}
+        <Link href={`/books/${bookId}/edicion`} className="underline">
+          revisar las páginas preliminares
+        </Link>{" "}
+        antes de generar el archivo.
       </p>
-      {!pending && state.status === "success" && state.downloadUrl ? (
+      {!pending && state.status === "success" && state.format === format && state.downloadUrl ? (
         <section className="panel p-5" aria-label="descarga">
           <h3 className="font-serif text-lg text-ink">Archivo listo</h3>
 
@@ -199,7 +223,7 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
         </section>
       ) : null}
       <ul className="space-y-3">
-        {FORMATOS.map((formato) => {
+        {FORMATOS.filter((f) => f.id === format).map((formato) => {
           const sinMaqueta = formato.id.startsWith("PDF") && !hasLayout;
 
           return (
@@ -224,7 +248,7 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
                   <SubmitButton
                     label="Generar"
                     pendingLabel="Generando…"
-                    className="btn btn-secondary min-h-11 w-full sm:w-auto"
+                    className="btn btn-primary min-h-11 w-full sm:w-auto"
                     disabled={sinMaqueta || pending}
                   />
                 </form>

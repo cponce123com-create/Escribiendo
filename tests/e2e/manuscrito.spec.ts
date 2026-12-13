@@ -24,7 +24,7 @@ async function abrirSeccion(page: Page, titulo: string, waitForEditable = true):
     .getByRole("link", { name: new RegExp(` · ${escapedTitle} \\d[\\d.,]*$`, "u") })
     .click();
   if (waitForEditable) {
-    await expect(page.locator(".ProseMirror")).toBeEditable();
+    await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeEditable();
   } else {
     await expect(page.locator(".ProseMirror")).toBeVisible();
   }
@@ -276,15 +276,16 @@ test.describe("Resiliencia del manuscrito", () => {
   test("inserta un enlace y rechaza un esquema peligroso", async ({ page }) => {
     await abrirSeccion(page, SECTION_TITLE);
 
-    await page.locator(".ProseMirror").click();
+    const editor = page.locator('.ProseMirror[contenteditable="true"]');
+    await editor.click();
+    await expect(editor).toBeFocused();
+    // Escribe al final, lejos de marcas anteriores y del límite de una línea visual.
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
     const texto = "Texto con enlace";
     await page.keyboard.type(texto);
-    // Selecciona el texto escrito sin depender de dónde se parta la línea visual.
-    await page.keyboard.down("Shift");
-    for (let index = 0; index < texto.length; index += 1) {
-      await page.keyboard.press("ArrowLeft");
-    }
-    await page.keyboard.up("Shift");
+    await expect(editor).toContainText(texto);
+    await page.keyboard.press("Shift+Home");
     await expect
       .poll(() => page.evaluate(() => window.getSelection()?.toString() ?? ""))
       .toBe(texto);
@@ -310,6 +311,21 @@ test.describe("Resiliencia del manuscrito", () => {
       "aria-pressed",
       "true",
     );
+
+    // Editar solo la primera palabra debe conservar la dirección del resto.
+    const link = editor.locator('a[href="https://ejemplo.test/libro"]');
+    await link.evaluate((anchor) => {
+      const text = anchor.firstChild!;
+      window.getSelection()!.setBaseAndExtent(text, 0, text, 5);
+      document.querySelector<HTMLButtonElement>('button[aria-label="Enlace"]')!.click();
+    });
+    await expect(dialogo.getByLabel("Dirección del enlace")).toHaveValue(
+      "https://ejemplo.test/libro",
+    );
+    await dialogo.getByLabel("Dirección del enlace").fill("https://ejemplo.test/fragmento");
+    await dialogo.getByRole("button", { name: "Guardar enlace" }).click();
+    await expect(editor.locator('a[href="https://ejemplo.test/fragmento"]')).toHaveText("Texto");
+    await expect(link).toHaveText("con enlace");
   });
 
   for (const direction of ["adelante", "atrás"] as const) {

@@ -1003,7 +1003,7 @@ export function SectionEditor({
       return;
     }
 
-    const anterior = editor.getAttributes("link").href;
+    let anterior: unknown = editor.getAttributes("link").href;
     const seleccion = window.getSelection();
     let desde = editor.state.selection.from;
     let hasta = editor.state.selection.to;
@@ -1030,6 +1030,17 @@ export function SectionEditor({
       }
     }
 
+    // Si la selección visible cambió antes que el estado, no arrastrar
+    // la dirección del enlace que estaba bajo el cursor anterior.
+    if (desde < hasta) {
+      const urls = new Set<string>();
+      editor.state.doc.nodesBetween(desde, hasta, (node) => {
+        if (!node.isText) return;
+        const url = node.marks.find((mark) => mark.type.name === "link")?.attrs.href;
+        urls.add(typeof url === "string" ? url : "");
+      });
+      anterior = urls.size === 1 ? urls.values().next().value : "";
+    }
     setDialogo({
       tipo: "enlace",
       valor: typeof anterior === "string" ? anterior : "",
@@ -1241,29 +1252,15 @@ export function SectionEditor({
 
               const limpio = dialogo.valor.trim();
 
-              if (limpio.length === 0) {
-                editor
-                  .chain()
-                  .focus()
-                  .setTextSelection({ from: dialogo.desde, to: dialogo.hasta })
-                  .extendMarkRange("link")
-                  .unsetLink()
-                  .run();
-                setDialogo(null);
-                return;
-              }
-
-              if (!esEnlaceSeguro(limpio)) {
-                return;
-              }
-
-              editor
+              if (limpio && !esEnlaceSeguro(limpio)) return;
+              const selection = editor
                 .chain()
                 .focus()
-                .setTextSelection({ from: dialogo.desde, to: dialogo.hasta })
-                .extendMarkRange("link")
-                .setLink({ href: limpio })
-                .run();
+                .setTextSelection({ from: dialogo.desde, to: dialogo.hasta });
+              // Una selección explícita solo afecta al fragmento marcado.
+              if (dialogo.desde === dialogo.hasta) selection.extendMarkRange("link");
+              if (limpio) selection.setLink({ href: limpio }).run();
+              else selection.unsetLink().run();
               setDialogo(null);
             }}
           >

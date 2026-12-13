@@ -35,6 +35,7 @@ interface PaginatedPreviewProps {
   typography: TypographyConfig;
   /** Portada que abre el archivo, si el libro tiene una. */
   cover?: PreviewCover | null;
+  coverOffset?: number;
   eager?: boolean;
 }
 
@@ -43,13 +44,14 @@ export function PaginatedPreview({
   profile,
   typography,
   cover = null,
+  coverOffset,
   eager = false,
 }: PaginatedPreviewProps) {
   const pageWidth = profile.pageWidthMm * PX_PER_MM;
   const pageHeight = profile.pageHeightMm * PX_PER_MM;
   // La portada es la página 1 del archivo: las páginas compuestas se numeran
   // a continuación, igual que en el PDF.
-  const pageOffset = cover ? 1 : 0;
+  const pageOffset = coverOffset ?? (cover ? 1 : 0);
 
   return (
     <div className="space-y-10">
@@ -60,7 +62,7 @@ export function PaginatedPreview({
         </figure>
       ) : null}
       {pages.map((page) => (
-        <figure key={page.index} className="space-y-2">
+        <figure id={`hoja-${page.index + pageOffset}`} key={page.index} className="space-y-2">
           <PageSheet
             page={page}
             profile={profile}

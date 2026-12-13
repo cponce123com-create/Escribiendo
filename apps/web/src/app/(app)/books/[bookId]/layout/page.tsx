@@ -1,3 +1,4 @@
+import { chapterFromSettings } from "@/lib/layout/studio";
 import { EditionTocForm } from "@/components/layout/edition-toc-form";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -76,6 +77,16 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
         </p>
       ) : null}
 
+      {Object.values(decorationFromSettings(edition?.settings).pageMasters ?? {}).some(
+        (m) =>
+          (m.pageWidthMm && m.pageWidthMm !== currentProfile?.pageWidthMm) ||
+          (m.pageHeightMm && m.pageHeightMm !== currentProfile?.pageHeightMm),
+      ) && (
+        <p role="status" className="panel p-4 text-sm">
+          Hay páginas maestras con otro tamaño de corte. Revisa las medidas por sección en
+          Numeración antes de imprimir.
+        </p>
+      )}
       <section className="panel p-4 sm:p-6" aria-label="plantilla del libro">
         <h2 className="mt-1.5 font-serif text-2xl text-ink">Elige una plantilla</h2>
 
@@ -83,7 +94,11 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
           {canManage ? (
             <EditionSelector
               bookId={book.id}
-              templates={templates.map(({ id, name, page, description }) => ({
+              userId={session.user.id}
+              chapterStyle={chapterFromSettings(edition?.settings)}
+              templates={templates.map(({ id, name, page, description, config }) => ({
+                body: config.typography.body,
+                heading: config.typography.heading1,
                 id,
                 name,
                 page,
@@ -116,16 +131,18 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
           </p>
         )}
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {currentProfile && (
-            <Link className="btn btn-secondary" href={`/books/${book.id}/preview`}>
-              Ver la vista previa paginada
+        {!canManage && (
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {currentProfile && (
+              <Link className="btn btn-secondary" href={`/books/${book.id}/preview`}>
+                Ver la vista previa paginada
+              </Link>
+            )}
+            <Link className="btn btn-secondary" href={`/books/${book.id}/export`}>
+              Siguiente: exportar →
             </Link>
-          )}
-          <Link className="btn btn-secondary" href={`/books/${book.id}/export`}>
-            Siguiente: exportar →
-          </Link>
-        </div>
+          </div>
+        )}
       </section>
       <details className="panel space-y-4 p-4 sm:p-6">
         <summary className="cursor-pointer font-semibold">Índice y páginas preliminares</summary>

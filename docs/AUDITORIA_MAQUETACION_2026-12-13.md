@@ -47,3 +47,20 @@ La prueba con Manual y Estándar verifica que el corte del PDF mida 360 × 576 p
 ## Alcance
 
 Revisión funcional de las rutas de laboratorio, maquetación, vista previa y exportación, con compilación y pruebas locales sobre PostgreSQL temporal y Chromium. No se modificaron datos de producción. No se midió una ganancia porcentual de velocidad ni se certificó el archivo para una imprenta concreta.
+
+## Segunda revisión sobre la versión f533f5e
+
+### Uso de la maqueta
+
+1. Abre **Comparar plantillas**, selecciona una muestra y elige tamaño y estilo del título. El esquema reacciona al cambio de geometría. La muestra utiliza texto de ejemplo.
+2. El navegador conserva automáticamente la selección de maquetación por usuario y libro. **Descartar cambios** recupera la edición aplicada. Los borradores locales no se sincronizan entre dispositivos. Los formularios de índice y decoración conservan su guardado independiente.
+3. Si necesitas modificar un perfil compartido sin afectar a otros títulos, marca **Crear una copia para este libro** y aplica la plantilla. Al editar un perfil puedes consultar los libros afectados.
+4. **Guardar y previsualizar** abre la composición del manuscrito. La doble página coloca la primera hoja a la derecha y enfrenta las páginas pares con las impares. El índice permite saltar al grupo de lectura correspondiente.
+5. **Guardar y exportar** abre el selector de los siete formatos. El archivo se genera al pulsar **Generar**. Si el tamaño de alguna página maestra difiere del perfil, la maquetación muestra una advertencia.
+
+### Verificación y límites
+
+- Se probó en Chromium la recuperación de la selección tras recargar, el descarte, la copia de perfil y la navegación entre grupos. La prueba de enlaces comprueba que cambiar la dirección de una palabra conserva el enlace del resto de la frase.
+- Se probó un manuscrito sintético de 192.025 palabras y 803 páginas en pantalla de 360 px. La primera vista presenta 39 hojas y la siguiente empieza en la 40. La carga de cada grupo se limita a 40 hojas para reducir el contenido enviado al navegador. El servidor sigue componiendo el libro entero para calcular folios, índice y referencias.
+- En otra prueba, el banco de exportación de texto generó un PDF de 799 páginas con 200.000 palabras. Ambas pruebas usan datos sintéticos y no estiman la capacidad de un servidor en producción.
+- Se probaron los recorridos de edición y exportación en temas claro y oscuro en 320, 390, 768 y 1366 px. Queda pendiente validar en dispositivos físicos y comprobar el servicio de producción vigente.

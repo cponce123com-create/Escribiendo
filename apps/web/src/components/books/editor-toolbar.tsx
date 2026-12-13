@@ -289,22 +289,6 @@ export function EditorToolbar({
           </ToolbarButton>
         </div>
 
-        <div className="editor-toolbar__group" role="group" aria-label="Alineación del párrafo">
-          <ToolbarButton
-            label="Alinear a la izquierda"
-            title="Alineación individual pendiente; configura la alineación en Maquetación"
-            disabled
-          >
-            <StudioIcon name="alignLeft" />
-          </ToolbarButton>
-          <ToolbarButton
-            label="Centrar párrafo"
-            title="Alineación individual pendiente; configura la alineación en Maquetación"
-            disabled
-          >
-            <StudioIcon name="alignCenter" />
-          </ToolbarButton>
-        </div>
         <div className="editor-toolbar__group" role="group" aria-label="Historial">
           <ToolbarButton
             label="Deshacer"

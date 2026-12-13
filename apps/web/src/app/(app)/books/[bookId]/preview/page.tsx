@@ -1,3 +1,4 @@
+import { previewWindow } from "@/lib/layout/studio";
 import { PreviewScale } from "@/components/layout/preview-scale";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,10 +16,11 @@ export const metadata: Metadata = {
 };
 
 interface BookPreviewPageProps {
+  searchParams: Promise<{ grupo?: string }>;
   params: Promise<{ bookId: string }>;
 }
 
-export default async function BookPreviewPage({ params }: BookPreviewPageProps) {
+export default async function BookPreviewPage({ params, searchParams }: BookPreviewPageProps) {
   const session = await requireSession();
   const { bookId } = await params;
 
@@ -33,7 +35,7 @@ export default async function BookPreviewPage({ params }: BookPreviewPageProps) 
   if (!preview) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <BookFlowNav bookId={book.id} current="layout" />
+        <BookFlowNav bookId={book.id} current="preview" />
         <h1 className="font-serif text-3xl text-ink">Todavía no hay maqueta</h1>
         <p className="text-sm leading-relaxed text-ink-soft">
           Para ver la vista previa paginada hace falta elegir una plantilla en la maquetación. La
@@ -47,7 +49,36 @@ export default async function BookPreviewPage({ params }: BookPreviewPageProps) 
   }
 
   const { pages, diagnostics, profile, template } = preview;
-  const pageCount = pages.length + (preview.cover ? 1 : 0);
+  const offset = preview.cover ? 1 : 0;
+  const pageCount = pages.length + offset;
+  const { current, last, start, end } = previewWindow(pageCount, (await searchParams).grupo);
+  const visible = pages.slice(Math.max(0, start - offset), end - offset);
+  const controls =
+    last > 1 ? (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {current > 1 && (
+          <Link
+            className="btn btn-secondary"
+            prefetch={false}
+            href={`?grupo=${current - 1}#lectura`}
+          >
+            ← Anteriores
+          </Link>
+        )}
+        <span className="text-sm">
+          Páginas {start + 1}–{end} de {pageCount}
+        </span>
+        {current < last && (
+          <Link
+            className="btn btn-secondary"
+            prefetch={false}
+            href={`?grupo=${current + 1}#lectura`}
+          >
+            Siguientes →
+          </Link>
+        )}
+      </div>
+    ) : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -90,7 +121,7 @@ export default async function BookPreviewPage({ params }: BookPreviewPageProps) 
         </div>
       </header>
 
-      <BookFlowNav bookId={book.id} current="layout" />
+      <BookFlowNav bookId={book.id} current="preview" />
 
       <section className="panel p-6" aria-label="diagnóstico de composición">
         <p className="meta-label">Diagnóstico</p>
@@ -110,7 +141,13 @@ export default async function BookPreviewPage({ params }: BookPreviewPageProps) 
                 <span className="w-10 shrink-0 text-right font-mono text-xs text-ink-muted">
                   {item.pageIndex + 1}
                 </span>
-                <span>{item.title}</span>
+                <Link
+                  prefetch={false}
+                  className="underline"
+                  href={`?grupo=${Math.floor((item.pageIndex + 1) / 40) + 1}#hoja-${item.pageIndex + 1}`}
+                >
+                  {item.title}
+                </Link>
               </li>
             ))}
           </ol>
@@ -122,19 +159,23 @@ export default async function BookPreviewPage({ params }: BookPreviewPageProps) 
         </section>
       ) : null}
 
+      {controls}
       <PreviewScale
+        first={start === 0}
         widthMm={pages.reduce(
           (max, p) => Math.max(max, p.frame?.pageWidthMm ?? 0),
           profile.pageWidthMm,
         )}
       >
         <PaginatedPreview
-          pages={pages}
+          pages={visible}
+          coverOffset={offset}
           profile={profile}
           typography={preview.typography}
-          cover={preview.cover}
+          cover={start === 0 ? preview.cover : null}
         />
       </PreviewScale>
+      {controls}
     </div>
   );
 }
