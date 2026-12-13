@@ -12,8 +12,11 @@ export function LibrarySearch() {
     const focusSearch = (event: KeyboardEvent) => {
       if (/^\/books\/[^/]+\/sections\/[^/]+$/.test(pathname)) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        if (!input.current?.getClientRects().length || document.querySelector("dialog[open]"))
+          return;
         event.preventDefault();
-        input.current?.focus();
+        input.current.focus();
+        input.current.select();
       }
     };
     input.current?.setAttribute("aria-keyshortcuts", "Control+k Meta+k");
@@ -31,7 +34,7 @@ export function LibrarySearch() {
         placeholder="Buscar libros, autoría o género…"
       />
       <button type="submit" aria-label="Buscar libros" title="Buscar libros (Ctrl/⌘+K)">
-        <span aria-hidden="true">↵</span>
+        <kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
       </button>
     </form>
   );

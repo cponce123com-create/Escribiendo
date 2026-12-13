@@ -113,7 +113,7 @@ test.describe("Biblioteca", () => {
     ]);
 
     await expect(page.getByRole("heading", { name: SECTION_TITLE })).toBeVisible();
-    await expect(page.locator(".studio-chapter-meta")).toContainText("0 palabras");
+    await expect(page.locator(".studio-word-stats")).toContainText("0 palabras");
     await expect(page.getByRole("link", { name: /Versión 1/u })).toBeVisible();
   });
 

@@ -5,6 +5,7 @@ const fixture = vi.hoisted(() => ({
   section: {
     id: "old-legal",
     bookId: "book",
+    book: { title: "Libro" },
     type: "COPYRIGHT",
     title: "Copyright",
     version: 2,
@@ -43,7 +44,6 @@ vi.mock("@/lib/books/actions", () => ({
 }));
 vi.mock("@/lib/books/queries", () => ({
   getSection: fixture.getSection,
-  getBook: async () => ({ title: "Libro" }),
   listRevisions: async () => [],
   getSectionTree: async () => [],
 }));

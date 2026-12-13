@@ -178,6 +178,14 @@ export interface BookDetail {
   cover: BookCoverSummary | null;
 }
 
+/** Las cabeceras de edición y exportación no necesitan resolver la portada. */
+export function getBookHeading(session: SessionContext, bookId: string) {
+  return prisma.book.findFirst({
+    where: { id: bookId, workspaceId: session.workspace.id, deletedAt: null },
+    select: { id: true, title: true },
+  });
+}
+
 /** Ficha de un libro, o `null` si no existe en este espacio de trabajo. */
 export async function getBook(session: SessionContext, bookId: string): Promise<BookDetail | null> {
   const book = await prisma.book.findFirst({
@@ -244,6 +252,7 @@ export async function getSectionTree(
 }
 
 export interface SectionDetail {
+  book: { title: string };
   id: string;
   bookId: string;
   parentId: string | null;
@@ -289,6 +298,7 @@ export async function getSection(
     select: {
       id: true,
       bookId: true,
+      book: { select: { title: true } },
       parentId: true,
       type: true,
       title: true,

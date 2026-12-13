@@ -4,7 +4,7 @@ import { canPerform } from "@/lib/books/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
-import { getBook, getSection } from "@/lib/books/queries";
+import { getSection } from "@/lib/books/queries";
 import { compareRevisions, listSectionRevisions } from "@/lib/review/compare";
 import { REVISION_REASON_LABELS, formatDateTime } from "@/lib/ui/format";
 
@@ -22,13 +22,12 @@ export default async function HistoryPage({ params, searchParams }: HistoryPageP
   const { bookId, sectionId } = await params;
   const query = await searchParams;
 
-  const [book, section, revisions] = await Promise.all([
-    getBook(session, bookId),
+  const [section, revisions] = await Promise.all([
     getSection(session, bookId, sectionId),
     listSectionRevisions(session, bookId, sectionId),
   ]);
 
-  if (!book || !section) {
+  if (!section) {
     notFound();
   }
 
@@ -37,15 +36,15 @@ export default async function HistoryPage({ params, searchParams }: HistoryPageP
 
   const comparison =
     fromId && toId && fromId !== toId
-      ? await compareRevisions(session, book.id, sectionId, fromId, toId)
+      ? await compareRevisions(session, bookId, sectionId, fromId, toId)
       : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <header className="space-y-3">
         <p className="eyebrow">
-          <Link className="underline" href={`/books/${book.id}/sections/${section.id}`}>
-            {book.title}
+          <Link className="underline" href={`/books/${bookId}/sections/${section.id}`}>
+            {section.book.title}
           </Link>
         </p>
         <h1 className="font-serif text-[clamp(1.8rem,3.5vw,2.6rem)] leading-[1.05] text-ink">
@@ -74,7 +73,7 @@ export default async function HistoryPage({ params, searchParams }: HistoryPageP
                 return (
                   <li key={revision.id} className="text-sm">
                     <Link
-                      href={`/books/${book.id}/sections/${section.id}/history?from=${revision.id}&to=${toId ?? revision.id}`}
+                      href={`/books/${bookId}/sections/${section.id}/history?from=${revision.id}&to=${toId ?? revision.id}`}
                       className={`flex items-baseline justify-between gap-3 rounded-sm px-2 py-1.5 transition-colors hover:bg-ink/5 ${
                         isFrom || isTo ? "bg-accent/10" : ""
                       }`}

@@ -1,0 +1,402 @@
+/* Las consultas de contenedor responden también al plegar la navegación. */
+.library-search kbd {
+  white-space: nowrap;
+  padding: 0.25rem;
+  font: 500 0.7rem var(--font-ui);
+}
+.library-switch,
+.focus-key {
+  display: none;
+}
+.library-results,
+.edition-controls {
+  container-type: inline-size;
+}
+.studio-reader-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--accent);
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+.studio-reader-link:hover,
+.studio-history-link:hover {
+  text-decoration: underline;
+}
+.studio-chapter-meta .studio-hero-menu nav {
+  color: var(--ink);
+}
+@container (min-width: 42rem) {
+  .library-switch {
+    display: flex;
+    gap: 0.25rem;
+    justify-content: end;
+    margin-bottom: 0.75rem;
+  }
+  .library-switch button {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 0.8rem;
+    border-radius: 0.65rem;
+    font-size: 0.8rem;
+    font-weight: 550;
+    color: var(--ink-soft);
+  }
+  .library-switch button:hover {
+    background: var(--surface);
+  }
+  .library-switch button[aria-pressed="true"] {
+    background: var(--surface-raised);
+    color: var(--accent);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .library-results ul {
+    display: grid;
+    gap: 1rem;
+  }
+  .library-results li.panel {
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-wrap: anywhere;
+  }
+  .library-results li.panel:hover {
+    border-color: var(--accent);
+  }
+  .library-results[data-view="grid"] ul {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  }
+  .library-results[data-view="grid"] .library-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .library-results[data-view="grid"] .book-cover-thumb {
+    width: 100%;
+  }
+  .library-results[data-view="grid"] dl {
+    width: 100%;
+    gap: 0.4rem;
+    text-align: start;
+  }
+  .library-results[data-view="grid"] dt {
+    letter-spacing: 0.04em;
+  }
+  .library-results[data-view="grid"] .library-actions {
+    gap: 0.25rem;
+    justify-content: space-between;
+  }
+  .library-results[data-view="list"] .library-row {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+  .library-results[data-view="list"] .book-cover-thumb {
+    width: 4rem;
+  }
+}
+@container (min-width:52rem) {
+  .library-results[data-view="list"] li.panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1.5rem;
+  }
+  .library-results[data-view="list"] .library-actions {
+    margin: 0;
+    padding: 0 0 0 1.25rem;
+    border-top: none;
+    border-left: 1px solid var(--line);
+    flex-direction: column;
+    gap: 0.25rem;
+    max-width: 14rem;
+  }
+  .library-results[data-view="list"] .library-row > div:last-child {
+    align-items: center;
+  }
+}
+@container (min-width:39rem) {
+  .edition-controls fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 1rem 1.5rem;
+    grid-auto-rows: min-content;
+    align-items: start;
+  }
+  .edition-controls fieldset > * {
+    grid-column: 1;
+    margin: 0;
+    min-width: 0;
+  }
+  .edition-controls fieldset > .edition-sample {
+    grid-column: 2;
+    grid-row: 1 / span 8;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    position: sticky;
+    top: 5rem;
+  }
+  .edition-sample svg {
+    max-height: clamp(10rem, 26vh, 17rem);
+  }
+  .edition-sample [aria-live] {
+    font-size: 0.8rem;
+  }
+  .edition-controls fieldset > div:last-child {
+    grid-template-columns: 1fr;
+  }
+}
+@container (min-width:39rem) and (max-width:55rem) {
+  .edition-controls fieldset > div:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+}
+@container (min-width: 55rem) {
+  .edition-controls fieldset > div:last-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .frontend-studio #contenido {
+    padding: clamp(1.25rem, 2vw, 2rem);
+  }
+  .frontend-studio .app-sidebar .nav-item {
+    min-height: 2.4rem;
+  }
+  .export-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+  .frontend-studio #contenido > .export-workspace > * {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .export-workspace > :not(section) {
+    grid-column: 1/-1;
+  }
+  .export-workspace > header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .export-workspace > header > * {
+    grid-column: 1;
+    margin: 0;
+  }
+  .export-workspace > header > .btn {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .editorial-studio .studio-writing-column:not(:has(.is-focused)) {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    scroll-padding-block: 96px 68px;
+  }
+  .studio-writing-column > * {
+    flex-shrink: 0;
+  }
+  .studio-writing-column .studio-editor-body {
+    flex: 1 0 auto;
+  }
+  .editorial-studio .studio-chapter-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.2rem 0.5rem;
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    background: linear-gradient(
+      110deg,
+      var(--surface-raised),
+      color-mix(in srgb, var(--accent) 7%, var(--surface-raised))
+    );
+    color: var(--ink);
+  }
+  .studio-chapter-hero > * {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .editorial-studio .studio-chapter-hero h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 1.8vw, 1.875rem);
+    color: var(--ink);
+  }
+  .editorial-studio .studio-chapter-description {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+  }
+  .editorial-studio .studio-chapter-meta {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin: 0;
+    font-size: 0.75rem;
+  }
+  .editorial-studio .studio-chapter-eyebrow,
+  .editorial-studio .studio-chapter-eyebrow > span:first-child {
+    color: var(--accent);
+  }
+  .studio-chapter-meta .studio-history-link,
+  .studio-chapter-meta .studio-hero-menu summary {
+    background: var(--surface-raised);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .studio-chapter-hero:has(form) .studio-chapter-meta {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  .editorial-studio .manuscript-editor {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 16rem;
+    padding: 1.35rem clamp(1rem, 2vw, 2rem);
+  }
+  .editorial-studio .manuscript-editor > div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .editorial-studio .manuscript-editor .ProseMirror {
+    display: block;
+    flex: 1;
+    width: 100%;
+    max-width: 72ch;
+    margin-inline: auto;
+    min-height: 13rem;
+    overflow-wrap: anywhere;
+  }
+  .editorial-studio .editor-toolbar-wrap {
+    padding: 6px 8px;
+    top: -12px;
+  }
+  .editorial-studio .editor-toolbar {
+    gap: 4px;
+  }
+  .editorial-studio .editor-toolbar__group {
+    padding-right: 4px;
+    gap: 1px;
+  }
+  .editorial-studio .editor-toolbar__select {
+    width: 110px;
+  }
+  .editorial-studio .studio-focus-button {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 32px;
+  }
+  .focus-key {
+    display: inline;
+    font-size: 0.6875rem;
+  }
+  .editorial-studio .studio-editor-status {
+    padding: 6px 10px;
+    flex-wrap: wrap;
+  }
+  .editorial-studio .studio-writing-column:has(.is-focused) > .studio-chapter-hero {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .editorial-studio .studio-workspace {
+    grid-template-columns: 210px minmax(0, 1fr) 244px;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .editorial-studio .studio-workspace--collapsed {
+    grid-template-columns: 44px minmax(0, 1fr) 244px;
+  }
+  .editorial-studio .studio-workspace--inspector-collapsed {
+    grid-template-columns: 210px minmax(0, 1fr) 44px;
+  }
+  .editorial-studio .studio-workspace--collapsed.studio-workspace--inspector-collapsed {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+  .editorial-studio .studio-manuscript-nav {
+    grid-row: 1;
+  }
+  .editorial-studio .studio-writing-column {
+    height: 100%;
+    overflow-y: auto;
+  }
+  .editorial-studio .studio-inspector:not(.studio-inspector--collapsed) {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    height: 100%;
+    padding: 8px;
+    border-radius: 0;
+  }
+  .editorial-studio .studio-inspector--collapsed {
+    margin: 0;
+  }
+  .editorial-studio .studio-chapter-meta {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+}
+
+/* El tamaño de lectura se aplica solo al manuscrito, nunca a la prueba impresa. */
+.editorial-studio .manuscript-editor .ProseMirror {
+  font-size: var(--writing-font-size);
+  line-height: var(--writing-line-height);
+}
+.editorial-studio .studio-writing-column:has(.is-focused) {
+  height: 100dvh;
+  overflow-y: auto;
+}
+.editorial-studio .studio-writing-column:has(.is-focused) .editor-toolbar-wrap {
+  top: 0;
+}
+@media (max-width: 767px) {
+  .editorial-studio .studio-writing-column:has(.is-focused) {
+    padding: 12px;
+  }
+  .editorial-studio .studio-chapter-meta .studio-reader-link,
+  .editorial-studio .studio-chapter-meta .studio-history-link {
+    font-size: 0.75rem;
+    min-height: 40px;
+    padding: 6px;
+  }
+}
+@media (min-width: 1024px) {
+  .editorial-studio .studio-toolbar-more > div {
+    max-height: min(55vh, 25rem);
+    overflow-y: auto;
+  }
+  .editorial-studio .studio-chapter-title-input {
+    color: #11171b;
+  }
+}
+
+/* Si Más pasa a la línea siguiente, su menú debe seguir dentro de la columna. */
+.editorial-studio .editor-toolbar .studio-toolbar-more {
+  margin-inline-start: auto;
+}
+@media (min-width: 1280px) and (max-width: 1365px) {
+  .editorial-studio .editor-toolbar__group {
+    padding-inline-end: 2px;
+    gap: 0;
+  }
+  .editorial-studio .editor-toolbar__button {
+    min-width: 29px;
+    padding-inline: 4px;
+  }
+  .editorial-studio .editor-toolbar__select {
+    width: 102px;
+  }
+}
