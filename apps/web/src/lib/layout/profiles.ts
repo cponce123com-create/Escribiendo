@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  studioOptions,
   ornamentFromSettings,
   sceneFromSettings,
   chapterFromSettings,
@@ -300,12 +301,24 @@ export async function getBookEdition(
   const template = edition.editorialTemplate ? mapTemplate(edition.editorialTemplate) : null;
   if (template) {
     const typography = template.config.typography;
+    const options = studioOptions(edition.settings);
     template.config = {
       ...template.config,
+      overrides: options.overrides,
       ornament: ornamentFromSettings(edition.settings),
       sceneMark: sceneFromSettings(edition.settings),
       typography: {
         ...typography,
+        ...(options.balanced
+          ? {
+              body: {
+                ...typography.body,
+                balanced: true,
+                alignment: "justify" as const,
+                hyphenation: true,
+              },
+            }
+          : {}),
         heading1: chapterHeading(typography.heading1, chapterFromSettings(edition.settings)),
       },
     };

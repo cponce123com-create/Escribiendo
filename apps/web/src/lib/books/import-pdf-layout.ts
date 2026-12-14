@@ -1,6 +1,10 @@
+import type { TiptapNode } from "@escribiendo/book-schema";
 import type { readInteriorGraphics } from "./pdf-cover";
 import { isImportHeading, type ImportTextBlock } from "./import-detection";
 export interface PdfImportItem {
+  fontName?: string;
+  italic?: boolean;
+  bold?: boolean;
   str?: string;
   hasEOL?: boolean;
   transform?: number[];
@@ -8,6 +12,7 @@ export interface PdfImportItem {
   height?: number;
 }
 export interface PdfImportPage {
+  width?: number;
   height: number;
   items: PdfImportItem[];
   graphics?: Awaited<ReturnType<typeof readInteriorGraphics>>;
@@ -21,6 +26,8 @@ interface Line {
   pageHeight: number;
   right: number;
   wraps?: boolean;
+  spans?: Array<{ from: number; to: number; italic: boolean; bold: boolean }>;
+  column?: number;
 }
 function pageLines(page: PdfImportPage, index: number): Line[] {
   const lines: Line[] = [];
@@ -35,7 +42,14 @@ function pageLines(page: PdfImportPage, index: number): Line[] {
     const x = item.transform?.[4] ?? right,
       y = item.transform?.[5] ?? current?.y ?? 0;
     const height = Math.abs(item.height ?? item.transform?.[3] ?? 11) || 11;
-    if (!current || Math.abs(y - current.y) > Math.max(2, height * 0.35)) {
+    if (
+      !current ||
+      (page.width &&
+        x - right > page.width * 0.09 &&
+        right < page.width * 0.5 &&
+        x > page.width * 0.5) ||
+      Math.abs(y - current.y) > Math.max(2, height * 0.35)
+    ) {
       current = { right: 0, text: item.str, x, y, height, page: index, pageHeight: page.height };
       lines.push(current);
     } else {
@@ -47,6 +61,13 @@ function pageLines(page: PdfImportPage, index: number): Line[] {
       current.text += separator + item.str;
       current.height = Math.max(current.height, height);
     }
+    if (item.italic || item.bold)
+      (current.spans ??= []).push({
+        from: current.text.length - item.str.length,
+        to: current.text.length,
+        italic: !!item.italic,
+        bold: !!item.bold,
+      });
     right = x + (item.width ?? item.str.length * height * 0.45);
     current.right = right;
     if (item.hasEOL) {
@@ -55,12 +76,35 @@ function pageLines(page: PdfImportPage, index: number): Line[] {
     }
   }
   // El orden de los objetos PDF no garantiza el orden visual.
-  return lines.sort((a, b) => b.y - a.y || a.x - b.x);
+  lines.sort((a, b) => b.y - a.y || a.x - b.x);
+  const width = page.width;
+  if (width && !page.graphics?.length) {
+    // Exigir dos columnas sostenidas y superpuestas en altura. No tratar
+    // un índice con números a la derecha ni un verso centrado como columnas.
+    const body = lines.filter((l) => l.y > page.height * 0.08 && l.y < page.height * 0.91);
+    const left = body.filter((l) => l.right < width * 0.49 && l.x < width * 0.27);
+    const right = body.filter(
+      (l) => l.x > width * 0.51 && l.right > width * 0.7 && l.text.trim().length > 8,
+    );
+    if (left.length >= 5 && right.length >= 5) {
+      const top = Math.min(left[0]!.y, right[0]!.y),
+        bottom = Math.max(left.at(-1)!.y, right.at(-1)!.y);
+      const mid = body.filter((l) => l.y <= top + 8 && l.y >= bottom - 8);
+      if (top - bottom > 40 && mid.every((l) => l.right < width * 0.5 || l.x > width * 0.5)) {
+        for (const l of mid) l.column = l.x > width * 0.5 ? 2 : 1;
+        const start = lines.indexOf(mid[0]!);
+        mid.sort((a, b) => a.column! - b.column!);
+        for (const [offset, line] of mid.entries()) lines[start + offset] = line;
+      }
+    }
+  }
+  return lines;
 }
 export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
   blocks: ImportTextBlock[];
   removed: number;
   joined: number;
+  columns: number;
 } {
   const all = pages.map(pageLines);
   const repeated = new Map<string, Set<number>>();
@@ -73,7 +117,39 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
         seen.add(line.page);
         repeated.set(key, seen);
       }
-  const threshold = Math.max(3, Math.ceil(pages.length * 0.6));
+  const threshold = 3;
+  const titles = new Set<string>();
+  const norm = (s: string) => s.replace(/\s+/gu, " ").trim().toLowerCase();
+  for (const lines of all) {
+    const body = lines.filter((l) => !margin(l) && l.text.trim());
+    const first = body[0],
+      second = body[1];
+    if (
+      first &&
+      second &&
+      isImportHeading(first.text) &&
+      !isImportHeading(second.text) &&
+      first.height > 14 &&
+      Math.abs(first.height - second.height) < 0.5 &&
+      first.y - second.y < first.height * 1.65 &&
+      first.y - second.y > first.height * 0.7
+    ) {
+      first.text += " " + second.text;
+      lines.splice(lines.indexOf(second), 1);
+    }
+    if (first && isImportHeading(first.text)) titles.add(norm(first.text));
+  }
+  const headerKey = (s: string) => norm(s);
+  const headerCount = new Map<string, Set<number>>();
+  for (const lines of all)
+    for (const l of lines)
+      if (margin(l) && l.text.length < 180) {
+        const k = headerKey(l.text),
+          pages = headerCount.get(k) ?? new Set<number>();
+        pages.add(l.page);
+        headerCount.set(k, pages);
+      }
+
   let removed = 0,
     joined = 0;
   const blocks: ImportTextBlock[] = [];
@@ -81,32 +157,82 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
   let text = "",
     previous: Line | undefined;
   let leading: number | undefined;
+  let spans: NonNullable<Line["spans"]> = [];
+  function richContent() {
+    const out: TiptapNode[] = [];
+    // Algunos PDF entregan una operación por palabra y los espacios sin
+    // fuente. Unir tramos homogéneos sin absorber letras del estilo vecino.
+    const runs: typeof spans = [];
+    for (const span of spans) {
+      const previous = runs.at(-1);
+      if (
+        previous &&
+        previous.bold === span.bold &&
+        previous.italic === span.italic &&
+        !text.slice(previous.to, span.from).trim()
+      )
+        previous.to = span.to;
+      else runs.push({ ...span });
+    }
+    let at = 0;
+    for (const span of runs) {
+      const end = Math.min(span.to, text.length);
+      if (end <= span.from) continue;
+      if (at < span.from) out.push({ type: "text", text: text.slice(at, span.from) });
+      out.push({
+        type: "text",
+        text: text.slice(span.from, end),
+        marks: [
+          ...(span.italic ? [{ type: "italic" as const }] : []),
+          ...(span.bold ? [{ type: "bold" as const }] : []),
+        ],
+      });
+      at = end;
+    }
+    if (at < text.length) out.push({ type: "text", text: text.slice(at) });
+    return out;
+  }
+
   const flush = () => {
     if (text.trim())
       blocks.push({
         text: text.trim(),
-        ...(leading
+        ...(leading || spans.length
           ? {
               node: {
                 type: "paragraph",
-                attrs: { pdfLineHeight: leading },
-                content: [{ type: "text", text: text.trim() }],
+                ...(leading ? { attrs: { pdfLineHeight: leading } } : {}),
+                content: richContent(),
               },
             }
           : {}),
       });
+    spans = [];
     leading = undefined;
     text = "";
   };
   const legalPage = all.findIndex(
     (lines, i) =>
-      i < 6 && lines.some((l) => !margin(l) && /^(?:©|derechos reservados)/iu.test(l.text.trim())),
+      i < 6 &&
+      (lines.some((l) => margin(l) && /^créditos$/iu.test(l.text.trim())) ||
+        lines.some((l) => !margin(l) && /^(?:©|derechos reservados)/iu.test(l.text.trim()))),
   );
   for (const [index, lines] of all.entries()) {
     const body = lines.filter((l) => !margin(l) && l.text.trim());
     const left = body.reduce((m, l) => Math.min(m, l.x), Infinity);
     const right = body.reduce((m, l) => Math.max(m, l.right), 0);
     const first = body[0]?.text.trim();
+    const toc =
+      first &&
+      /^(?:índice|contenido|tabla de contenidos)$/iu.test(first) &&
+      body.slice(1).filter((l) => /\d+\s*$/u.test(l.text)).length >= 3;
+    if (toc && !pages[index]?.graphics?.length) {
+      flush();
+      previous = undefined;
+      blocks.push({ sourcePage: index + 1, sectionType: "TABLE_OF_CONTENTS", text: first });
+      for (const l of body.slice(1)) blocks.push({ literal: true, text: l.text });
+      continue;
+    }
     const titlePage =
       legalPage > 0 &&
       (index === legalPage - 1 ||
@@ -121,8 +247,8 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
       previous = undefined;
       blocks.push(
         index === legalPage
-          ? { sectionType: "COPYRIGHT", text: "Página legal" }
-          : { sectionType: "TITLE_PAGE", text: "Portada interior" },
+          ? { sourcePage: index + 1, sectionType: "COPYRIGHT", text: "Página legal" }
+          : { sourcePage: index + 1, sectionType: "TITLE_PAGE", text: "Portada interior" },
       );
     }
     const heights = lines.map((line) => line.height).sort((a, b) => a - b);
@@ -168,7 +294,17 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
       const repeatedMargin = margin(line) && (repeated.get(key)?.size ?? 0) >= threshold;
       const pureFolio =
         margin(line) && pages.length >= 2 && /^(?:[0-9]+|[ivxlcdm]+)$/iu.test(value);
-      if (repeatedMargin || pureFolio) {
+      if (
+        margin(line) &&
+        (titles.has(norm(value)) || (index === legalPage && /^créditos$/iu.test(value)))
+      ) {
+        removed++;
+        continue;
+      }
+      if (
+        (repeatedMargin && (headerCount.get(headerKey(value))?.size ?? 0) >= threshold) ||
+        pureFolio
+      ) {
         const firstChapterHeader = isImportHeading(value) && !seenChapterHeaders.has(value);
         if (firstChapterHeader) seenChapterHeaders.add(value);
         else {
@@ -176,9 +312,20 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
           continue;
         }
       }
-      if (isImportHeading(value) || (value.length < 120 && line.height > median * 1.3)) {
+      if (previous?.column && previous.column !== line.column) {
         flush();
-        blocks.push({ text: value, ...(line.height > median * 1.3 ? { headingLevel: 1 } : {}) });
+        previous = undefined;
+      }
+      if (
+        index !== legalPage &&
+        (isImportHeading(value) || (value.length < 120 && line.height > median * 1.3))
+      ) {
+        flush();
+        blocks.push({
+          sourcePage: index + 1,
+          text: value,
+          ...(line.height > median * 1.3 ? { headingLevel: 1 } : {}),
+        });
         previous = undefined;
         continue;
       }
@@ -186,7 +333,8 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
       const gap = samePage ? Math.abs(previous!.y - line.y) : 0;
       // La sangría se mide contra la caja de cada hoja. En un pliego los
       // márgenes cambian de lado y dos párrafos pueden empezar en la misma x.
-      const indented = line.x - left > Math.max(8, median * 0.8) && line.x - left < median * 3;
+      const indented =
+        !line.column && line.x - left > Math.max(8, median * 0.8) && line.x - left < median * 3;
       const wrapped = previous && (samePage ? previous.right >= right - median * 2 : true);
       const split =
         (wrapped || previous?.wraps) &&
@@ -202,14 +350,27 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
               (previous.right < right - median * 2 && /[.!?…»”]$/u.test(text)))) ||
           /^—/u.test(value) ||
           titlePage ||
-          (index === legalPage && !wrapped));
+          (index === legalPage && !wrapped) ||
+          (samePage &&
+            previous.right < right - median * 3 &&
+            /^[A-ZÁÉÍÓÚ¿¡]/u.test(value) &&
+            /[.:!?…»”]$/u.test(text)));
+      if (paragraphBreak) flush();
+      const pos = split || text.endsWith("\u00ad") ? text.length - 1 : text.length + (text ? 1 : 0);
+      const trim = line.text.length - line.text.trimStart().length;
+      if (pos < text.length && spans.length) spans.at(-1)!.to = Math.min(pos, spans.at(-1)!.to);
+      if (value === line.text.trim())
+        for (const span of line.spans ?? []) {
+          const from = pos + Math.max(0, span.from - trim),
+            to = pos + Math.min(value.length, span.to - trim);
+          if (to > from) spans.push({ ...span, from, to });
+        }
       if (split) {
         text = text.slice(0, -1) + value;
         joined++;
         previous = line;
         continue;
       }
-      if (paragraphBreak) flush();
       if (!text && !titlePage && index !== legalPage && line.height === median && spacing >= 1.2)
         leading = Math.round(spacing * 100) / 100;
       // Las continuaciones de renglón y de página se reúnen sin inventar palabras.
@@ -223,5 +384,28 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
     placeImages(-Infinity);
   }
   flush();
-  return { blocks, removed, joined };
+  return {
+    blocks,
+    removed,
+    joined,
+    columns: all.filter((lines) => lines.some((l) => l.column)).length,
+  };
+}
+
+/** El pie de una sección puede quedar unido sin espacio al título siguiente.
+ * Señalarlo para revisión, sin tomar decisiones sobre el manuscrito. */
+export function joinedTitles(sections: readonly { title: string }[]) {
+  return sections
+    .filter(({ title }, i) => {
+      const previous = sections[i - 1]?.title.trim().toLowerCase().split(/\s+/u);
+      if (!previous || previous.length < 3) return false;
+      const suffix = previous.slice(-3).join(" ");
+      const current = title.trim().toLowerCase();
+      return (
+        suffix.length >= 10 &&
+        current.endsWith(suffix) &&
+        /\p{L}/u.test(current.at(-suffix.length - 1) ?? "")
+      );
+    })
+    .map((s) => s.title);
 }

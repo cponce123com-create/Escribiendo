@@ -1,6 +1,6 @@
 import { detectImportSections } from "./import-detection";
 import { expect, it } from "vitest";
-import { pdfImportBlocks, type PdfImportPage } from "./import-pdf-layout";
+import { joinedTitles, pdfImportBlocks, type PdfImportPage } from "./import-pdf-layout";
 const line = (str: string, y: number, x = 40, height = 11) => ({
   str,
   hasEOL: true,
@@ -119,4 +119,85 @@ it("conserva el interlineado amplio medido en varios renglones", () => {
     { height: 800, items: [600, 586, 572, 558].map((y) => line("Una frase", y)) },
   ]);
   expect(blocks[0]?.node?.attrs?.pdfLineHeight).toBe(1.27);
+});
+
+it("suprime cabeceras por capítulo y agrupa títulos en dos renglones sin duplicar el índice", () => {
+  const pages = [
+    {
+      height: 800,
+      items: [
+        line("Índice", 700),
+        line("Capítulo 1: El río 7", 680),
+        line("Capítulo 2: El bosque 9", 660),
+        line("Epílogo 11", 640),
+      ],
+    },
+    {
+      height: 800,
+      items: [
+        line("Capítulo 1: El", 690, 50, 20),
+        line("río", 666, 60, 20),
+        line("La primera parte.", 600),
+      ],
+    },
+    ...Array.from({ length: 4 }, () => ({
+      height: 800,
+      items: [line("Capítulo 1: El río", 780), line("Una palabra.", 640)],
+    })),
+    ...Array.from({ length: 6 }, () => ({ height: 800, items: [line("Otro pasaje.", 650)] })),
+  ];
+  const result = pdfImportBlocks(pages);
+  expect(result.removed).toBe(4);
+  expect(detectImportSections(result.blocks, "Sin título").map((s) => s.title)).toEqual([
+    "Índice",
+    "Capítulo 1: El río",
+  ]);
+});
+it("reconstruye dos columnas de izquierda a derecha", () => {
+  const items = Array.from({ length: 6 }, (_, i) => [
+    line("Texto izquierdo " + i, 620 - 15 * i),
+    line("Texto derecho " + i, 620 - 15 * i, 320),
+  ]).flat();
+  const result = pdfImportBlocks([{ width: 550, height: 800, items }]);
+  expect(result.columns).toBe(1);
+  const text = result.blocks.map((b) => b.text).join(" ");
+  expect(text.indexOf("izquierdo 5")).toBeLessThan(text.indexOf("derecho 0"));
+});
+it("mantiene cursivas en un párrafo partido y la raya de diálogo", () => {
+  const result = pdfImportBlocks([
+    {
+      height: 800,
+      items: [
+        { ...line("—Regre-", 630), italic: true },
+        { ...line("saremos.", 617), italic: true },
+        line("—Bien.", 604),
+      ],
+    },
+  ]);
+  expect(result.blocks.map((b) => b.text)).toEqual(["—Regresaremos.", "—Bien."]);
+  const nodes = result.blocks[0]!.node!.content!;
+  expect(nodes.map((n) => n.text).join("")).toBe("—Regresaremos.");
+  expect(nodes.every((n) => n.marks?.[0]?.type === "italic")).toBe(true);
+});
+
+it("avisa si hay restos de una cabecera pegados al título sin borrar el original", () => {
+  const titles = [
+    "Capítulo 1: La luz del faro",
+    "Parte II. El viajeroLuz del faro",
+    "Parte III. El viajero Luz del faro",
+  ];
+  expect(joinedTitles(titles.map((title) => ({ title })))).toEqual([titles[1]]);
+});
+
+it("agrupa cursivas separadas por espacios de PDF y mantiene el resto sin marcas", () => {
+  const lines = [
+    { ...line("Este", 600, 40), italic: true, hasEOL: false },
+    { ...line("aviso", 600, 65), italic: true, hasEOL: false },
+    line("final.", 600, 95),
+  ];
+  const { blocks } = pdfImportBlocks([{ height: 800, items: lines }]);
+  expect(blocks[0]?.node?.content).toEqual([
+    { type: "text", text: "Este aviso", marks: [{ type: "italic" }] },
+    { type: "text", text: " final." },
+  ]);
 });

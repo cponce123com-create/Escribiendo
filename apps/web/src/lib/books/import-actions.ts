@@ -94,7 +94,7 @@ export async function importBookAction(
   try {
     const bytes = new Uint8Array(await upload.arrayBuffer());
     fingerprint = createHash("sha256").update(bytes).digest("hex");
-    imported = await parseBookImport(upload.name, bytes);
+    imported = await parseBookImport(upload.name, bytes, { ocr: formData.get("ocr") === "yes" });
   } catch (error) {
     if (error instanceof BookImportError) return errorState(error.message, { file: error.message });
     logger.error("books.import_parse_error", {
@@ -403,13 +403,17 @@ export async function analyzeBookImportAction(formData: FormData): Promise<Impor
     return { status: "error", message: "El archivo no puede superar los 15 MB." };
   try {
     const bytes = new Uint8Array(await upload.arrayBuffer());
-    const imported = await parseBookImport(upload.name, bytes);
+    const imported = await parseBookImport(upload.name, bytes, {
+      review: true,
+      ocr: formData.get("ocr") === "yes",
+    });
     return {
       status: "success",
       preview: {
         requestId: randomUUID(),
         fingerprint: createHash("sha256").update(bytes).digest("hex"),
         format: imported.format,
+        ...(imported.pdfReview ? { pdfReview: imported.pdfReview } : {}),
         ...(imported.cover ? { coverUrl: imported.cover.url } : {}),
         title: imported.title ?? "",
         authorName: imported.authorName ?? "",

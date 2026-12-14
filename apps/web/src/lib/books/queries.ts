@@ -387,26 +387,26 @@ export async function getRevisionContent(
 }
 
 /** Una sola sección para las muestras. Nunca enviamos el capítulo completo al selector. */
-export async function chapterSample(session: SessionContext, bookId: string) {
+export async function chapterSample(session: SessionContext, bookId: string, sectionId?: string) {
   const row = await prisma.bookSection.findFirst({
     where: {
       bookId,
       deletedAt: null,
       type: "CHAPTER",
       includeInExport: true,
-      wordCount: { gt: 0 },
+      ...(sectionId ? { id: sectionId } : { wordCount: { gt: 0 } }),
       book: { workspaceId: session.workspace.id, deletedAt: null },
     },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-    select: { title: true, content: true },
+    select: { id: true, title: true, content: true },
   });
   if (!row) return null;
   try {
     const text = extractPlainText(parseTiptapDocument(row.content))
-      .replace(/\s+/gu, " ")
+      .replace(/[^\S\n]+/gu, " ")
       .trim()
-      .slice(0, 420);
-    return text ? { title: row.title.slice(0, 70), text } : null;
+      .slice(0, 3600);
+    return { id: row.id, title: row.title, text };
   } catch {
     return null;
   }

@@ -55,7 +55,13 @@ export interface LayoutBlock {
   styleOverride?: Partial<
     Pick<
       TypographyStyle,
-      "fontSizePt" | "lineHeight" | "spaceAfterPt" | "spaceBeforePt" | "firstLineIndentMm"
+      | "fontFamily"
+      | "alignment"
+      | "fontSizePt"
+      | "lineHeight"
+      | "spaceAfterPt"
+      | "spaceBeforePt"
+      | "firstLineIndentMm"
     >
   >;
   /**
@@ -257,6 +263,7 @@ export interface LaidOutBlock {
   /** El bloque es el primero de su sección. */
   firstOfSection?: boolean;
   /** El bloque continúa de un párrafo partido en la página anterior. */
+  continues?: boolean;
   continued?: boolean;
   /** Inicial opcional para la primera línea del párrafo. */
   dropCapCharacter?: string;
@@ -827,6 +834,7 @@ export function paginate(
             ),
           }
         : {}),
+      balanced: style.balanced === true && style.alignment === "justify" && block.kind === "body",
       hyphenation: style.hyphenation,
       // Los títulos se componen en negrita: si se midieran como redonda, la
       // línea cabría en el cálculo y se saldría en el papel.
@@ -1074,6 +1082,7 @@ export function paginate(
           kind: block.kind,
           style,
           lines: pending.slice(0, take).map(toLaidOutLine),
+          continues: true,
           spaceBeforeMm: before,
           ...(isFirstChunk && block.ornament ? { ornament: block.ornament } : {}),
           spaceAfterMm: 0,

@@ -100,14 +100,23 @@ export function textLinePlacement(
     xMm += Math.max(0, (widthMm - naturalWidthMm) / 2);
   } else if (block.style.alignment === "right") {
     xMm += Math.max(0, widthMm - naturalWidthMm);
-  } else if (block.style.alignment === "justify" && lineIndex < block.lines.length - 1) {
+  } else if (
+    block.style.alignment === "justify" &&
+    (lineIndex < block.lines.length - 1 || block.continues)
+  ) {
     const spaces = segments.reduce(
       (count, segment) => count + (segment.text.match(/ /gu)?.length ?? 0),
       0,
     );
 
     if (spaces > 0) {
-      wordSpacingPt = (Math.max(0, widthMm - naturalWidthMm) / spaces) * (72 / 25.4);
+      const hang =
+        block.style.balanced && /[.,;:!?»”]$/u.test(line?.text ?? "")
+          ? Math.min(0.55, block.style.fontSizePt * 0.035)
+          : 0;
+      wordSpacingPt = (Math.max(0, widthMm + hang - naturalWidthMm) / spaces) * (72 / 25.4);
+      if (block.style.balanced)
+        wordSpacingPt = Math.min(wordSpacingPt, block.style.fontSizePt * 0.45);
     }
   }
 

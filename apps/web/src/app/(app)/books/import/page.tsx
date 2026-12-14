@@ -26,7 +26,7 @@ export default async function ImportBookPage() {
       </header>
 
       <section className="panel p-6 sm:p-7" aria-label="Archivo y datos del libro">
-        <BookImportForm />
+        <BookImportForm ocr={/^(spa|eng)$/u.test(process.env.PDF_OCR_LANGUAGE ?? "")} />
       </section>
 
       <p className="text-xs text-ink-muted">

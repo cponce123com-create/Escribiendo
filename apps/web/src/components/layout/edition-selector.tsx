@@ -1,6 +1,6 @@
 "use client";
 
-import { writePreference } from "@/lib/layout/preferences";
+import { saveDesign, selectSample, writePreference } from "@/lib/layout/preferences";
 import { useActionState, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { ChapterOrnament } from "./ornament";
 import type { LayoutProfileSummary, TemplateSummary } from "@/lib/layout/profiles";
 import { trimLabels, trimPage } from "@/lib/layout/trim";
 import {
+  overridesSchema,
   chapterHeading,
   sceneSchema,
   ornamentSchema,
@@ -30,7 +31,10 @@ type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
 interface Props {
   accountFavorite: string | null;
   ornament: Ornament;
-  sample?: { title: string; text: string } | null;
+  options: Pick<Choice, "balanced" | "overrides">;
+  chapters: { id: string; title: string }[];
+  designs: Awaited<ReturnType<typeof saveDesign>>;
+  sample?: { id: string; title: string; text: string } | null;
   bookId: string;
   userId: string;
   templates: Style[];
@@ -42,6 +46,8 @@ interface Props {
   chapterStyle: ChapterStyle;
 }
 interface Choice {
+  balanced: boolean;
+  overrides: Record<string, ChapterStyle>;
   ornament: Ornament;
   style: string;
   size: string;
@@ -79,6 +85,8 @@ function restoreDraft(
         profiles.some((p) => p.id === d.size))
     ) {
       return {
+        balanced: d.balanced === true,
+        overrides: overridesSchema.safeParse(d.overrides).data ?? {},
         ornament: ornamentSchema.safeParse(d.ornament).data ?? "none",
         scene: sceneSchema.safeParse(d.scene).data ?? "* * *",
         style: d.style,
@@ -93,7 +101,10 @@ function restoreDraft(
   return null;
 }
 export function EditionSelector({
-  sample,
+  sample: firstSample,
+  chapters,
+  designs,
+  options,
   bookId,
   userId,
   templates,
@@ -107,6 +118,39 @@ export function EditionSelector({
   chapterStyle,
 }: Props) {
   const router = useRouter();
+  const [sample, setSample] = useState(firstSample);
+  const [loading, setLoading] = useState(false);
+  const [past, setPast] = useState<Choice[]>([]);
+  const [future, setFuture] = useState<Choice[]>([]);
+  const [zoom, setZoom] = useState(1);
+  const [mode, setMode] = useState<"page" | "spread" | "compare">("page");
+  const [other, setOther] = useState("");
+  const [catalog, setCatalog] = useState(designs);
+  const [label, setLabel] = useState("");
+  async function readChapter(id: string) {
+    setLoading(true);
+    try {
+      const next = await selectSample(bookId, id);
+      if (next) setSample(next);
+      else setFavoriteStatus("No se encontró el capítulo.");
+    } catch {
+      setFavoriteStatus("No se pudo abrir la muestra.");
+    } finally {
+      setLoading(false);
+    }
+  }
+  async function storeDesign(name: string, value: Choice | null) {
+    setSyncing(true);
+    try {
+      setCatalog(await saveDesign(name, value));
+      setLabel("");
+      setFavoriteStatus(value ? "Diseño guardado en tu cuenta." : "Diseño eliminado.");
+    } catch {
+      setFavoriteStatus("No se pudo guardar la colección. Admite hasta 20 diseños.");
+    } finally {
+      setSyncing(false);
+    }
+  }
   const key = `layout:v1:${userId}:${bookId}`;
   const favoriteKey = "layout:favorite:v1:" + userId;
   const [favorite, setFavorite] = useState<string | null | undefined>(undefined);
@@ -140,6 +184,7 @@ export function EditionSelector({
     }
   }
   const initial: Choice = {
+    ...options,
     style: selectedTemplateId ?? templates[0]?.id ?? "",
     size: appliedSize ?? profileId ?? "template",
     scene: sceneMark,
@@ -163,7 +208,11 @@ export function EditionSelector({
   const choice = draft ?? initial;
   const { style, size, chapter, copy } = choice;
   function change(patch: Partial<Choice>) {
-    const next = { ...choice, ...patch };
+    setPast([...past.slice(-39), choice]);
+    setFuture([]);
+    commit({ ...choice, ...patch });
+  }
+  function commit(next: Choice) {
     setDraft(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
@@ -182,6 +231,8 @@ export function EditionSelector({
     });
   }
   function clear() {
+    setPast([]);
+    setFuture([]);
     setDraft(null);
     try {
       const current = restoreDraft(readDraft(key), templates, profiles);
@@ -193,6 +244,8 @@ export function EditionSelector({
         current.chapter === draft.chapter &&
         current.scene === draft.scene &&
         current.ornament === draft.ornament &&
+        current.balanced === draft.balanced &&
+        JSON.stringify(current.overrides) === JSON.stringify(draft.overrides) &&
         current.copy === draft.copy
       )
         localStorage.removeItem(key);
@@ -230,203 +283,163 @@ export function EditionSelector({
     marginBottomMm: bottom,
     gutterMm: gutter,
   } = page;
-  const heading = chapterHeading(template.heading, chapter);
+  const custom = sample ? choice.overrides[sample.id] : undefined;
+  const activeChapter = custom ?? chapter;
+  const heading = chapterHeading(template.heading, activeChapter);
+  const alternate =
+    templates.find((t) => t.id === other && t.id !== style) ??
+    templates.find((t) => t.id !== style);
+  const pair = mode !== "page";
   const body = template.body;
   return (
     <form id="layout-edition" action={action} className="edition-controls space-y-4">
       <input type="hidden" name="bookId" value={bookId} />
+      <input type="hidden" name="chapterOverrides" value={JSON.stringify(choice.overrides)} />
       <fieldset disabled={!ready || pending || syncing} className="min-w-0 space-y-4">
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-          <label className="field-label min-w-0">
-            Estilo editorial
-            <select
-              className="field-input mt-2 min-h-11 w-full min-w-0"
-              name="templateId"
-              value={template.id}
-              onChange={(e) => chooseStyle(e.target.value)}
-            >
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field-label min-w-0">
-            Tamaño de página
-            <select
-              className="field-input mt-2 min-h-11 w-full min-w-0"
-              name={copy && source ? undefined : "trim"}
-              value={size}
-              onChange={(e) => change({ size: e.target.value, copy: false })}
-            >
-              <option value="template">
-                Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
-              </option>
-              {Object.entries(trimLabels).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-              {profiles.length > 0 && (
-                <optgroup label="Perfiles guardados">
-                  {profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.id === profileId ? "En uso · " + p.name : p.name} · {p.pageWidthMm} ×{" "}
-                      {p.pageHeightMm} mm
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          </label>
-        </div>
-        {copy && source && <input type="hidden" name="trim" value={source.id} />}
-        {source && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              name="copyProfile"
-              value="yes"
-              type="checkbox"
-              checked={copy}
-              onChange={(e) => change({ copy: e.target.checked })}
-            />
-            Crear una copia para este libro{" "}
-            {source.usedBy > 1 && `(perfil compartido por ${source.usedBy} ediciones)`}
-          </label>
-        )}
-        <div className="flex flex-wrap gap-3 text-sm">
-          <button type="button" className="underline" onClick={() => remember(choice)}>
-            Guardar favorita
-          </button>
-          {savedChoice && (
-            <>
+        <div className="studio-settings min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong className="eyebrow">Diseño</strong>
+            <div className="flex gap-3 text-sm text-accent">
               <button
                 type="button"
-                className="underline"
-                onClick={() => change({ ...savedChoice, copy: false })}
-              >
-                Usar favorita
-              </button>
-              <button type="button" className="underline" onClick={() => remember(null)}>
-                Quitar favorita
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            className="underline"
-            onClick={() =>
-              change({
-                size: "template",
-                chapter: "template",
-                ornament: "none",
-                scene: "* * *",
-                copy: false,
-              })
-            }
-          >
-            Restaurar estilo
-          </button>
-          {favoriteStatus && <span role="status">{favoriteStatus}</span>}
-        </div>
-        <details className="rounded-xl border border-line px-3">
-          <summary className="cursor-pointer py-3 text-sm font-semibold">
-            Comparar plantillas
-          </summary>
-          <div className="grid max-h-96 overflow-y-auto grid-cols-2 gap-2 pb-3 sm:grid-cols-3">
-            {templates.map((t) => (
-              <button
-                type="button"
-                key={t.id}
-                aria-pressed={t.id === template.id}
-                onClick={() => chooseStyle(t.id)}
-                className={`min-w-0 rounded-lg border p-3 transition-colors motion-reduce:transition-none ${t.id === template.id ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="mx-auto mb-2 block max-w-28 h-36 overflow-hidden rounded-sm bg-white p-2 text-black shadow-sm"
-                >
-                  <span
-                    className="block"
-                    style={{
-                      fontFamily: t.garamond ? "Cormorant Garamond" : t.heading.fontFamily,
-                      textAlign: t.heading.alignment,
-                      fontSize: t.heading.fontSizePt * 0.7,
-                      fontWeight: t.heading.fontFamily === "sans-serif" ? 600 : 400,
-                    }}
-                  >
-                    {sample?.title ?? "Capítulo I"}
-                  </span>
-                  <span
-                    className="mt-1 block"
-                    style={{
-                      fontFamily: t.garamond ? "Cormorant Garamond" : t.body.fontFamily,
-                      lineHeight: t.body.lineHeight,
-                      textAlign: t.body.alignment,
-                      fontSize: t.body.fontSizePt * 0.87,
-                    }}
-                  >
-                    {sample?.text.slice(0, 175) ??
-                      "La tarde caía sobre el valle. Las luces del pueblo se encendían."}
-                  </span>
-                </span>
-                <span className="text-sm">{t.name}</span>
-                <span aria-hidden="true" className="mt-1 block text-xs text-ink-muted">
-                  {t.body.fontSizePt} pt · {t.body.lineHeight}
-                </span>
-              </button>
-            ))}
-          </div>
-        </details>
-        <div className="edition-sample grid items-center gap-4 rounded-xl bg-accent/5 p-4 sm:grid-cols-2 motion-safe:transition-colors focus-within:bg-accent/10">
-          <div aria-hidden="true" className="mx-auto w-full max-w-52">
-            <div
-              className="w-full bg-[#fffdf7] text-[#25231e] shadow-md overflow-hidden [container-type:inline-size]"
-              style={{ aspectRatio: w + "/" + h }}
-            >
-              <div
-                style={{
-                  paddingTop: (top / w) * 100 + "%",
-                  paddingLeft: ((inner + gutter) / w) * 100 + "%",
-                  paddingRight: (outer / w) * 100 + "%",
+                className="disabled:opacity-40"
+                disabled={!past.length}
+                onClick={() => {
+                  setFuture([choice, ...future]);
+                  setPast(past.slice(0, -1));
+                  commit(past.at(-1)!);
                 }}
               >
-                <div
-                  className="overflow-hidden"
-                  style={{ height: ((h - top - bottom) / w) * 100 + "cqw" }}
-                >
-                  <ChapterOrnament kind={choice.ornament} />
-                  <div
-                    style={{
-                      fontFamily:
-                        template.garamond && heading.fontFamily === "serif"
-                          ? "Cormorant Garamond"
-                          : heading.fontFamily,
-                      fontSize: ((heading.fontSizePt * 25.4) / 72 / w) * 100 + "cqw",
-                      textAlign: heading.alignment,
-                      lineHeight: heading.lineHeight,
-                      marginBlock: "7% 10%",
-                      fontWeight: 700,
-                    }}
-                  >
-                    {sample?.title ?? "Capítulo I"}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: template.garamond ? "Cormorant Garamond" : body.fontFamily,
-                      fontSize: ((body.fontSizePt * 25.4) / 72 / w) * 100 + "cqw",
-                      lineHeight: body.lineHeight,
-                      textAlign: body.alignment,
-                    }}
-                  >
-                    {sample?.text ??
-                      "La tarde caía sobre el valle. Las luces del pueblo se encendían. Desde el puente se veía la última barca regresar a la orilla. Un niño la esperaba con una carta en la mano."}
-                  </div>
-                </div>
-              </div>
+                Deshacer
+              </button>
+              <button
+                type="button"
+                className="disabled:opacity-40"
+                disabled={!future.length}
+                onClick={() => {
+                  setPast([...past, choice]);
+                  setFuture(future.slice(1));
+                  commit(future[0]!);
+                }}
+              >
+                Rehacer
+              </button>
             </div>
           </div>
+          <div className="grid min-w-0 gap-3">
+            <label className="field-label min-w-0">
+              Estilo editorial
+              <select
+                className="field-input mt-2 min-h-11 w-full min-w-0"
+                name="templateId"
+                value={template.id}
+                onChange={(e) => chooseStyle(e.target.value)}
+              >
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field-label min-w-0">
+              Tamaño de página
+              <select
+                className="field-input mt-2 min-h-11 w-full min-w-0"
+                name={copy && source ? undefined : "trim"}
+                value={size}
+                onChange={(e) => change({ size: e.target.value, copy: false })}
+              >
+                <option value="template">
+                  Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
+                </option>
+                {Object.entries(trimLabels).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+                {profiles.length > 0 && (
+                  <optgroup label="Perfiles guardados">
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.id === profileId ? "En uso · " + p.name : p.name} · {p.pageWidthMm} ×{" "}
+                        {p.pageHeightMm} mm
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+          </div>
+          {copy && source && <input type="hidden" name="trim" value={source.id} />}
+          {source && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                name="copyProfile"
+                value="yes"
+                type="checkbox"
+                checked={copy}
+                onChange={(e) => change({ copy: e.target.checked })}
+              />
+              Crear una copia para este libro{" "}
+              {source.usedBy > 1 && `(perfil compartido por ${source.usedBy} ediciones)`}
+            </label>
+          )}
+          <div className="flex flex-wrap gap-3 text-sm">
+            <button type="button" className="underline" onClick={() => remember(choice)}>
+              Guardar favorita
+            </button>
+            {savedChoice && (
+              <>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() =>
+                    change({ ...savedChoice, overrides: choice.overrides, copy: false })
+                  }
+                >
+                  Usar favorita
+                </button>
+                <button type="button" className="underline" onClick={() => remember(null)}>
+                  Quitar favorita
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="underline"
+              onClick={() =>
+                change({
+                  size: "template",
+                  chapter: "template",
+                  balanced: false,
+                  overrides: {},
+                  ornament: "none",
+                  scene: "* * *",
+                  copy: false,
+                })
+              }
+            >
+              Restaurar estilo
+            </button>
+            {favoriteStatus && <span role="status">{favoriteStatus}</span>}
+          </div>
+          <label className="flex gap-2 items-start text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              name="balance"
+              value="yes"
+              checked={choice.balanced}
+              onChange={(e) => change({ balanced: e.target.checked })}
+            />
+            <span>
+              Justificación equilibrada
+              <span className="block text-xs text-ink-soft">
+                Guionado en español y ajuste de espacios
+              </span>
+            </span>
+          </label>
           <div className="min-w-0 space-y-3">
             <label className="field-label">
               Títulos de capítulo
@@ -493,48 +506,430 @@ export function EditionSelector({
               {template.description} {sample ? "Muestra de tu manuscrito." : "Texto de ejemplo."}
             </p>
           </div>
-        </div>
-        {draft && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p role="status">
-              {local
-                ? "Borrador guardado en este dispositivo."
-                : "No se pudo guardar el borrador local."}{" "}
-              Aplica los cambios o continúa a Vista previa para guardarlos.
-            </p>
-            <button type="button" className="underline" onClick={clear}>
-              Descartar cambios
-            </button>
+          <details className="rounded-xl border border-line px-3 text-sm">
+            <summary className="cursor-pointer py-3 font-semibold">
+              Mis diseños ({catalog.length})
+            </summary>
+            <div className="space-y-3 pb-3">
+              {catalog.map((d) => {
+                const candidate = restoreDraft(JSON.stringify(d.choice), templates, profiles);
+                return (
+                  <div key={d.name} className="flex justify-between gap-3">
+                    <button
+                      type="button"
+                      className="text-left underline disabled:opacity-50"
+                      disabled={!candidate}
+                      onClick={() =>
+                        candidate && change({ ...candidate, overrides: choice.overrides })
+                      }
+                    >
+                      {d.name}
+                      {!candidate && " · Perfil no disponible"}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={"Eliminar " + d.name}
+                      onClick={() => storeDesign(d.name, null)}
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                );
+              })}
+              <input
+                className="field-input"
+                maxLength={50}
+                placeholder="Nombre del diseño"
+                aria-label="Nombre del diseño"
+                value={label}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault();
+                }}
+                onChange={(e) => setLabel(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => storeDesign(label, choice)}
+                disabled={!label.trim()}
+              >
+                {catalog.some((d) => d.name === label.trim())
+                  ? "Actualizar diseño"
+                  : "Guardar diseño"}
+              </button>
+            </div>
+          </details>
+          <details className="rounded-xl border border-line px-3">
+            <summary className="cursor-pointer py-3 text-sm font-semibold">
+              Comparar plantillas
+            </summary>
+            <div className="grid max-h-96 overflow-y-auto grid-cols-2 gap-2 pb-3 sm:grid-cols-3">
+              {templates.map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  aria-pressed={t.id === template.id}
+                  onClick={() => chooseStyle(t.id)}
+                  className={`min-w-0 rounded-lg border p-3 transition-colors motion-reduce:transition-none ${t.id === template.id ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mx-auto mb-2 block max-w-28 h-36 overflow-hidden rounded-sm bg-white p-2 text-black shadow-sm"
+                  >
+                    <span
+                      className="block"
+                      style={{
+                        fontFamily: t.garamond ? "Cormorant Garamond" : t.heading.fontFamily,
+                        textAlign: t.heading.alignment,
+                        fontSize: t.heading.fontSizePt * 0.7,
+                        fontWeight: t.heading.fontFamily === "sans-serif" ? 600 : 400,
+                      }}
+                    >
+                      {sample?.title ?? "Capítulo I"}
+                    </span>
+                    <span
+                      className="mt-1 block"
+                      style={{
+                        fontFamily: t.garamond ? "Cormorant Garamond" : t.body.fontFamily,
+                        lineHeight: t.body.lineHeight,
+                        textAlign: t.body.alignment,
+                        fontSize: t.body.fontSizePt * 0.87,
+                      }}
+                    >
+                      {sample?.text.slice(0, 175) ??
+                        "La tarde caía sobre el valle. Las luces del pueblo se encendían."}
+                    </span>
+                  </span>
+                  <span className="text-sm">{t.name}</span>
+                  <span aria-hidden="true" className="mt-1 block text-xs text-ink-muted">
+                    {t.body.fontSizePt} pt · {t.body.lineHeight}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </details>
+
+          {draft && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p role="status">
+                {local
+                  ? "Borrador guardado en este dispositivo."
+                  : "No se pudo guardar el borrador local."}{" "}
+                Aplica los cambios o continúa a Vista previa para guardarlos.
+              </p>
+              <button type="button" className="underline" onClick={clear}>
+                Descartar cambios
+              </button>
+            </div>
+          )}
+          {(!draft || state.status === "error") && <FormMessage state={state} />}
+          <button className="btn btn-primary min-h-11 w-full" type="submit">
+            {pending ? "Guardando…" : "Aplicar plantilla"}
+          </button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {draft ? (
+              <>
+                <button className="btn btn-secondary" name="next" value="preview">
+                  Guardar y previsualizar
+                </button>
+                <button className="btn btn-secondary" name="next" value="export">
+                  Guardar y exportar
+                </button>
+              </>
+            ) : (
+              <>
+                {profileId && (
+                  <Link className="btn btn-secondary" href={`/books/${bookId}/preview`}>
+                    Ver la vista previa paginada
+                  </Link>
+                )}
+                <Link className="btn btn-secondary" href={`/books/${bookId}/export`}>
+                  Siguiente: exportar →
+                </Link>
+              </>
+            )}
           </div>
-        )}
-        {(!draft || state.status === "error") && <FormMessage state={state} />}
-        <button className="btn btn-primary min-h-11 w-full" type="submit">
-          {pending ? "Guardando…" : "Aplicar plantilla"}
-        </button>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {draft ? (
+        </div>
+        <div className="studio-chapters min-w-0 space-y-3">
+          <p className="eyebrow">Capítulos · {chapters.length}</p>
+          {chapters.length > 0 ? (
             <>
-              <button className="btn btn-secondary" name="next" value="preview">
-                Guardar y previsualizar
-              </button>
-              <button className="btn btn-secondary" name="next" value="export">
-                Guardar y exportar
-              </button>
+              <select
+                className="field-input studio-chapter-select"
+                disabled={loading}
+                aria-label="Elegir capítulo de muestra"
+                value={sample?.id ?? ""}
+                onChange={(e) => readChapter(e.target.value)}
+              >
+                {!sample && (
+                  <option value="" disabled>
+                    Selecciona un capítulo
+                  </option>
+                )}
+                {chapters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              <span hidden id="custom-title-description">
+                Título personalizado
+              </span>
+              <div className="studio-list" role="group" aria-label="Capítulos de muestra">
+                {chapters.map((c) => (
+                  <button
+                    className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-accent/5 aria-pressed:bg-accent/10 aria-pressed:font-semibold aria-pressed:text-accent"
+                    type="button"
+                    disabled={loading}
+                    key={c.id}
+                    aria-pressed={sample?.id === c.id}
+                    aria-describedby={
+                      choice.overrides[c.id] ? "custom-title-description" : undefined
+                    }
+                    onClick={() => readChapter(c.id)}
+                  >
+                    {c.title}
+                    {choice.overrides[c.id] && (
+                      <span aria-hidden="true" title="Título personalizado">
+                        {" "}
+                        · ✦
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              {sample && (
+                <label className="field-label">
+                  Título de este capítulo
+                  <select
+                    className="field-input mt-2"
+                    disabled={loading}
+                    value={custom ?? ""}
+                    onChange={(e) => {
+                      const overrides = { ...choice.overrides };
+                      if (e.target.value)
+                        overrides[sample.id] = chapterSchema.parse(e.target.value);
+                      else delete overrides[sample.id];
+                      change({ overrides });
+                    }}
+                  >
+                    <option value="">Usar el estilo general</option>
+                    {chapterSchema.options
+                      .filter((s) => s !== "template")
+                      .map((s) => (
+                        <option key={s} value={s}>
+                          {chapterLabels[s]}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
             </>
           ) : (
-            <>
-              {profileId && (
-                <Link className="btn btn-secondary" href={`/books/${bookId}/preview`}>
-                  Ver la vista previa paginada
-                </Link>
-              )}
-              <Link className="btn btn-secondary" href={`/books/${bookId}/export`}>
-                Siguiente: exportar →
-              </Link>
-            </>
+            <p className="text-sm text-ink-soft">Agrega un capítulo para ver tu texto.</p>
           )}
+        </div>
+        <div
+          className="edition-sample min-w-0 rounded-xl border border-line bg-accent/5 p-3"
+          aria-busy={loading}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="inline-flex rounded-lg border border-line bg-surface p-1">
+              {(["page", "spread", "compare"] as const).map((m, i) => (
+                <button
+                  type="button"
+                  className="min-h-9 rounded-md px-2 aria-pressed:bg-accent aria-pressed:text-white"
+                  key={m}
+                  aria-pressed={mode === m}
+                  onClick={() => setMode(m)}
+                >
+                  {["Página", "Pliego", "Comparar"][i]}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center">
+              <button
+                className="p-2"
+                type="button"
+                aria-label="Reducir muestra"
+                disabled={zoom <= 0.5}
+                onClick={() => setZoom(zoom - 0.25)}
+              >
+                −
+              </button>
+              <button type="button" title="Ajustar muestra" onClick={() => setZoom(1)}>
+                {zoom * 100} %
+              </button>
+              <button
+                type="button"
+                className="p-2"
+                aria-label="Ampliar muestra"
+                disabled={zoom >= 2}
+                onClick={() => setZoom(zoom + 0.25)}
+              >
+                +
+              </button>
+            </div>
+          </div>
+          {mode === "compare" && (
+            <select
+              className="field-input mt-2"
+              aria-label="Comparar con"
+              value={alternate?.id}
+              onChange={(e) => setOther(e.target.value)}
+            >
+              {templates
+                .filter((t) => t.id !== style)
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+            </select>
+          )}
+          <div className="max-h-[67vh] overflow-auto py-5">
+            <div
+              style={{ width: zoom * 100 + "%", maxWidth: (pair ? 870 : 430) * zoom + "px" }}
+              className="mx-auto"
+            >
+              {mode === "compare" && alternate ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {[template, alternate].map((t) => (
+                    <div key={t.id}>
+                      <p className="mb-2 text-center text-xs">{t.name}</p>
+                      <SampleSheet
+                        page={page}
+                        template={t}
+                        chapter={activeChapter}
+                        choice={choice}
+                        sample={sample}
+                        spread={false}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <SampleSheet
+                  page={page}
+                  template={template}
+                  chapter={activeChapter}
+                  choice={choice}
+                  sample={sample}
+                  spread={mode === "spread"}
+                />
+              )}
+            </div>
+          </div>
+          <p className="text-center text-xs text-ink-soft">
+            {loading
+              ? "Cargando capítulo…"
+              : "Muestra orientativa · " + mm(w) + " × " + mm(h) + " mm"}
+          </p>
         </div>
       </fieldset>
     </form>
+  );
+}
+
+function SampleSheet({
+  template,
+  chapter,
+  page,
+  choice,
+  sample,
+  spread,
+}: {
+  template: Style;
+  chapter: ChapterStyle;
+  page: Style["page"] | Props["profiles"][number];
+  choice: Choice;
+  sample: Props["sample"];
+  spread: boolean;
+}) {
+  const {
+    pageWidthMm: w,
+    pageHeightMm: h,
+    marginInnerMm: inner,
+    marginOuterMm: outer,
+    marginTopMm: top,
+    marginBottomMm: bottom,
+    gutterMm: gutter,
+  } = page;
+  const body = template.body,
+    heading = chapterHeading(template.heading, chapter);
+  const font = (family: string) =>
+    template.garamond && family === "serif" ? "Cormorant Garamond" : family;
+  const pt = (v: number) => ((v * 25.4) / 72 / w) * 100 + "cqw";
+  const text =
+    sample?.text ??
+    "La tarde caía sobre el valle. Las luces del pueblo se encendían. Desde el puente se veía la última barca regresar a la orilla. Un niño la esperaba con una carta en la mano.";
+  return (
+    <div aria-hidden="true" className="flex shadow-md">
+      {(spread ? [0, 1] : [0]).map((i) => (
+        <div
+          key={i}
+          className="relative flex-1 min-w-0 overflow-hidden bg-[#fffdf7] text-[#25231e] [container-type:inline-size]"
+          style={{
+            aspectRatio: w + "/" + h,
+            boxShadow: spread ? "inset " + (i ? 1 : -1) + "px 0 8px #39251018" : undefined,
+          }}
+        >
+          <div
+            className="absolute overflow-hidden"
+            style={{
+              top: (top / h) * 100 + "%",
+              bottom: (bottom / h) * 100 + "%",
+              left: ((spread && !i ? outer : inner + gutter) / w) * 100 + "%",
+              right: ((spread && !i ? inner + gutter : outer) / w) * 100 + "%",
+            }}
+          >
+            <div
+              style={{
+                height: "100%",
+                columnWidth: "100cqw",
+                columnGap: 0,
+                columnFill: "auto",
+                transform: i ? "translateX(-100%)" : undefined,
+              }}
+            >
+              <div style={{ paddingBlock: "9%" }}>
+                <ChapterOrnament kind={choice.ornament} />
+                <div
+                  style={{
+                    fontFamily: font(heading.fontFamily),
+                    textAlign: heading.alignment,
+                    fontSize: pt(heading.fontSizePt),
+                    fontWeight: 700,
+                    lineHeight: heading.lineHeight,
+                    marginTop: "4%",
+                  }}
+                >
+                  {sample?.title ?? "Capítulo I"}
+                </div>
+              </div>
+              <div
+                lang="es"
+                style={{
+                  fontFamily: font(body.fontFamily),
+                  fontSize: pt(body.fontSizePt),
+                  lineHeight: body.lineHeight,
+                  textAlign: choice.balanced ? "justify" : body.alignment,
+                  hyphens: choice.balanced ? "auto" : "manual",
+                }}
+              >
+                {text.split("\n").map((paragraph, n) => (
+                  <p
+                    key={n}
+                    style={{ textIndent: n ? (body.firstLineIndentMm / w) * 100 + "cqw" : 0 }}
+                  >
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

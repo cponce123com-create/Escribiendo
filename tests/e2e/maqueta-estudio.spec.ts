@@ -173,3 +173,66 @@ test("plantilla favorita, perfil editorial y páginas finales por libro", async 
   await page.getByRole("button", { name: "Restaurar estilo" }).click();
   await expect(page.getByLabel("Tamaño de página")).toHaveValue("template");
 });
+
+test("estudio visual conserva estilos por capítulo y diseños personales", async ({ page }) => {
+  test.setTimeout(65000);
+  assertDisposableDatabase(process.env.DATABASE_URL ?? "");
+  const title = "Estudio " + randomUUID();
+  await page.goto("/books/new");
+  await page.getByLabel("Título", { exact: true }).fill(title);
+  await page.getByLabel("Autoría").fill("Ana Torres");
+  await page.getByRole("button", { name: "Crear libro" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  const bookId = new URL(page.url()).pathname.split("/")[2]!;
+  await prisma.bookSection.createMany({
+    data: ["Norte", "Sur"].map((name, sortOrder) => ({
+      bookId,
+      sortOrder,
+      type: "CHAPTER" as const,
+      title: name,
+      wordCount: 50,
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: ("Viajamos al " + name + ". ").repeat(50) }],
+          },
+        ],
+      },
+    })),
+  });
+  await page.setViewportSize({ width: 1550, height: 900 });
+  await page.goto("/books/" + bookId + "/layout");
+  await page.getByRole("button", { name: "Sur", exact: true }).click();
+  await expect(page.locator(".edition-sample")).toContainText("Viajamos al Sur");
+  const local = page.getByLabel("Título de este capítulo");
+  await local.selectOption("compact");
+  const balance = page.getByLabel(/Justificación equilibrada/);
+  await balance.check();
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+  await expect(balance).not.toBeChecked();
+  await page.getByRole("button", { name: "Rehacer", exact: true }).click();
+  await expect(balance).toBeChecked();
+  await page.getByRole("button", { name: "Comparar", exact: true }).click();
+  await page.getByLabel("Comparar con").selectOption({ label: "Fantasía" });
+  await page.getByText(/Mis diseños \(/).click();
+  const label = "Prueba " + randomUUID();
+  await page.getByLabel("Nombre del diseño").fill(label);
+  await page.getByRole("button", { name: "Guardar diseño", exact: true }).click();
+  await expect(page.getByText("Diseño guardado en tu cuenta.")).toBeVisible();
+  await page.getByRole("button", { name: "Aplicar plantilla", exact: true }).click();
+  await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
+  await page.reload();
+  await expect(balance).toBeChecked();
+  await expect(local).toHaveValue("");
+  await page.getByRole("button", { name: "Sur", exact: true }).click();
+  await expect(local).toHaveValue("compact");
+  await page.getByText(/Mis diseños \(/).click();
+  await balance.uncheck();
+  await page.getByRole("button", { name: label, exact: true }).click();
+  await expect(balance).toBeChecked();
+  await expect(local).toHaveValue("compact");
+  await page.getByRole("button", { name: "Eliminar " + label }).click();
+  await expect(page.getByText("Diseño eliminado.")).toBeVisible();
+});

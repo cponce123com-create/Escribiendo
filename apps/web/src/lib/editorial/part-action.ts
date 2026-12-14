@@ -10,7 +10,7 @@ import { assertCanPerform } from "@/lib/books/permissions";
 import { recomputeBookTotals } from "@/lib/books/statistics";
 import { prisma } from "@/lib/db";
 import { settingsRecord } from "./template-settings";
-import { isPart, type WritablePart, partLabels, partTypes } from "./simple-parts";
+import { isPart, type WritablePart, partLabels, partTypes, partParagraphs } from "./simple-parts";
 
 export async function savePart(input: {
   bookId: string;
@@ -36,15 +36,6 @@ export async function savePart(input: {
     return { error: "Revisa el contenido y su extensión." };
   const { bookId, part, id, version, lines, include } = data.data;
   const type = partTypes[part];
-  const document = parseTiptapDocument({
-    type: "doc",
-    content: lines.map((text) => ({
-      type: "paragraph",
-      content: text ? [{ type: "text", text }] : [],
-    })),
-  });
-  const content = document as unknown as Prisma.InputJsonValue;
-  const wordCount = countWordsInDocument(document);
   const workspaceId = session.workspace.id;
   assertCanPerform(session.workspace.role, id ? "section:update" : "section:create");
   if (part === "legal") assertCanPerform(session.workspace.role, "layout:manage");
@@ -58,10 +49,17 @@ export async function savePart(input: {
         const where = { bookId: book.id, type, deletedAt: null };
         const old = await tx.bookSection.findFirst({
           where: { ...where, ...(id ? { id } : {}) },
-          select: { id: true, title: true, version: true },
+          select: { id: true, title: true, version: true, content: true },
         });
         if ((old?.id ?? null) !== id || (old?.version ?? 0) !== version)
           throw new Error("CONFLICT");
+        const nodes = old ? parseTiptapDocument(old.content).content : [];
+        const document = parseTiptapDocument({
+          type: "doc",
+          content: partParagraphs(lines, nodes),
+        });
+        const content = document as unknown as Prisma.InputJsonValue;
+        const wordCount = countWordsInDocument(document);
         const next = { content, wordCount, version: version + 1 };
         const last = old
           ? null

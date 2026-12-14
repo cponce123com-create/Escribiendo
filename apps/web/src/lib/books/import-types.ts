@@ -22,7 +22,13 @@ export interface ImportSectionChoice {
   type: ImportSectionType;
   include: boolean;
 }
+export interface PdfReview {
+  geometry: string;
+  fonts: string[];
+  samples: Array<{ page: number; src: string; section: number }>;
+}
 export interface ImportPreview {
+  pdfReview?: PdfReview;
   coverUrl?: string;
   requestId: string;
   fingerprint: string;
