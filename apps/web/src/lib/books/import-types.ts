@@ -21,6 +21,7 @@ export interface ImportSectionChoice {
   title: string;
   type: ImportSectionType;
   include: boolean;
+  showInToc?: boolean;
 }
 export interface PdfReview {
   geometry: string;
@@ -41,6 +42,7 @@ export interface ImportPreview {
     title: string;
     type: ImportSectionType;
     words: number;
+    showInToc?: boolean;
     excerpt: string;
     detection?: { score: number; signals: string[]; confidence: "alta" | "media" | "baja" };
   }>;

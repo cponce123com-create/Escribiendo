@@ -440,16 +440,18 @@ async function readBookMatter(
                 hideFolio: true,
                 styleOverride: {
                   ...block.styleOverride,
+                  // Conservar la retícula de créditos sin partir domicilio y correo
+                  // por el ancho de la variante tipográfica.
                   fontSizePt: index < 4 ? 9.4 : 8.45,
-                  lineHeight: 1.15,
+                  lineHeight: index < 4 ? 1.15 : 10.4 / 8.45,
                   firstLineIndentMm: 0,
                   spaceBeforePt:
                     index === 0
                       ? 96
                       : /^t[ií]tulo\s*:/iu.test(block.text)
-                        ? 48
+                        ? 48.5
                         : /^(?:depósito legal|\d+.*edición)/iu.test(block.text)
-                          ? 19
+                          ? 20
                           : index === 2 ||
                               /^editado por/iu.test(blocks[index - 1]?.text ?? "") ||
                               /^editado por/iu.test(blocks[index - 2]?.text ?? "")

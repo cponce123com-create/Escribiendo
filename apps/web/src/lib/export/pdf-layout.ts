@@ -369,14 +369,28 @@ export function toPdfPages(
     }
 
     for (const box of page.marginBoxes ?? []) {
+      const pageFolio =
+        box.position === "bottom-center" && box.text === page.folioLabel && box.align === "center";
       const isTop = box.position.startsWith("top");
       const isCorner = box.position.endsWith("-corner");
       const isLeftCorner =
         box.position.startsWith("top-left") || box.position.startsWith("bottom-left");
       const rightMm = pageWidthMm - leftMm - textWidthMm;
-      const boxLeftMm = isCorner ? (isLeftCorner ? 0 : pageWidthMm - rightMm) : leftMm;
-      const boxWidthMm = isCorner ? (isLeftCorner ? leftMm : rightMm) : textWidthMm;
-      const sizePt = isTop ? 8 : 9;
+      const boxLeftMm = pageFolio
+        ? 0
+        : isCorner
+          ? isLeftCorner
+            ? 0
+            : pageWidthMm - rightMm
+          : leftMm;
+      const boxWidthMm = pageFolio
+        ? pageWidthMm
+        : isCorner
+          ? isLeftCorner
+            ? leftMm
+            : rightMm
+          : textWidthMm;
+      const sizePt = isTop ? 8 : pageFolio ? 10 : 9;
       const width = medir(box.text, {
         fontFamily: typography.body.fontFamily,
         fontSizePt: sizePt,

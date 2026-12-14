@@ -185,17 +185,29 @@ function PageSheet({
       aria-label={`Página ${displayIndex}`}
     >
       {(page.marginBoxes ?? []).map((box) => {
+        const pageFolio =
+          box.position === "bottom-center" &&
+          box.text === page.folioLabel &&
+          box.align === "center";
         const isTop = box.position.startsWith("top");
         const isCorner = box.position.endsWith("-corner");
         const isLeftCorner =
           box.position.startsWith("top-left") || box.position.startsWith("bottom-left");
-        const boxLeftMm = isCorner
-          ? isLeftCorner
-            ? 0
-            : pageWidthMm - rightMarginMm
-          : leftMarginMm;
-        const boxWidthMm = isCorner ? (isLeftCorner ? leftMarginMm : rightMarginMm) : textWidthMm;
-        const fontSizePt = isTop ? 8 : 9;
+        const boxLeftMm = pageFolio
+          ? 0
+          : isCorner
+            ? isLeftCorner
+              ? 0
+              : pageWidthMm - rightMarginMm
+            : leftMarginMm;
+        const boxWidthMm = pageFolio
+          ? pageWidthMm
+          : isCorner
+            ? isLeftCorner
+              ? leftMarginMm
+              : rightMarginMm
+            : textWidthMm;
+        const fontSizePt = isTop ? 8 : pageFolio ? 10 : 9;
         const lineMm = (fontSizePt * 25.4) / 72;
 
         return (

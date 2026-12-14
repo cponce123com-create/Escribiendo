@@ -160,3 +160,33 @@ export function detectImportSections(
   flush();
   return result;
 }
+
+// El índice impreso puede omitir una nota final sin excluirla del libro.
+// Solo sugerir esa selección si se reconoce el índice completo, con sus folios.
+export function pdfBackMatterToc(
+  sections: readonly { type?: ImportSectionType; title: string; paragraphs: string[] }[],
+) {
+  const tables = sections.filter((s) => s.type === "TABLE_OF_CONTENTS");
+  const result = new Map<number, boolean>();
+  if (tables.length !== 1) return result;
+  const key = (s: string) =>
+    s
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]/gu, "");
+  const titles = new Set<string>();
+  for (const line of tables[0]!.paragraphs) {
+    if (line.length > 1024) return result;
+    const entry = line.match(/^(.+?)(?:\.{2,}|…|\s)\s*\d+$/u);
+    if (!entry) return result;
+    titles.add(key(entry[1]!));
+  }
+  const chapters = sections.filter((s) => s.type === "CHAPTER");
+  if (titles.size < 3 || !chapters.length || !chapters.every((s) => titles.has(key(s.title))))
+    return result;
+  sections.forEach((s, index) => {
+    if (s.type === "ABOUT_AUTHOR" || s.type === "ACKNOWLEDGMENTS" || s.type === "BIBLIOGRAPHY")
+      result.set(index, titles.has(key(s.title)));
+  });
+  return result;
+}

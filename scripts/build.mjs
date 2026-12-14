@@ -25,6 +25,26 @@ if (!nextBin) {
   process.exit(1);
 }
 
+// Validar el motor y sus datos antes de desplegar con OCR en español.
+// Una página en blanco basta para comprobar la instalación sin usar libros.
+if (process.env.PDF_OCR_LANGUAGE === "spa") {
+  const check = spawnSync(
+    process.execPath,
+    [path.join(webDir, "scripts", "ocr-es.mjs"), "100", "100"],
+    {
+      cwd: webDir,
+      input: Buffer.alloc(100 * 100 * 4, 255),
+      timeout: 15000,
+      env: { PATH: process.env.PATH },
+    },
+  );
+  if (check.status !== 0) {
+    console.error("No se pudo iniciar el OCR en español. Comprueba las dependencias del servidor.");
+    process.exit(1);
+  }
+  process.stdout.write("OCR en español verificado con Tesseract local.\n");
+}
+
 const result = spawnSync(process.execPath, [nextBin, "build"], {
   cwd: webDir,
   stdio: "inherit",

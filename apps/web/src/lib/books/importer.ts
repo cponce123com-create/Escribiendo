@@ -1,5 +1,5 @@
 import "server-only";
-import { raster, recognizePage } from "./pdf-review";
+import { raster, recognizePage, pdfOcrLanguage } from "./pdf-review";
 import type { PdfReview } from "./import-types";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { readInteriorGraphics, readPdfCover, type ImportedCover } from "./pdf-cover";
@@ -695,6 +695,11 @@ async function parsePdf(
               pageNumber,
               pdfjs.OPS,
               budget,
+              pageNumber <= 6
+                ? content.items
+                    .filter((item) => item.str?.trim())
+                    .map((item) => item.transform?.[5] ?? 0)
+                : [],
             ).catch(() => []);
       const objects = (page as unknown as PDFPageProxy).commonObjs;
       const names = new Map<string, string>();
@@ -718,7 +723,7 @@ async function parsePdf(
       pages.push({ graphics, height, width, items: content.items });
     }
     const scan = !pages.some((page) => page.items.some((i) => i.str?.trim()));
-    if (scan && options.ocr && /^(spa|eng)$/u.test(process.env.PDF_OCR_LANGUAGE ?? "")) {
+    if (scan && options.ocr && pdfOcrLanguage()) {
       if (pdf.numPages > 12)
         throw new BookImportError(
           "El OCR local admite hasta 12 páginas por archivo. Divide el escaneo antes de repetir.",
@@ -726,22 +731,30 @@ async function parsePdf(
       const blocks: ImportTextBlock[] = [];
       try {
         for (let i = 1; i <= pdf.numPages; i++) {
-          const text = await recognizePage(await raster(proxy, i, 1800));
+          const text = await recognizePage(proxy, i);
           for (const part of text.split(/\n\s*\n/gu))
             if (part.trim()) blocks.push({ text: part.replace(/\n/gu, " ").trim(), sourcePage: i });
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message === "OCR_BUSY")
+          throw new BookImportError(
+            "Hay otro escaneo en curso. Vuelve a intentar la importación en unos segundos.",
+          );
         throw new BookImportError(
-          "No se pudo ejecutar el OCR local. Revisa Tesseract y el idioma instalado.",
+          "No se pudo leer el escaneo. Prueba con menos páginas o una copia más nítida.",
         );
       }
+      if (!blocks.length)
+        throw new BookImportError("El OCR no encontró texto. Prueba con una copia más nítida.");
       return {
         format: "pdf",
         title: filenameTitle(fileName),
-        warnings: ["Texto reconocido por OCR. Revisa nombres, números y párrafos."],
+        warnings: ["Texto reconocido por OCR. Revisa nombres, números, tildes y diéresis."],
         sections: validateSections(splitBlocksIntoSections(blocks, "Manuscrito")),
       };
     }
+    if (scan && pdfOcrLanguage())
+      throw new BookImportError("Este PDF parece escaneado. Activa el OCR y vuelve a analizarlo.");
     if (scan)
       throw new BookImportError(
         "No encontré texto legible en el archivo. Si es un PDF escaneado, conviértelo primero mediante OCR.",

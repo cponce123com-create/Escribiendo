@@ -1,11 +1,13 @@
 "use server";
 
+import { pdfBackMatterToc } from "./import-detection";
 import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   IMPORT_SECTION_TYPES,
   type ImportAnalysisState,
+  type ImportSectionChoice,
   type ImportSectionType,
 } from "./import-types";
 import { tieneControlesIlegales } from "@escribiendo/shared";
@@ -131,8 +133,7 @@ export async function importBookAction(
     return errorState("Primero analiza el archivo de nuevo antes de importarlo.");
   if (!rawChoices || !formText(formData, "fingerprint"))
     return errorState("Primero analiza el archivo y revisa sus secciones antes de confirmar.");
-  let choices:
-    Array<{ index: number; title: string; type: ImportSectionType; include: boolean }> | undefined;
+  let choices: ImportSectionChoice[] | undefined;
   if (rawChoices) {
     if (rawChoices.length > 200_000)
       return errorState("La revisión del archivo es demasiado grande.");
@@ -146,6 +147,7 @@ export async function importBookAction(
               Object.keys(IMPORT_SECTION_TYPES) as [ImportSectionType, ...ImportSectionType[]],
             ),
             include: z.boolean(),
+            showInToc: z.boolean().optional(),
           }),
         )
         .max(200)
@@ -168,8 +170,12 @@ export async function importBookAction(
     type: ImportSectionType;
     content: Prisma.InputJsonValue;
     wordCount: number;
+    showInToc?: boolean;
   }>;
   try {
+    const automatic =
+      imported.format === "pdf" &&
+      !choices?.some((c) => c.include && c.type === "TABLE_OF_CONTENTS");
     sections = imported.sections.flatMap((section, index) => {
       const choice = choices?.[index];
       if (choice && !choice.include) return [];
@@ -185,6 +191,12 @@ export async function importBookAction(
       return {
         title: (choice?.title ?? section.title).slice(0, 300),
         type: choice?.type ?? section.type ?? "CHAPTER",
+        ...(automatic &&
+        choice &&
+        choice.type === section.type &&
+        ["ABOUT_AUTHOR", "ACKNOWLEDGMENTS", "BIBLIOGRAPHY"].includes(choice.type)
+          ? { showInToc: choice.showInToc }
+          : {}),
         content: document as unknown as Prisma.InputJsonValue,
         wordCount: countWordsInDocument(document),
       };
@@ -279,13 +291,11 @@ export async function importBookAction(
           ].includes(section.type)
             ? { pageBreakBefore: true }
             : {}),
-          showInToc: ![
-            "COPYRIGHT",
-            "TABLE_OF_CONTENTS",
-            "TITLE_PAGE",
-            "DEDICATION",
-            "EPIGRAPH",
-          ].includes(section.type),
+          showInToc:
+            section.showInToc ??
+            !["COPYRIGHT", "TABLE_OF_CONTENTS", "TITLE_PAGE", "DEDICATION", "EPIGRAPH"].includes(
+              section.type,
+            ),
           title: section.title,
           content: section.content,
           wordCount: section.wordCount,
@@ -407,6 +417,7 @@ export async function analyzeBookImportAction(formData: FormData): Promise<Impor
       review: true,
       ocr: formData.get("ocr") === "yes",
     });
+    const backMatter = imported.format === "pdf" ? pdfBackMatterToc(imported.sections) : undefined;
     return {
       status: "success",
       preview: {
@@ -435,6 +446,7 @@ export async function analyzeBookImportAction(formData: FormData): Promise<Impor
           index,
           title: section.title,
           type: section.type ?? "CHAPTER",
+          ...(backMatter?.has(index) ? { showInToc: backMatter.get(index) } : {}),
           words: section.paragraphs.join(" ").split(/\s+/u).filter(Boolean).length,
           excerpt: section.paragraphs.join("\n").slice(0, 500),
           ...(section.detection ? { detection: section.detection } : {}),

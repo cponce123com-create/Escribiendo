@@ -1,3 +1,4 @@
+import { pdfOcrLanguage } from "@/lib/books/pdf-review";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -26,7 +27,7 @@ export default async function ImportBookPage() {
       </header>
 
       <section className="panel p-6 sm:p-7" aria-label="Archivo y datos del libro">
-        <BookImportForm ocr={/^(spa|eng)$/u.test(process.env.PDF_OCR_LANGUAGE ?? "")} />
+        <BookImportForm ocr={pdfOcrLanguage()} />
       </section>
 
       <p className="text-xs text-ink-muted">
