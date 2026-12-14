@@ -10,11 +10,12 @@ import { assertCanPerform } from "@/lib/books/permissions";
 import { recomputeBookTotals } from "@/lib/books/statistics";
 import { prisma } from "@/lib/db";
 import { settingsRecord } from "./template-settings";
-import { partLabels, partTypes } from "./simple-parts";
+import { isPart, type WritablePart, partLabels, partTypes } from "./simple-parts";
 
 export async function savePart(input: {
   bookId: string;
-  part: "legal" | "dedication";
+  part: WritablePart;
+  include: boolean;
   version: number;
   id: string | null;
   lines: string[];
@@ -24,7 +25,8 @@ export async function savePart(input: {
   const data = z
     .object({
       bookId: z.string().uuid(),
-      part: z.enum(["legal", "dedication"]),
+      part: z.custom<WritablePart>((v) => isPart(v) && v !== "toc"),
+      include: z.boolean(),
       version: z.number().int().nonnegative(),
       id: z.string().uuid().nullable(),
       lines: z.array(z.string().max(10000)).max(500),
@@ -32,7 +34,7 @@ export async function savePart(input: {
     .safeParse(input);
   if (!data.success || !data.data.lines.join("").trim() || data.data.lines.join("").length > 50000)
     return { error: "Revisa el contenido y su extensión." };
-  const { bookId, part, id, version, lines } = data.data;
+  const { bookId, part, id, version, lines, include } = data.data;
   const type = partTypes[part];
   const document = parseTiptapDocument({
     type: "doc",
@@ -61,10 +63,16 @@ export async function savePart(input: {
         if ((old?.id ?? null) !== id || (old?.version ?? 0) !== version)
           throw new Error("CONFLICT");
         const next = { content, wordCount, version: version + 1 };
+        const last = old
+          ? null
+          : await tx.bookSection.aggregate({
+              where: { bookId, parentId: null, deletedAt: null },
+              _max: { sortOrder: true },
+            });
         const section = old
           ? await tx.bookSection.update({
               where: { id: old.id, version },
-              data: next,
+              data: { ...next, includeInExport: include },
               select: { id: true, title: true },
             })
           : await tx.bookSection.create({
@@ -72,9 +80,10 @@ export async function savePart(input: {
                 bookId,
                 type,
                 title: partLabels[part],
-                sortOrder: 0,
+                sortOrder: (last?._max.sortOrder ?? -1) + 1,
+                includeInExport: include,
                 ...next,
-                showTitle: false,
+                showTitle: ["thanks", "notes", "bio", "books"].includes(part),
                 showInToc: false,
                 pageBreakBefore: true,
               },
@@ -101,7 +110,7 @@ export async function savePart(input: {
               data: {
                 settings: {
                   ...settingsRecord(edition.settings),
-                  legalPageMode: "MANUAL",
+                  legalPageMode: include ? "MANUAL" : "DISABLED",
                   legalPageSectionId: section.id,
                 } as Prisma.InputJsonObject,
               },
@@ -113,9 +122,9 @@ export async function savePart(input: {
           const row = rows.find((r) => settingsRecord(r.data).editionId === edition?.id);
           const matter = {
             sectionId: section.id,
-            enabled: true,
-            includeInExport: true,
-            mode: "MANUAL" as const,
+            enabled: include,
+            includeInExport: include,
+            mode: include ? ("MANUAL" as const) : ("DISABLED" as const),
           };
           if (row) await tx.editorialMatter.update({ where: { id: row.id }, data: matter });
           else

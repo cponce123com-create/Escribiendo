@@ -10,7 +10,8 @@ Este paquete ya contiene código. Lo que vive aquí:
 
 - `editorialTemplateConfigSchema`: la forma de una plantilla, validada con Zod.
 - `SYSTEM_TEMPLATES`: el catálogo de plantillas de sistema (Novela, Novela
-  (versión moderna), Ensayo, Poesía y Manual). Es un catálogo cerrado que
+  (versión moderna), Novela de lujo, Novela romántica, Fantasía, Suspenso,
+  Infantil, Bolsillo, Ensayo, Poesía y Manual). Es un catálogo cerrado que
   acompaña al código.
 - `withTemplateDefaults`: completa una configuración guardada con los valores
   por defecto, de modo que una plantilla escrita antes de una versión nueva

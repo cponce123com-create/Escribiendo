@@ -11,6 +11,8 @@ import type { LayoutProfileSummary, TemplateSummary } from "@/lib/layout/profile
 import { trimLabels, trimPage } from "@/lib/layout/trim";
 import {
   chapterHeading,
+  sceneSchema,
+  type SceneMark,
   chapterSchema,
   chapterLabels,
   type ChapterStyle,
@@ -22,6 +24,7 @@ type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
   heading: TypographyConfig["heading1"];
 };
 interface Props {
+  sample?: { title: string; text: string } | null;
   bookId: string;
   userId: string;
   templates: Style[];
@@ -29,11 +32,13 @@ interface Props {
   appliedSize?: string;
   profileId?: string;
   selectedTemplateId: string | null;
+  sceneMark: SceneMark;
   chapterStyle: ChapterStyle;
 }
 interface Choice {
   style: string;
   size: string;
+  scene: SceneMark;
   chapter: ChapterStyle;
   copy: boolean;
 }
@@ -66,7 +71,13 @@ function restoreDraft(
         Object.hasOwn(trimLabels, d.size) ||
         profiles.some((p) => p.id === d.size))
     ) {
-      return { style: d.style, size: d.size, chapter: d.chapter, copy: d.copy === true };
+      return {
+        scene: sceneSchema.safeParse(d.scene).data ?? "* * *",
+        style: d.style,
+        size: d.size,
+        chapter: d.chapter,
+        copy: d.copy === true,
+      };
     }
   } catch {
     return null;
@@ -74,6 +85,7 @@ function restoreDraft(
   return null;
 }
 export function EditionSelector({
+  sample,
   bookId,
   userId,
   templates,
@@ -81,13 +93,39 @@ export function EditionSelector({
   profileId,
   appliedSize,
   selectedTemplateId,
+  sceneMark,
   chapterStyle,
 }: Props) {
   const router = useRouter();
   const key = `layout:v1:${userId}:${bookId}`;
+  const favoriteKey = "layout:favorite:v1:" + userId;
+  const [favorite, setFavorite] = useState<string | null | undefined>(undefined);
+  const storedFavorite = useSyncExternalStore(
+    subscribeDraft,
+    () => readDraft(favoriteKey),
+    () => null,
+  );
+  const savedChoice = restoreDraft(
+    favorite === undefined ? storedFavorite : favorite,
+    templates,
+    profiles,
+  );
+  const [favoriteStatus, setFavoriteStatus] = useState("");
+  function remember(value: Choice | null) {
+    try {
+      const raw = value ? JSON.stringify({ ...value, copy: false }) : null;
+      if (raw) localStorage.setItem(favoriteKey, raw);
+      else localStorage.removeItem(favoriteKey);
+      setFavorite(raw);
+      setFavoriteStatus(raw ? "Favorita guardada en este navegador." : "Favorita eliminada.");
+    } catch {
+      setFavoriteStatus("El navegador no permite guardar preferencias.");
+    }
+  }
   const initial: Choice = {
     style: selectedTemplateId ?? templates[0]?.id ?? "",
     size: appliedSize ?? profileId ?? "template",
+    scene: sceneMark,
     chapter: chapterStyle,
     copy: false,
   };
@@ -128,7 +166,17 @@ export function EditionSelector({
   function clear() {
     setDraft(null);
     try {
-      if (readDraft(key) === JSON.stringify(draft)) localStorage.removeItem(key);
+      const current = restoreDraft(readDraft(key), templates, profiles);
+      if (
+        current &&
+        draft &&
+        current.style === draft.style &&
+        current.size === draft.size &&
+        current.chapter === draft.chapter &&
+        current.scene === draft.scene &&
+        current.copy === draft.copy
+      )
+        localStorage.removeItem(key);
     } catch {
       setLocal(false);
     }
@@ -228,11 +276,40 @@ export function EditionSelector({
             {source.usedBy > 1 && `(perfil compartido por ${source.usedBy} ediciones)`}
           </label>
         )}
+        <div className="flex flex-wrap gap-3 text-sm">
+          <button type="button" className="underline" onClick={() => remember(choice)}>
+            Guardar favorita
+          </button>
+          {savedChoice && (
+            <>
+              <button
+                type="button"
+                className="underline"
+                onClick={() => change({ ...savedChoice, copy: false })}
+              >
+                Usar favorita
+              </button>
+              <button type="button" className="underline" onClick={() => remember(null)}>
+                Quitar favorita
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="underline"
+            onClick={() =>
+              change({ size: "template", chapter: "template", scene: "* * *", copy: false })
+            }
+          >
+            Restaurar estilo
+          </button>
+          {favoriteStatus && <span role="status">{favoriteStatus}</span>}
+        </div>
         <details className="rounded-xl border border-line px-3">
           <summary className="cursor-pointer py-3 text-sm font-semibold">
             Comparar plantillas
           </summary>
-          <div className="grid grid-cols-2 gap-2 pb-3 sm:grid-cols-3">
+          <div className="grid max-h-96 overflow-y-auto grid-cols-2 gap-2 pb-3 sm:grid-cols-3">
             {templates.map((t) => (
               <button
                 type="button"
@@ -243,7 +320,7 @@ export function EditionSelector({
               >
                 <span
                   aria-hidden="true"
-                  className="mx-auto mb-2 block max-w-28 rounded-sm bg-white p-2 text-black shadow-sm"
+                  className="mx-auto mb-2 block max-w-28 h-36 overflow-hidden rounded-sm bg-white p-2 text-black shadow-sm"
                 >
                   <span
                     className="block"
@@ -254,7 +331,7 @@ export function EditionSelector({
                       fontWeight: t.heading.fontFamily === "sans-serif" ? 600 : 400,
                     }}
                   >
-                    Capítulo I
+                    {sample?.title ?? "Capítulo I"}
                   </span>
                   <span
                     className="mt-1 block"
@@ -265,7 +342,8 @@ export function EditionSelector({
                       fontSize: t.body.fontSizePt * 0.87,
                     }}
                   >
-                    La tarde caía sobre el valle. Las luces del pueblo se encendían.
+                    {sample?.text.slice(0, 175) ??
+                      "La tarde caía sobre el valle. Las luces del pueblo se encendían."}
                   </span>
                 </span>
                 <span className="text-sm">{t.name}</span>
@@ -278,65 +356,50 @@ export function EditionSelector({
         </details>
         <div className="edition-sample grid items-center gap-4 rounded-xl bg-accent/5 p-4 sm:grid-cols-2 motion-safe:transition-colors focus-within:bg-accent/10">
           <div aria-hidden="true" className="mx-auto w-full max-w-52">
-            <svg viewBox={`0 0 ${w} ${h}`} className="max-h-48 w-full drop-shadow-sm sm:max-h-72">
-              <rect width={w} height={h} fill="#fffdf7" />
-              <svg
-                x={inner + gutter}
-                y={top}
-                width={Math.max(0, w - inner - gutter - outer)}
-                height={Math.max(0, h - top - bottom)}
+            <div
+              className="w-full bg-[#fffdf7] text-[#25231e] shadow-md overflow-hidden [container-type:inline-size]"
+              style={{ aspectRatio: w + "/" + h }}
+            >
+              <div
+                style={{
+                  paddingTop: (top / w) * 100 + "%",
+                  paddingLeft: ((inner + gutter) / w) * 100 + "%",
+                  paddingRight: (outer / w) * 100 + "%",
+                }}
               >
-                <rect
-                  width="100%"
-                  height="100%"
-                  stroke="#bbb6a9"
-                  strokeDasharray="2 2"
-                  fill="none"
-                />
-                <text
-                  x={
-                    heading.alignment === "center"
-                      ? "50%"
-                      : heading.alignment === "right"
-                        ? "100%"
-                        : "0%"
-                  }
-                  textAnchor={
-                    heading.alignment === "center"
-                      ? "middle"
-                      : heading.alignment === "right"
-                        ? "end"
-                        : "start"
-                  }
-                  y="14"
-                  fontSize={(heading.fontSizePt * 25.4) / 72}
-                  fontFamily={heading.fontFamily}
-                  fill="#302e28"
+                <div
+                  className="overflow-hidden"
+                  style={{ height: ((h - top - bottom) / w) * 100 + "cqw" }}
                 >
-                  Capítulo I
-                </text>
-                {Array.from({ length: 36 }, (_, i) => (
-                  <rect
-                    key={i}
-                    y={
-                      14 +
-                      (heading.spaceAfterPt * 25.4) / 72 +
-                      ((i + 1) * body.fontSizePt * body.lineHeight * 25.4) / 72
-                    }
-                    width={
-                      i % 7 === 6
-                        ? "62%"
-                        : body.alignment === "justify"
-                          ? "100%"
-                          : 86 + (i % 4) * 4 + "%"
-                    }
-                    height={body.fontSizePt * 0.14}
-                    rx=".4"
-                    fill="#777267"
-                  />
-                ))}
-              </svg>
-            </svg>
+                  <div
+                    style={{
+                      fontFamily:
+                        template.garamond && heading.fontFamily === "serif"
+                          ? "Cormorant Garamond"
+                          : heading.fontFamily,
+                      fontSize: ((heading.fontSizePt * 25.4) / 72 / w) * 100 + "cqw",
+                      textAlign: heading.alignment,
+                      lineHeight: heading.lineHeight,
+                      marginBlock: "7% 10%",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {sample?.title ?? "Capítulo I"}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: template.garamond ? "Cormorant Garamond" : body.fontFamily,
+                      fontSize: ((body.fontSizePt * 25.4) / 72 / w) * 100 + "cqw",
+                      lineHeight: body.lineHeight,
+                      textAlign: body.alignment,
+                    }}
+                  >
+                    {sample?.text ??
+                      "La tarde caía sobre el valle. Las luces del pueblo se encendían. Desde el puente se veía la última barca regresar a la orilla. Un niño la esperaba con una carta en la mano."}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
           <div className="min-w-0 space-y-3">
             <label className="field-label">
@@ -350,6 +413,21 @@ export function EditionSelector({
                 {Object.entries(chapterLabels).map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field-label">
+              Separador de escenas
+              <select
+                className="field-input mt-2 min-h-11 w-full"
+                name="sceneMark"
+                value={choice.scene}
+                onChange={(e) => change({ scene: sceneSchema.parse(e.target.value) })}
+              >
+                {sceneSchema.options.map((mark) => (
+                  <option key={mark} value={mark}>
+                    {mark}
                   </option>
                 ))}
               </select>
@@ -371,7 +449,9 @@ export function EditionSelector({
                   : "Los capítulos pueden empezar en ambos lados."}
               </p>
             </div>
-            <p className="field-hint">Muestra orientativa. La vista paginada usa tu manuscrito.</p>
+            <p className="field-hint">
+              {template.description} {sample ? "Muestra de tu manuscrito." : "Texto de ejemplo."}
+            </p>
           </div>
         </div>
         {draft && (

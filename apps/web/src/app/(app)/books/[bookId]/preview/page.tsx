@@ -138,7 +138,7 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
                   <Link
                     prefetch={false}
                     className="underline"
-                    href={`?grupo=${previewGroup(item.pageIndex + 1)}#hoja-${item.pageIndex + 1}`}
+                    href={`${previewGroup(item.pageIndex + 1) === current ? "" : "?grupo=" + previewGroup(item.pageIndex + 1)}#hoja-${item.pageIndex + 1}`}
                   >
                     {item.title}
                   </Link>
@@ -152,6 +152,53 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
       {controls}
       <div className={template?.config.serifFace === "garamond" ? "preview-garamond" : undefined}>
         <PreviewScale
+          start={start}
+          count={pageCount}
+          thumbnails={
+            <>
+              {preview.cover && start === 0 && (
+                <a className="shrink-0 p-2 text-xs underline" href="#hoja-1">
+                  Portada
+                </a>
+              )}
+              {pages.map((page) => {
+                const n = page.index + offset;
+                const frame = page.frame ?? profile;
+                const left =
+                  profile.mirrorMargins && page.side === "verso"
+                    ? frame.marginOuterMm
+                    : frame.marginInnerMm + frame.gutterMm;
+                return (
+                  <a
+                    key={n}
+                    aria-label={"Página " + n}
+                    className="shrink-0 text-center text-xs"
+                    href={"#hoja-" + n}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      className="w-14 mx-auto bg-white border border-line hover:border-accent"
+                      viewBox={`0 0 ${frame.pageWidthMm} ${frame.pageHeightMm}`}
+                    >
+                      <path
+                        stroke="#47585a"
+                        strokeWidth="1.4"
+                        d={page.drawnLines
+                          .map(
+                            (line) => `M${left + line.leftMm} ${line.baselineMm}h${line.widthMm}`,
+                          )
+                          .join(" ")}
+                      />
+                      {page.blocks.some((b) => b.image) && (
+                        <rect x="28%" y="25%" width="44%" height="28%" fill="#8ba5a1" />
+                      )}
+                    </svg>
+                    {n}
+                  </a>
+                );
+              })}
+            </>
+          }
           first={start === 0}
           widthMm={pages.reduce(
             (max, p) => Math.max(max, p.frame?.pageWidthMm ?? 0),

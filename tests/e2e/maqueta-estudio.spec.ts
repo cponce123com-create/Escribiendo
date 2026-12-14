@@ -30,7 +30,15 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
       bookId,
       type: "CHAPTER",
       title: "Amanecer",
-      content: { type: "doc", content: Array.from({ length: 160 }, () => paragraph) },
+      content: {
+        type: "doc",
+        content: [
+          paragraph,
+          { type: "horizontalRule" },
+          ...Array.from({ length: 159 }, () => paragraph),
+        ],
+      },
+      wordCount: 19200,
     },
   });
   await page.setViewportSize({ width: 360, height: 800 });
@@ -39,11 +47,14 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
   await page.getByRole("button", { name: "Ensayo", exact: true }).click();
   await page.getByLabel("Tamaño de página").selectOption("INCH_5X8");
   await page.getByLabel("Títulos de capítulo").selectOption("modern");
+  await expect(page.locator(".edition-sample")).toContainText("El río bajaba");
+  await page.getByLabel("Separador de escenas").selectOption("— · —");
   await expect(page.getByText(/Borrador guardado/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.reload();
   await expect(page.getByLabel("Tamaño de página")).toHaveValue("INCH_5X8");
   await expect(page.getByLabel("Títulos de capítulo")).toHaveValue("modern");
+  await expect(page.getByLabel("Separador de escenas")).toHaveValue("— · —");
   await expect(page.getByLabel("Estilo editorial").locator("option:checked")).toHaveText("Ensayo");
   await page.getByRole("button", { name: "Guardar y previsualizar" }).click();
   await expect(page.getByRole("heading", { name: "Vista previa paginada" })).toBeVisible({
@@ -51,6 +62,17 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
   });
   const sheets = page.getByRole("region", { name: "páginas", exact: true }).locator("figure");
   await expect(sheets).toHaveCount(11);
+  await expect(page.getByText("— · —", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Modo lectura" }).click();
+  await page.getByRole("button", { name: "Miniaturas" }).click();
+  await expect(
+    page.getByRole("navigation", { name: "Miniaturas del grupo" }).getByRole("link"),
+  ).toHaveCount(11);
+  await page.getByRole("button", { name: "Ampliar zoom" }).click();
+  await page.getByRole("button", { name: "Ajustar al ancho" }).click();
+  await page.getByRole("button", { name: "Miniaturas" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Modo lectura" })).toBeVisible();
   await page.getByRole("button", { name: "Doble página" }).click();
   await expect(page.getByRole("button", { name: "Doble página" })).toHaveAttribute(
     "aria-pressed",
@@ -71,6 +93,7 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
   await expect(sheets.first()).toContainText("Página 12");
   await page.goto(layout);
   await expect(page.getByLabel("Títulos de capítulo")).toHaveValue("modern");
+  await expect(page.getByLabel("Separador de escenas")).toHaveValue("— · —");
   await expect(page.getByText(/Borrador guardado/)).toHaveCount(0);
   const size = page.getByLabel("Tamaño de página");
   await expect(size).toHaveValue("INCH_5X8");
@@ -83,6 +106,7 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
   await page.getByLabel("Títulos de capítulo").selectOption("compact");
   await page.getByRole("button", { name: "Descartar cambios" }).click();
   await expect(page.getByLabel("Títulos de capítulo")).toHaveValue("modern");
+  await expect(page.getByLabel("Separador de escenas")).toHaveValue("— · —");
 
   await page.setViewportSize({ width: 1366, height: 768 });
   await size.selectOption("INCH_6X9");
@@ -95,4 +119,48 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
   await page.goto(layout);
   await expect(size).toHaveValue("INCH_6X9");
   await expect(page.getByText(/Borrador guardado/)).toHaveCount(0);
+});
+
+test("plantilla favorita, perfil editorial y páginas finales por libro", async ({ page }) => {
+  test.setTimeout(75000);
+  const title = "Prueba " + randomUUID();
+  await page.goto("/books/new");
+  await page.getByLabel("Título", { exact: true }).fill(title);
+  await page.getByLabel("Autoría").fill("Ana Torres");
+  await page.getByRole("button", { name: "Crear libro" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  const url = page.url();
+  await page.goto(url + "/partes?tipo=legal");
+  await page.getByLabel("Editorial", { exact: true }).fill("El Sauce");
+  await page.getByLabel("Depósito Legal N°").fill("0000-00000");
+  await page.getByText("Perfil editorial", { exact: true }).click();
+  await page.getByRole("button", { name: "Guardar perfil" }).click();
+  await page.getByLabel("Editorial", { exact: true }).fill("");
+  await page.getByLabel("Depósito Legal N°").fill("1111-11111");
+  await page.getByRole("button", { name: "Aplicar perfil" }).click();
+  await expect(page.getByLabel("Editorial", { exact: true })).toHaveValue("El Sauce");
+  await expect(page.getByLabel("Depósito Legal N°")).toHaveValue("1111-11111");
+  await page.getByRole("button", { name: "Guardar y usar esta página" }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Sobre el autor", exact: true }).click();
+  await page.getByRole("textbox", { name: "Sobre el autor" }).fill("Nació al pie de una montaña.");
+  await page.getByLabel("Incluir en la exportación").uncheck();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Incluir en la exportación")).not.toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Sobre el autor" })).toHaveValue(
+    "Nació al pie de una montaña.",
+  );
+  await page.goto(url + "/layout");
+  const style = page.getByLabel("Estilo editorial");
+  await style.selectOption({ label: "Fantasía" });
+  await page.getByLabel("Tamaño de página").selectOption("A5");
+  await page.getByRole("button", { name: "Guardar favorita" }).click();
+  await style.selectOption({ label: "Infantil" });
+  await page.getByRole("button", { name: "Usar favorita" }).click();
+  await expect(style.locator("option:checked")).toHaveText("Fantasía");
+  await expect(page.getByLabel("Tamaño de página")).toHaveValue("A5");
+  await page.getByRole("button", { name: "Restaurar estilo" }).click();
+  await expect(page.getByLabel("Tamaño de página")).toHaveValue("template");
 });

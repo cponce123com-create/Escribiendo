@@ -56,7 +56,7 @@ export function PaginatedPreview({
   return (
     <div className="space-y-10">
       {cover ? (
-        <figure className="space-y-2">
+        <figure id="hoja-1" className="space-y-2">
           <CoverSheet cover={cover} pageWidth={pageWidth} pageHeight={pageHeight} />
           <figcaption className="text-xs text-ink-muted">Portada</figcaption>
         </figure>
@@ -426,7 +426,7 @@ function PreviewBlock({
         </span>
       ) : null}
       {block.kind === "rule" ? (
-        <div style={{ textAlign: "center", letterSpacing: "0.4em" }}>* * *</div>
+        <div style={{ textAlign: "center", whiteSpace: "pre" }}>{block.sceneMark ?? "* * *"}</div>
       ) : block.kind === "image" ? (
         <figure
           style={{
@@ -448,6 +448,8 @@ function PreviewBlock({
              */
             // eslint-disable-next-line @next/next/no-img-element
             <img
+              loading="lazy"
+              decoding="async"
               src={block.image.src}
               alt={block.image.alt ?? ""}
               style={{

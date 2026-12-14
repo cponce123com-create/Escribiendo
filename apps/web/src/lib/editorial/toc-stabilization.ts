@@ -117,6 +117,7 @@ export function tocMismatches(
  */
 export function stabilizeComposition(input: StabilizeCompositionInput): StabilizedComposition {
   const maxPasses = Math.max(1, input.maxPasses ?? MAX_TOC_PASSES);
+
   let composed = input.matter ? composeMatter(input.matter, new Map()) : EMPTY_MATTER;
   const build = (matter: ComposedMatter): PaginationResult =>
     paginate(
@@ -152,6 +153,7 @@ export function stabilizeComposition(input: StabilizeCompositionInput): Stabiliz
   };
 
   const referencesChanged = updateReferences(composition.pages);
+  let pendingReferences = referencesChanged;
 
   if (!input.matter && (!input.references || !referencesChanged)) {
     return {
@@ -171,9 +173,15 @@ export function stabilizeComposition(input: StabilizeCompositionInput): Stabiliz
     const next = input.matter
       ? composeMatter(input.matter, pageFolioBySection(composition.pages))
       : composed;
-    const nextComposition = build(next);
     const stable = next.signature === composed.signature;
+    // Sin cambios de índice ni folios pendientes, repetir paginate produciría la misma maqueta.
+    if (stable && !pendingReferences) {
+      converged = true;
+      break;
+    }
+    const nextComposition = build(next);
     const refsChanged = updateReferences(nextComposition.pages);
+    pendingReferences = refsChanged;
 
     composed = next;
     composition = nextComposition;

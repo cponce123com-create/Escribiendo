@@ -179,3 +179,13 @@ describe("composeMatter como fuente de la firma", () => {
     expect(first.signature).not.toBe(other.signature);
   });
 });
+it("evita recomponer una firma estable sin referencias pendientes", () => {
+  const build = vi.fn(compose);
+  stabilizeComposition({
+    matter: { ...MATTER, tocMode: "DISABLED" },
+    geometry: GEOMETRY,
+    typography: TYPOGRAPHY,
+    compose: build,
+  });
+  expect(build).toHaveBeenCalledTimes(1);
+});

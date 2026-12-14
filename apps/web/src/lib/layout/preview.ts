@@ -344,7 +344,30 @@ export async function buildPreview(
     pages,
     pageCount,
     diagnostics: [
-      ...result.diagnostics,
+      ...result.diagnostics.map((d) =>
+        d.page && coverShift ? { ...d, page: d.page + coverShift } : d,
+      ),
+      ...result.pages.flatMap((page) =>
+        page.blocks.flatMap((block): LayoutDiagnostic[] => {
+          const box = block.imageLayout;
+          const image = block.image;
+          if (!box || !image?.widthPx || !image.heightPx) return [];
+          const ppi = Math.round(
+            Math.min(image.widthPx / box.widthMm, image.heightPx / box.heightMm) * 25.4,
+          );
+          return ppi < 150
+            ? [
+                {
+                  code: "LOW_IMAGE_RESOLUTION",
+                  severity: "warning",
+                  page: page.index + coverShift,
+                  blockId: block.id,
+                  message: `La imagen tiene ${ppi} ppp al tamaño elegido. Para imprimir, reduce su tamaño o usa un original de mayor resolución.`,
+                },
+              ]
+            : [];
+        }),
+      ),
       ...tocDiagnostics(stability),
       ...legalDiagnostics,
       ...logoDiagnostics,
@@ -382,23 +405,26 @@ function toPreviewPages(
   measure?: MeasureText,
   include?: (page: LaidOutPage, index: number) => boolean,
 ): PreviewPage[] {
-  const decorated = resolvePageDecorations(result.pages, template?.config ?? null, {
+  const visible = include ? result.pages.filter(include) : result.pages;
+  const decorated = resolvePageDecorations(visible, template?.config ?? null, {
+    firstPage: result.pages[0],
     bookTitle,
     pageCount: result.pages.length,
     showPageNumbers: profile.showPageNumbers,
   });
-  return (include ? decorated.filter(include) : decorated).map((page) => {
+  return decorated.map((page) => {
+    const frame = page.frame ?? profile;
     const interior = profile.mirrorMargins ? page.side === "recto" : true;
-    const leftMm = interior ? profile.marginInnerMm + profile.gutterMm : profile.marginOuterMm;
+    const leftMm = interior ? frame.marginInnerMm + frame.gutterMm : frame.marginOuterMm;
 
     return {
       ...page,
       drawnLines: previewLineDrawings(
         page,
-        result.textWidthMm,
+        frame.pageWidthMm - frame.marginInnerMm - frame.marginOuterMm - frame.gutterMm,
         leftMm,
         measure,
-        profile.marginTopMm,
+        frame.marginTopMm,
       ),
     };
   });

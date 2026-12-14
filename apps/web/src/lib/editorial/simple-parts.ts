@@ -1,14 +1,29 @@
 export const partLabels = {
   legal: "Página legal",
   dedication: "Dedicatoria",
+  epigraph: "Epígrafe",
   toc: "Índice",
+  thanks: "Agradecimientos",
+  notes: "Nota del autor",
+  bio: "Sobre el autor",
+  books: "Otros libros",
 } as const;
 export type Part = keyof typeof partLabels;
 export const partTypes = {
   legal: "COPYRIGHT",
   dedication: "DEDICATION",
+  epigraph: "EPIGRAPH",
   toc: "TABLE_OF_CONTENTS",
+  thanks: "ACKNOWLEDGMENTS",
+  notes: "AUTHOR_NOTES",
+  bio: "ABOUT_AUTHOR",
+  books: "OTHER_BOOKS",
 } as const;
+export const partKeys = Object.keys(partLabels) as Part[];
+export function isPart(value: unknown): value is Part {
+  return typeof value === "string" && Object.hasOwn(partLabels, value);
+}
+export type WritablePart = Exclude<Part, "toc">;
 export const creditFields = [
   "Título",
   "Autor",

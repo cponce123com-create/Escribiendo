@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { TypographyConfig } from "@escribiendo/editorial-engine";
 
+export const sceneSchema = z.enum(["* * *", "— · —", "· · ·", "— — —"]);
+export type SceneMark = z.infer<typeof sceneSchema>;
+export function sceneFromSettings(settings: unknown): SceneMark {
+  return z.object({ sceneMark: sceneSchema }).safeParse(settings).data?.sceneMark ?? "* * *";
+}
 export const chapterSchema = z.enum(["template", "classic", "modern", "compact"]);
 export type ChapterStyle = z.infer<typeof chapterSchema>;
 export const chapterLabels: Record<ChapterStyle, string> = {

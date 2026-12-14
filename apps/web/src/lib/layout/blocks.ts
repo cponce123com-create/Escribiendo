@@ -61,6 +61,7 @@ const SECTION_TYPES_WITH_TITLE = new Set([
   "ACKNOWLEDGMENTS",
   "AUTHOR_NOTES",
   "ABOUT_AUTHOR",
+  "OTHER_BOOKS",
   "BIBLIOGRAPHY",
   "GLOSSARY",
   "APPENDIX",
@@ -168,6 +169,7 @@ export function sectionToBlocks(
   section: PreviewSection,
   footnotes?: FootnoteCounter,
   preservePdfSpacing = false,
+  crossReferences?: BookBlocksOptions["crossReferences"],
 ): LayoutBlock[] {
   const blocks: LayoutBlock[] = [];
   // Una llamada directa sin contador compartido sigue numerando dentro de su
@@ -214,6 +216,7 @@ export function sectionToBlocks(
     blocks.push({
       id: `${section.id}-${index}`,
       kind: "rule",
+      sceneBreak: true,
       text: "",
       runs: [],
       ...registration(),
@@ -244,6 +247,7 @@ export function sectionToBlocks(
   const inlineOptions: InlineOptions =
     section.type.toUpperCase() === "DEDICATION" ? { hardBreak: "newline" } : {};
 
+  if (crossReferences) inlineOptions.crossReferences = crossReferences;
   for (const node of document.content ?? []) {
     switch (node.type) {
       case "heading":
@@ -333,7 +337,12 @@ function composeSectionBlocks(
   footnotes: FootnoteCounter,
   options: BookBlocksOptions,
 ): LayoutBlock[] {
-  const blocks = sectionToBlocks(section, footnotes, options.preservePdfSpacing);
+  const blocks = sectionToBlocks(
+    section,
+    footnotes,
+    options.preservePdfSpacing,
+    options.crossReferences,
+  );
 
   if (
     section.type === "DEDICATION" &&

@@ -1,5 +1,5 @@
 import { appliedTrim } from "@/lib/layout/trim";
-import { chapterFromSettings } from "@/lib/layout/studio";
+import { sceneFromSettings, chapterFromSettings } from "@/lib/layout/studio";
 import { EditionTocForm } from "@/components/layout/edition-toc-form";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -11,7 +11,7 @@ import { PageDecorationForm } from "@/components/layout/page-decoration-form";
 import { decorationFromSettings } from "@/lib/layout/decoration";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
-import { getBookHeading } from "@/lib/books/queries";
+import { chapterSample, getBookHeading } from "@/lib/books/queries";
 import { getBookEdition, listLayoutProfiles, listTemplates } from "@/lib/layout/profiles";
 import { ensureSystemTemplates } from "@/lib/layout/templates";
 
@@ -44,10 +44,11 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
   // maquetación; la operación es idempotente.
   await ensureSystemTemplates();
 
-  const [profiles, templates, edition] = await Promise.all([
+  const [profiles, templates, edition, sample] = await Promise.all([
     listLayoutProfiles(session),
     listTemplates(session),
     getBookEdition(session, book.id),
+    chapterSample(session, book.id),
   ]);
 
   const canManage = canPerform(session.workspace.role, "layout:manage");
@@ -94,8 +95,10 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
         <div className="mt-5">
           {canManage ? (
             <EditionSelector
+              sample={sample}
               bookId={book.id}
               userId={session.user.id}
+              sceneMark={sceneFromSettings(edition?.settings)}
               chapterStyle={chapterFromSettings(edition?.settings)}
               templates={templates.map(({ id, name, page, description, config }) => ({
                 garamond: config.serifFace === "garamond",
