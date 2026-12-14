@@ -131,3 +131,18 @@ it("conserva los bloques y versión de página legal capturados", () => {
   const result = readExportLayoutSnapshot({ layout: { profile: null, typography: {}, matter } });
   expect(result?.matter).toEqual(matter);
 });
+
+it("conserva cajas, numeración y páginas maestras al reabrir la descarga", () => {
+  const template = {
+    runningHead: { recto: "", verso: "" },
+    marginBoxes: { base: { "bottom-center": "{folio}" } },
+    pageNumbering: "roman-lower",
+    pageMasters: { inicio: { marginTopMm: 30 } },
+    sectionMasters: { PROLOGUE: "inicio" },
+  };
+  expect(
+    readExportLayoutSnapshot({
+      layout: { profile: null, typography: {}, runningHeadTemplate: template },
+    })?.runningHeadTemplate,
+  ).toEqual(template);
+});

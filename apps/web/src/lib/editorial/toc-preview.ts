@@ -31,6 +31,7 @@ async function composeTocPreview(
   matter: BookMatter,
 ): Promise<PreviewResult | null> {
   const preview = await buildPreview(session, bookId, {
+    tocOnly: true,
     matterOverride: {
       ...matter,
       tocMode: "AUTOMATIC",

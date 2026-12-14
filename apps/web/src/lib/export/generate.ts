@@ -2,6 +2,7 @@ import "server-only";
 import { buildLegalPage, buildTocEntries } from "@escribiendo/templates";
 import { createHash } from "node:crypto";
 import {
+  prepareImageAsset,
   buildDocx,
   buildEpub,
   buildHtml,
@@ -196,10 +197,22 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
     input.format === "EPUB3" ? "epub" : input.format === "DOCX" ? "docx" : "pdf";
   // Los formatos de texto conservan la referencia de la imagen, no sus bytes:
   // no se descarga ninguna imagen para exportar Markdown, HTML o texto.
+  // Solo se admite el JPEG acotado de la portada importada. Las fuentes
+  // de las imágenes del manuscrito mantienen su lista de orígenes permitidos.
+  const provided = new Map(input.images);
+  const coverSrc = input.cover?.src;
+  const prefix = "data:image/jpeg;base64,";
+  if (!isTextFormat && coverSrc?.startsWith(prefix) && coverSrc.length <= 524288 + prefix.length) {
+    const bytes = Buffer.from(coverSrc.slice(prefix.length), "base64");
+    if (bytes[0] === 255 && bytes[1] === 216) {
+      const asset = await prepareImageAsset(bytes, target);
+      if (asset) provided.set(coverSrc, asset);
+    }
+  }
   const loadedImages = await loadExportImages({
     sources: isTextFormat ? [] : sources,
     target,
-    ...(input.images ? { provided: input.images } : {}),
+    provided,
   });
   const logoAsset = legalLogoUrl ? loadedImages.assets.get(legalLogoUrl) : undefined;
   if (legalLogoUrl && !isTextFormat && !logoAsset) {
@@ -289,6 +302,7 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
     const geometry = {
       ...pageGeometryFromProfile(input.profile),
       physicalPageOffset: input.cover ? 1 : 0,
+      firstPageNumber: input.cover && previewSections[0]?.type === "TITLE_PAGE" ? 2 : 1,
     };
     const crossReferences = {
       pageMap: new Map<string, number>(),

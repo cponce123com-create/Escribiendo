@@ -321,6 +321,22 @@ function composeSectionBlocks(
 ): LayoutBlock[] {
   const blocks = sectionToBlocks(section, footnotes);
 
+  if (
+    section.type === "DEDICATION" &&
+    section.pageBreakBefore &&
+    !options.dedication?.signature &&
+    !options.dedication?.template
+  ) {
+    return blocks.map((block, index) => ({
+      ...block,
+      alignment: "right" as const,
+      styleOverride: {
+        ...block.styleOverride,
+        firstLineIndentMm: 0,
+        spaceBeforePt: index === 0 ? 64 : 6,
+      },
+    }));
+  }
   if (section.type !== "DEDICATION" || !options.dedication) {
     return blocks.map((block) =>
       section.type === "DEDICATION" ? { ...block, alignment: "right" as const } : block,
@@ -365,15 +381,31 @@ export function bookToBlocks(
   const titles = sectionDisplayTitles(sections);
   const frontMatter = options.frontMatter ?? [];
 
-  for (const matter of frontMatter) {
-    appendMatter(blocks, matter);
-  }
+  // Respetar la portadilla antes de los créditos y la dedicatoria antes
+  // del índice. El índice sigue usando la composición y los folios reales.
+  const toc = frontMatter.find((m) => m.id === "matter-toc");
+  const legal = frontMatter.filter((m) => m !== toc);
+  let placedLegal = false,
+    placedToc = false;
+  const insertFront = (matter: readonly MatterLayout[]) => {
+    for (const item of matter) appendMatter(blocks, item);
+  };
 
-  // Donde empieza el cuerpo: después de los preliminares, que nunca comparten
-  // página con el primer capítulo.
-  const bodyStart = blocks.length;
-
-  for (const section of sections) {
+  for (const [sectionIndex, section] of sections.entries()) {
+    const before = blocks.length;
+    if (!placedLegal && !(sectionIndex === 0 && section.type === "TITLE_PAGE")) {
+      insertFront(legal);
+      placedLegal = true;
+    }
+    if (
+      toc &&
+      !placedToc &&
+      !["TITLE_PAGE", "HALF_TITLE", "DEDICATION", "EPIGRAPH"].includes(section.type)
+    ) {
+      appendMatter(blocks, toc);
+      placedToc = true;
+    }
+    const followsMatter = blocks.length > before && !section.isChapter;
     const master = options.sectionMasters?.[section.type];
     const sectionBlocks = composeSectionBlocks(section, footnotes, options).map((block) =>
       master ? { ...block, pageMaster: master } : block,
@@ -406,7 +438,7 @@ export function bookToBlocks(
       blocks.push({
         ...titleBlock,
         startsChapter: opensChapter,
-        breaksBefore: section.pageBreakBefore === true,
+        breaksBefore: followsMatter || section.pageBreakBefore === true,
       });
     }
 
@@ -439,24 +471,33 @@ export function bookToBlocks(
               ...(sectionDropCapLines ? { dropCapLines: sectionDropCapLines } : {}),
             }
           : {}),
+        ...(section.type === "TITLE_PAGE" && sectionIndex === 0 && index === 0
+          ? { openRecto: true }
+          : {}),
         startsChapter: !titleBlock && opensChapter && index === 0,
         firstOfSection: titleBlock ? firstParagraph : index === 0,
         // Un salto propio de la sección abre página nueva, aunque la sección
         // no sea un capítulo.
-        breaksBefore: !titleBlock && index === 0 && section.pageBreakBefore === true,
+        breaksBefore:
+          !titleBlock && index === 0 && (followsMatter || section.pageBreakBefore === true),
+        ...(section.type === "TITLE_PAGE" && block.kind === "body"
+          ? {
+              alignment: "center" as const,
+              styleOverride: {
+                ...block.styleOverride,
+                firstLineIndentMm: 0,
+                spaceBeforePt: index === 0 ? 80 : 16,
+                fontSizePt: index === 0 ? 20 : 13,
+                lineHeight: 1.25,
+              },
+            }
+          : {}),
       });
     });
   }
 
-  // Un capítulo que empieza pegado a la última página de los preliminares
-  // parece parte de ellos: el cuerpo abre siempre página nueva.
-  if (bodyStart > 0 && bodyStart < blocks.length) {
-    const firstBody = blocks[bodyStart];
-
-    if (firstBody && firstBody.breaksBefore !== true && firstBody.startsChapter !== true) {
-      blocks[bodyStart] = { ...firstBody, breaksBefore: true };
-    }
-  }
+  if (!placedLegal) insertFront(legal);
+  if (toc && !placedToc) appendMatter(blocks, toc);
 
   for (const matter of options.backMatter ?? []) {
     appendMatter(blocks, matter);

@@ -27,61 +27,64 @@ interface DiagnosticsPanelProps {
 }
 
 export function DiagnosticsPanel({ diagnostics }: DiagnosticsPanelProps) {
-  if (diagnostics.length === 0) {
-    return (
-      <p className="text-sm leading-relaxed text-ink-muted">
-        No hay problemas de composición detectados. La maqueta encaja con el manuscrito.
-      </p>
-    );
-  }
-
-  const errores = diagnostics.filter((diagnostico) => diagnostico.severity === "error");
-  const avisos = diagnostics.filter((diagnostico) => diagnostico.severity === "warning");
-  const infos = diagnostics.filter((diagnostico) => diagnostico.severity === "info");
-
+  const automatic = ["ORPHAN", "WIDOW", "CHAPTER_NOT_ON_RECTO"] as const;
+  const groups = automatic.map((code) => ({
+    code,
+    items: diagnostics.filter((d) => d.code === code && d.severity !== "error"),
+  }));
+  const count = groups.reduce((n, g) => n + g.items.length, 0);
+  const review = diagnostics.filter(
+    (d) => d.severity === "error" || !automatic.some((code) => code === d.code),
+  );
+  const errors = review.filter((d) => d.severity === "error");
+  const rest = review.filter((d) => d.severity !== "error");
   return (
-    <div className="space-y-6">
-      {errores.length > 0 ? (
-        <section aria-label="errores de composición">
-          <h3 className="font-serif text-lg text-ink">Errores ({errores.length})</h3>
-          <ul className="mt-3 space-y-2">
-            {errores.map((diagnostico) => (
-              <DiagnosticRow
-                key={`${diagnostico.code}-${diagnostico.blockId ?? ""}-${diagnostico.page ?? ""}`}
-                diagnostic={diagnostico}
-              />
+    <div className="space-y-2 text-sm">
+      <h2 className="font-semibold">
+        {errors.length
+          ? `Errores de composición (${errors.length})`
+          : rest.length
+            ? "Revisar composición"
+            : "Sin problemas pendientes de composición"}
+      </h2>
+      {errors.length > 0 && (
+        <ul className="space-y-2">
+          {errors.map((diagnostic, i) => (
+            <DiagnosticRow key={i} diagnostic={diagnostic} />
+          ))}
+        </ul>
+      )}
+      {rest.length > 0 && (
+        <details>
+          <summary className="cursor-pointer">Avisos y notas ({rest.length})</summary>
+          <ul className="mt-2 space-y-2">
+            {rest.map((diagnostic, i) => (
+              <DiagnosticRow key={i} diagnostic={diagnostic} />
             ))}
           </ul>
-        </section>
-      ) : null}
-
-      {avisos.length > 0 ? (
-        <section aria-label="avisos de composición">
-          <h3 className="font-serif text-lg text-ink">Avisos ({avisos.length})</h3>
-          <ul className="mt-3 space-y-2">
-            {avisos.map((diagnostico) => (
-              <DiagnosticRow
-                key={`${diagnostico.code}-${diagnostico.blockId ?? ""}-${diagnostico.page ?? ""}`}
-                diagnostic={diagnostico}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {infos.length > 0 ? (
-        <section aria-label="notas de composición">
-          <h3 className="font-serif text-lg text-ink">Notas ({infos.length})</h3>
-          <ul className="mt-3 space-y-2">
-            {infos.map((diagnostico) => (
-              <DiagnosticRow
-                key={`${diagnostico.code}-${diagnostico.blockId ?? ""}-${diagnostico.page ?? ""}`}
-                diagnostic={diagnostico}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : null}
+        </details>
+      )}
+      {count > 0 && (
+        <details>
+          <summary className="cursor-pointer text-ink-soft">Ajustes automáticos ({count})</summary>
+          {groups.map(
+            ({ code, items }) =>
+              items.length > 0 && (
+                <p key={code} className="mt-2 leading-relaxed text-ink-soft">
+                  <strong>
+                    {code === "ORPHAN"
+                      ? "Párrafos movidos"
+                      : code === "WIDOW"
+                        ? "Líneas redistribuidas"
+                        : "Páginas en blanco para abrir a la derecha"}{" "}
+                    ({items.length})
+                  </strong>{" "}
+                  · Págs. {Array.from(new Set(items.map((d) => d.page))).join(", ")}
+                </p>
+              ),
+          )}
+        </details>
+      )}
     </div>
   );
 }

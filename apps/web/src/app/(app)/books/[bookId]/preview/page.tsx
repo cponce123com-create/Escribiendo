@@ -1,4 +1,4 @@
-import { previewWindow } from "@/lib/layout/studio";
+import { previewWindow, previewGroup } from "@/lib/layout/studio";
 import { PreviewScale } from "@/components/layout/preview-scale";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,7 +7,7 @@ import { DiagnosticsPanel } from "@/components/layout/diagnostics-panel";
 import { PaginatedPreview } from "@/components/layout/paginated-preview";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
-import { getBook } from "@/lib/books/queries";
+import { getBookHeading } from "@/lib/books/queries";
 import { buildPreview } from "@/lib/layout/preview";
 import { formatNumber } from "@/lib/ui/format";
 
@@ -24,13 +24,14 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
   const session = await requireSession();
   const { bookId } = await params;
 
-  const book = await getBook(session, bookId);
+  const book = await getBookHeading(session, bookId);
 
   if (!book) {
     notFound();
   }
 
-  const preview = await buildPreview(session, book.id);
+  const group = (await searchParams).grupo ?? "1";
+  const preview = await buildPreview(session, book.id, { group, bookTitle: book.title });
 
   if (!preview) {
     return (
@@ -50,9 +51,9 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
 
   const { pages, diagnostics, profile, template } = preview;
   const offset = preview.cover ? 1 : 0;
-  const pageCount = pages.length + offset;
-  const { current, last, start, end } = previewWindow(pageCount, (await searchParams).grupo);
-  const visible = pages.slice(Math.max(0, start - offset), end - offset);
+  const pageCount = preview.pageCount;
+  const { current, last, start, end } = previewWindow(pageCount, group);
+
   const controls =
     last > 1 ? (
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -81,8 +82,8 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
     ) : null;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <header className="space-y-3">
+    <div className="mx-auto max-w-5xl space-y-4">
+      <header className="space-y-2">
         <p className="eyebrow">
           <Link className="underline" href={`/books/${book.id}`}>
             {book.title}
@@ -98,18 +99,13 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
           {profile.pageWidthMm} × {profile.pageHeightMm} mm) y {formatNumber(preview.wordCount)}{" "}
           palabras en {preview.sectionCount} {preview.sectionCount === 1 ? "sección" : "secciones"}.
         </p>
-        <p className="max-w-2xl text-xs leading-relaxed text-ink-muted">
+        <p className="text-xs text-ink-muted">
           {preview.realMetrics
-            ? "La composición usa las métricas reales de la fuente que se incrusta en el PDF: los cortes de línea de esta vista previa son los mismos que los del archivo exportado."
-            : "La composición se estima con un modelo de anchos medios de carácter, porque no se han podido cargar las fuentes: sirve para ver la estructura y detectar problemas, pero la paginación definitiva se calcula al exportar."}
-        </p>
-        <p className="text-xs leading-relaxed text-ink-muted">
-          Inicial capitular:{" "}
-          {preview.dropCaps ? `activada (${preview.dropCapLines} líneas)` : "desactivada"}.{" "}
+            ? "Composición con métricas reales de la fuente del PDF."
+            : "Vista aproximada. Las fuentes del PDF no están disponibles."}{" "}
           <Link className="underline" href={`/books/${book.id}/edicion`}>
-            Configurar en Páginas de la edición
+            Inicial capitular {preview.dropCaps ? "activada" : "desactivada"}
           </Link>
-          .
         </p>
         <div className="flex flex-wrap gap-2 pt-2">
           <Link className="btn btn-secondary" href={`/books/${book.id}/layout`}>
@@ -123,39 +119,33 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
 
       <BookFlowNav bookId={book.id} current="preview" />
 
-      <section className="panel p-6" aria-label="diagnóstico de composición">
-        <p className="meta-label">Diagnóstico</p>
-        <h2 className="mt-1.5 font-serif text-2xl text-ink">Problemas de composición</h2>
-        <div className="mt-5">
-          <DiagnosticsPanel diagnostics={diagnostics} />
-        </div>
+      <section className="panel px-4 py-3" aria-label="diagnóstico de composición">
+        <DiagnosticsPanel diagnostics={diagnostics} />
       </section>
 
       {preview.outline.length > 0 ? (
-        <section className="panel p-6" aria-label="índice">
-          <p className="meta-label">Índice</p>
-          <h2 className="mt-1.5 font-serif text-2xl text-ink">Secciones del libro</h2>
-          <ol className="mt-5 space-y-2 text-sm text-ink-soft">
-            {preview.outline.map((item) => (
-              <li key={`${item.pageIndex}-${item.title}`} className="flex gap-4">
-                <span className="w-10 shrink-0 text-right font-mono text-xs text-ink-muted">
-                  {item.pageIndex + 1}
-                </span>
-                <Link
-                  prefetch={false}
-                  className="underline"
-                  href={`?grupo=${Math.floor((item.pageIndex + 1) / 40) + 1}#hoja-${item.pageIndex + 1}`}
-                >
-                  {item.title}
-                </Link>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-4 text-xs leading-relaxed text-ink-muted">
-            Los números remiten a la página física de esta vista previa
-            {preview.cover ? ", contando la portada" : ""}. El PDF exportado lleva los mismos
-            marcadores y el EPUB reproduce esta jerarquía en su índice.
-          </p>
+        <section className="panel px-4 py-3" aria-label="índice">
+          <details>
+            <summary className="cursor-pointer font-semibold text-sm">
+              Índice · {preview.outline.length} secciones
+            </summary>
+            <ol className="mt-5 space-y-2 text-sm text-ink-soft">
+              {preview.outline.map((item) => (
+                <li key={`${item.pageIndex}-${item.title}`} className="flex gap-4">
+                  <span className="w-10 shrink-0 text-right font-mono text-xs text-ink-muted">
+                    {item.pageIndex + 1}
+                  </span>
+                  <Link
+                    prefetch={false}
+                    className="underline"
+                    href={`?grupo=${previewGroup(item.pageIndex + 1)}#hoja-${item.pageIndex + 1}`}
+                  >
+                    {item.title}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </details>
         </section>
       ) : null}
 
@@ -168,7 +158,7 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
         )}
       >
         <PaginatedPreview
-          pages={visible}
+          pages={pages}
           coverOffset={offset}
           profile={profile}
           typography={preview.typography}

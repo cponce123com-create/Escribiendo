@@ -590,6 +590,7 @@ export async function updateEditionAction(
           settings: {
             ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
             chapterStyle: chapter.data,
+            trim: selected.success ? null : size,
           },
           layoutProfileId: target.id,
           editorialTemplateId: template.id,

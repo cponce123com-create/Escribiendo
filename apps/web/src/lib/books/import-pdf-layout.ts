@@ -17,6 +17,8 @@ interface Line {
   height: number;
   page: number;
   pageHeight: number;
+  right: number;
+  wraps?: boolean;
 }
 function pageLines(page: PdfImportPage, index: number): Line[] {
   const lines: Line[] = [];
@@ -24,11 +26,15 @@ function pageLines(page: PdfImportPage, index: number): Line[] {
   let right = 0;
   for (const item of page.items) {
     if (!item.str) continue;
+    if (!item.str.trim()) {
+      if (current) current.text += " ";
+      continue;
+    }
     const x = item.transform?.[4] ?? right,
       y = item.transform?.[5] ?? current?.y ?? 0;
     const height = Math.abs(item.height ?? item.transform?.[3] ?? 11) || 11;
     if (!current || Math.abs(y - current.y) > Math.max(2, height * 0.35)) {
-      current = { text: item.str, x, y, height, page: index, pageHeight: page.height };
+      current = { right: 0, text: item.str, x, y, height, page: index, pageHeight: page.height };
       lines.push(current);
     } else {
       const gap = x - right;
@@ -40,7 +46,11 @@ function pageLines(page: PdfImportPage, index: number): Line[] {
       current.height = Math.max(current.height, height);
     }
     right = x + (item.width ?? item.str.length * height * 0.45);
-    if (item.hasEOL) current = undefined;
+    current.right = right;
+    if (item.hasEOL) {
+      current.wraps = true;
+      current = undefined;
+    }
   }
   // El orden de los objetos PDF no garantiza el orden visual.
   return lines.sort((a, b) => b.y - a.y || a.x - b.x);
@@ -48,6 +58,7 @@ function pageLines(page: PdfImportPage, index: number): Line[] {
 export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
   blocks: ImportTextBlock[];
   removed: number;
+  joined: number;
 } {
   const all = pages.map(pageLines);
   const repeated = new Map<string, Set<number>>();
@@ -61,7 +72,8 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
         repeated.set(key, seen);
       }
   const threshold = Math.max(3, Math.ceil(pages.length * 0.6));
-  let removed = 0;
+  let removed = 0,
+    joined = 0;
   const blocks: ImportTextBlock[] = [];
   const seenChapterHeaders = new Set<string>();
   let text = "",
@@ -70,11 +82,37 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
     if (text.trim()) blocks.push({ text: text.trim() });
     text = "";
   };
-  for (const lines of all) {
+  const legalPage = all.findIndex(
+    (lines, i) =>
+      i < 6 && lines.some((l) => !margin(l) && /^(?:©|derechos reservados)/iu.test(l.text.trim())),
+  );
+  for (const [index, lines] of all.entries()) {
+    const body = lines.filter((l) => !margin(l) && l.text.trim());
+    const left = body.reduce((m, l) => Math.min(m, l.x), Infinity);
+    const right = body.reduce((m, l) => Math.max(m, l.right), 0);
+    const first = body[0]?.text.trim();
+    const titlePage =
+      legalPage > 0 &&
+      (index === legalPage - 1 ||
+        (index === legalPage + 1 &&
+          first === all[legalPage - 1]?.find((l) => !margin(l))?.text.trim())) &&
+      first &&
+      !isImportHeading(first) &&
+      body.length > 0 &&
+      body.length <= 5;
+    if (index === legalPage || titlePage) {
+      flush();
+      previous = undefined;
+      blocks.push(
+        index === legalPage
+          ? { sectionType: "COPYRIGHT", text: "Página legal" }
+          : { sectionType: "TITLE_PAGE", text: "Portada interior" },
+      );
+    }
     const heights = lines.map((line) => line.height).sort((a, b) => a - b);
     const median = heights[Math.floor(heights.length / 2)] ?? 11;
     for (const line of lines) {
-      const value = line.text.trim();
+      const value = line.text.trim().replace(/(\d)-\s+(?=\d)/gu, "$1-");
       if (!value) continue;
       const key = value.replace(/\d+/gu, "#");
       const repeatedMargin = margin(line) && (repeated.get(key)?.size ?? 0) >= threshold;
@@ -96,8 +134,31 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
       }
       const samePage = previous?.page === line.page;
       const gap = samePage ? Math.abs(previous!.y - line.y) : 0;
-      const indented = previous && line.x > previous.x + Math.max(8, median * 0.8);
-      const paragraphBreak = samePage && (gap > median * 1.8 || indented);
+      // La sangría se mide contra la caja de cada hoja. En un pliego los
+      // márgenes cambian de lado y dos párrafos pueden empezar en la misma x.
+      const indented = line.x - left > Math.max(8, median * 0.8) && line.x - left < median * 3;
+      const wrapped = previous && (samePage ? previous.right >= right - median * 2 : true);
+      const split =
+        (wrapped || previous?.wraps) &&
+        /\p{L}[-\u00ad]$/u.test(text) &&
+        /^\p{Ll}/u.test(value) &&
+        !indented;
+      const paragraphBreak =
+        previous &&
+        !split &&
+        (indented ||
+          (samePage &&
+            (gap > median * 1.65 ||
+              (previous.right < right - median * 2 && /[.!?…»”]$/u.test(text)))) ||
+          /^—/u.test(value) ||
+          titlePage ||
+          (index === legalPage && !wrapped));
+      if (split) {
+        text = text.slice(0, -1) + value;
+        joined++;
+        previous = line;
+        continue;
+      }
       if (paragraphBreak) flush();
       // Las continuaciones de renglón y de página se reúnen sin inventar palabras.
       text = text.endsWith("\u00ad")
@@ -109,5 +170,5 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
     }
   }
   flush();
-  return { blocks, removed };
+  return { blocks, removed, joined };
 }

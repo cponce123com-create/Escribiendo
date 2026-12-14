@@ -86,7 +86,8 @@ export interface LayoutBlock {
   pageMaster?: string;
   /** Notas al margen que se anclan a la primera línea de este bloque. */
   marginNotes?: readonly string[];
-  /** El bloque abre un capítulo y puede forzar página par. */
+  /** Abre en página derecha aunque el resto del libro no lo exija. */
+  openRecto?: boolean;
   startsChapter?: boolean;
   /** El bloque es el primero de su sección. */
   firstOfSection?: boolean;
@@ -633,7 +634,7 @@ export function paginate(
     }
 
     const abreCapitulo = block.startsChapter === true;
-    const cortaPagina = block.breaksBefore === true;
+    const cortaPagina = block.breaksBefore === true || block.openRecto === true;
 
     if (abreCapitulo || cortaPagina) {
       // Un capítulo o un bloque con salto propio empieza en página nueva. Si
@@ -645,7 +646,7 @@ export function paginate(
       }
     }
 
-    if (abreCapitulo && chapterStartsRecto) {
+    if ((abreCapitulo && chapterStartsRecto) || block.openRecto) {
       // Se insertan páginas vacías hasta que la siguiente sea un recto. La
       // página insertada no tiene bloques: está realmente en blanco.
       while (pageSide(pageIndex + 1) !== "recto") {
@@ -655,7 +656,7 @@ export function paginate(
           code: "CHAPTER_NOT_ON_RECTO",
           severity: "info",
           message: "Se ha insertado una página en blanco para que el capítulo abra a la derecha.",
-          page: pageIndex + 1,
+          page: pageIndex,
           sectionId: block.sectionId,
         });
       }

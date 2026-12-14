@@ -334,7 +334,7 @@ export function tocToBlocks(entries: readonly TocEntry[], options: TocBlockOptio
         firstLineIndentMm: indent.length * 4,
         ...(parameters.tocTemplate === "toc-compact"
           ? { fontSizePt: 9, lineHeight: 1.1, spaceAfterPt: 1 }
-          : {}),
+          : { spaceAfterPt: 6 }),
       },
       sectionId: options.id,
       ...(options.sectionTitle ? { sectionTitle: options.sectionTitle } : {}),

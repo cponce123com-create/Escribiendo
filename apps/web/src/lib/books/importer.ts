@@ -1,4 +1,6 @@
 import "server-only";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import { readPdfCover, type ImportedCover } from "./pdf-cover";
 import type { TiptapDocument, TiptapNode, TiptapMark } from "@escribiendo/book-schema";
 import { esEnlaceSeguro } from "@escribiendo/shared";
 import { detectImportSections, type ImportTextBlock } from "./import-detection";
@@ -35,6 +37,7 @@ export interface ImportedSection {
 }
 
 export interface ParsedBookImport {
+  cover?: ImportedCover;
   format: ImportFormat;
   title?: string;
   authorName?: string;
@@ -642,6 +645,7 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     loadingTask = pdfjs.getDocument({
       useWorkerFetch: false,
+      maxImageSize: 12000000,
       data: new Uint8Array(data),
       useSystemFonts: true,
     });
@@ -668,24 +672,64 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
         throw new BookImportError("El texto extraído del PDF supera el límite seguro de 8 MB.");
       pages.push({ height: page.getViewport({ scale: 1 }).height, items: content.items });
     }
-    const { blocks, removed } = pdfImportBlocks(pages);
+    const { blocks, removed, joined } = pdfImportBlocks(pages);
+    const cover =
+      pdf.numPages > 1 && !pages[0]?.items.some((i) => i.str?.trim()) && blocks.length
+        ? await readPdfCover(
+            pdf as unknown as PDFDocumentProxy,
+            pdfjs.OPS.paintImageXObject,
+            pdfjs.OPS.transform,
+          ).catch(() => undefined)
+        : undefined;
 
     const metadata = await pdf
       .getMetadata()
       .catch((): { info?: { Title?: string; Author?: string } } => ({}));
     const info = metadata.info ?? {};
     const sections = splitBlocksIntoSections(blocks, "Manuscrito");
+    const legal = sections.find((s) => s.type === "COPYRIGHT")?.paragraphs ?? [];
+    const credit = (label: RegExp) =>
+      legal
+        .find((line) => label.test(line))
+        ?.replace(label, "")
+        .trim();
+    const author = credit(/^autor(?:a)?\s*:\s*/iu) || normalizeText(info.Author ?? "");
+    const title =
+      credit(/^t[ií]tulo\s*:\s*/iu) || normalizeText(info.Title ?? "") || filenameTitle(fileName);
+    for (const section of sections) {
+      if (
+        section.type === "TITLE_PAGE" &&
+        !section.paragraphs.some((p) => p.toLowerCase() === title.toLowerCase())
+      ) {
+        section.paragraphs.unshift(title);
+        section.content?.content?.unshift({
+          type: "paragraph",
+          content: [{ type: "text", text: title }],
+        });
+      }
+    }
 
     return {
       format: "pdf",
+      ...(cover ? { cover } : {}),
       warnings: [
-        "El PDF no almacena la estructura original del manuscrito. Revisa la separación de capítulos y párrafos; columnas, imágenes y notas pueden requerir corrección manual.",
+        "Revisa los cortes de párrafo y los títulos. Las imágenes interiores no se trasladan.",
+        ...(joined
+          ? [
+              `Se unieron ${joined} palabras partidas al final de línea. Revisa los compuestos con guion.`,
+            ]
+          : []),
+        ...(sections.some((s) => s.type === "TABLE_OF_CONTENTS")
+          ? [
+              "El índice se recalculará al maquetar. Puedes marcar el original si prefieres conservar sus números.",
+            ]
+          : []),
         ...(removed
           ? [`Se omitieron ${removed} líneas repetidas de encabezados o folios en los márgenes.`]
           : []),
       ],
-      title: normalizeText(info.Title ?? "") || filenameTitle(fileName),
-      ...(normalizeText(info.Author ?? "") ? { authorName: normalizeText(info.Author ?? "") } : {}),
+      title,
+      ...(author ? { authorName: author } : {}),
       sections: validateSections(sections),
     };
   } catch (error) {

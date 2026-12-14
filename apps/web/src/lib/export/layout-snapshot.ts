@@ -1,3 +1,4 @@
+import { editorialTemplateConfigSchema } from "@escribiendo/templates";
 import type { BookMatter } from "@/lib/editorial/book-matter";
 import type { DropCapLines } from "@escribiendo/editorial-engine";
 import type { PdfLayoutProfile } from "./pdf-layout";
@@ -112,7 +113,28 @@ export function readExportLayoutSnapshot(options: unknown): ExportLayoutSnapshot
       return null;
     }
 
-    runningHeadTemplate = { runningHead: { recto, verso } };
+    // Los trabajos antiguos solo guardaban las cabeceras. Conservar también
+    // cajas de margen, numeración y páginas maestras de las ediciones nuevas.
+    const decoration = editorialTemplateConfigSchema
+      .pick({
+        folioPosition: true,
+        showPageNumbers: true,
+        pageNumbering: true,
+        marginBoxes: true,
+        pageMasters: true,
+        sectionMasters: true,
+      })
+      .partial()
+      .strip()
+      .safeParse(rawTemplate);
+    runningHeadTemplate = {
+      runningHead: { recto, verso },
+      ...(decoration.success
+        ? Object.fromEntries(
+            Object.entries(decoration.data).filter(([key]) => Object.hasOwn(rawTemplate, key)),
+          )
+        : {}),
+    };
   }
 
   if (!("typography" in layout) || !("profile" in layout)) {
