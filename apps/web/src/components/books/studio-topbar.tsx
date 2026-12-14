@@ -14,7 +14,7 @@ export function StudioSearch() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!/^\/books\/[^/]+\/sections\/[^/]+$/.test(pathname)) return;
-      if (document.querySelector("dialog[open]")) return;
+      if (!input.current?.getClientRects().length || document.querySelector("dialog[open]")) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         input.current?.focus();

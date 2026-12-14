@@ -490,6 +490,9 @@ export function bookToBlocks(
       (repeatsSectionTitle(sectionBlocks, section.title) ||
         (visibleTitle !== null && repeatsSectionTitle(sectionBlocks, visibleTitle)));
     const contentBlocks = repeatsTitle ? sectionBlocks.slice(1) : sectionBlocks;
+    const illustratedTitle =
+      section.type === "TITLE_PAGE" &&
+      contentBlocks.some((b) => b.kind === "image" && b.image?.alt !== "Logotipo editorial");
     const titleBlock: LayoutBlock | null = showsTitle
       ? {
           id: `${section.id}-title`,
@@ -560,41 +563,49 @@ export function bookToBlocks(
         breaksBefore:
           !titleBlock && index === 0 && (followsMatter || section.pageBreakBefore === true),
         ...(section.type === "TITLE_PAGE" && sectionIndex === 0 ? { hideFolio: true } : {}),
-        ...(section.type === "TITLE_PAGE" && contentBlocks.some((b) => b.kind === "image")
+        ...(section.type === "TITLE_PAGE" &&
+        block.kind === "image" &&
+        block.image?.alt === "Logotipo editorial" &&
+        !illustratedTitle
           ? {
               alignment: "center" as const,
-              bottomAnchor:
-                index > 0 &&
-                index === contentBlocks.length - 1 &&
-                (block.kind === "image" ? Number(block.image?.widthPercent) < 55 : index > 1),
-              styleOverride: {
-                ...block.styleOverride,
-                firstLineIndentMm: 0,
-                spaceBeforePt: 0,
-                spaceAfterPt:
-                  index > 1 && block.kind === "body"
-                    ? 36
-                    : options.preservePdfSpacing &&
-                        block.kind === "image" &&
-                        index === contentBlocks.length - 1
-                      ? 8
-                      : 0,
-                fontSizePt: index > 1 ? 9.5 : options.preservePdfSpacing ? 14 : 12,
-                lineHeight: 1.2,
-              },
+              bottomAnchor: index > 0 && index === contentBlocks.length - 1,
             }
-          : section.type === "TITLE_PAGE" && block.kind === "body"
+          : illustratedTitle
             ? {
                 alignment: "center" as const,
+                bottomAnchor:
+                  index > 0 &&
+                  index === contentBlocks.length - 1 &&
+                  (block.kind === "image" ? Number(block.image?.widthPercent) < 55 : index > 1),
                 styleOverride: {
                   ...block.styleOverride,
                   firstLineIndentMm: 0,
-                  spaceBeforePt: index === 0 ? 80 : 16,
-                  fontSizePt: index === 0 ? 20 : 13,
-                  lineHeight: 1.25,
+                  spaceBeforePt: 0,
+                  spaceAfterPt:
+                    index > 1 && block.kind === "body"
+                      ? 36
+                      : options.preservePdfSpacing &&
+                          block.kind === "image" &&
+                          index === contentBlocks.length - 1
+                        ? 8
+                        : 0,
+                  fontSizePt: index > 1 ? 9.5 : options.preservePdfSpacing ? 14 : 12,
+                  lineHeight: 1.2,
                 },
               }
-            : {}),
+            : section.type === "TITLE_PAGE" && block.kind === "body"
+              ? {
+                  alignment: "center" as const,
+                  styleOverride: {
+                    ...block.styleOverride,
+                    firstLineIndentMm: 0,
+                    spaceBeforePt: index === 0 ? 80 : index === 1 ? 16 : 32,
+                    fontSizePt: index === 0 ? 20 : index === 1 ? 13 : 10,
+                    lineHeight: 1.25,
+                  },
+                }
+              : {}),
       });
     });
   }

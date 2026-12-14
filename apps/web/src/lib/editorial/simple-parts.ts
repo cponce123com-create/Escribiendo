@@ -1,5 +1,6 @@
 import type { TiptapNode } from "@escribiendo/book-schema";
 export const partLabels = {
+  title: "Portada interior",
   legal: "Página legal",
   dedication: "Dedicatoria",
   epigraph: "Epígrafe",
@@ -11,6 +12,7 @@ export const partLabels = {
 } as const;
 export type Part = keyof typeof partLabels;
 export const partTypes = {
+  title: "TITLE_PAGE",
   legal: "COPYRIGHT",
   dedication: "DEDICATION",
   epigraph: "EPIGRAPH",

@@ -1,5 +1,6 @@
 "use client";
 import { writePreference, readPreference } from "@/lib/layout/preferences";
+import { usePartGuard } from "./use-part-guard";
 import { useState } from "react";
 import {
   type WritablePart,
@@ -21,6 +22,7 @@ export function PartEditor({
   title,
   author,
   editable,
+  usesTemplate,
 }: {
   bookId: string;
   part: WritablePart;
@@ -32,16 +34,18 @@ export function PartEditor({
   title: string;
   author: string;
   editable: boolean;
+  usesTemplate: boolean;
 }) {
   const credits =
     part === "legal"
-      ? lines.length
+      ? lines.some((l) => l.trim())
         ? readCredits(lines)
         : {
             notice: "© Reservados todos los derechos.",
             values: [title, author, "", "", "", "", "", ""],
           }
       : null;
+  const [dirty, setDirty] = useState(false);
   const [draft, setDraft] = useState(credits?.notice ?? lines.join("\n"));
   const [values, setValues] = useState(credits?.values ?? []);
   const [include, setInclude] = useState(included);
@@ -73,6 +77,7 @@ export function PartEditor({
       [next[2], next[3], next[6], next[7]] = data as [string, string, string, string, string];
       setDraft(data[4]!);
       setValues(next);
+      setDirty(true);
       setMessage("Perfil aplicado. Cambios sin guardar.");
     } catch {
       setMessage("No se pudo sincronizar el perfil. Inténtalo de nuevo.");
@@ -82,14 +87,18 @@ export function PartEditor({
   }
   const [saved, setSaved] = useState({ id, version });
   const [pending, setPending] = useState(false);
+  usePartGuard(dirty);
   const [message, setMessage] = useState("");
   const content = credits ? creditLines(draft, values) : draft.split(/\r?\n/u);
   const field =
     "block mt-2 w-full rounded-lg border border-current/20 bg-transparent px-3 py-2 font-normal focus:ring-2 focus:ring-teal-600";
   return (
     <form
-      className="space-y-6"
-      onChange={() => setMessage("Cambios sin guardar")}
+      className="part-sheet space-y-6"
+      onChange={() => {
+        setDirty(true);
+        setMessage("Cambios sin guardar");
+      }}
       onSubmit={async (event) => {
         event.preventDefault();
         setPending(true);
@@ -97,6 +106,7 @@ export function PartEditor({
           const result = await savePart({ bookId, part, ...saved, include, lines: content });
           if ("error" in result) setMessage(result.error);
           else {
+            setDirty(false);
             setSaved(result);
             setMessage("Guardado");
           }
@@ -107,6 +117,11 @@ export function PartEditor({
         }
       }}
     >
+      {usesTemplate && (
+        <p className="part-hint">
+          Al guardar, esta página sustituirá a la plantilla legal en la exportación.
+        </p>
+      )}
       <fieldset disabled={!editable || pending} className="space-y-5">
         {credits && (
           <details>
@@ -129,7 +144,7 @@ export function PartEditor({
           </details>
         )}
         {credits && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="part-credit-fields">
             {creditFields.map((label, i) => (
               <label className="text-sm font-medium" key={label}>
                 {label}

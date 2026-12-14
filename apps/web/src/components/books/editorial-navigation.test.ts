@@ -97,19 +97,19 @@ it("la barra lateral y el árbol real enlazan ambas materias a los formularios",
       activeSectionId: "chapter",
       canMove: false,
       canDelete: false,
-      canCreate: false,
+      canCreate: true,
       collapsed: false,
       onToggle: () => {},
     }),
   );
   const tree = renderToStaticMarkup(createElement(SectionTree, { bookId: "book", nodes }));
   for (const html of [sidebar, tree]) {
-    expect(html).toContain("/books/book/partes?tipo=legal&amp;id=legal");
-    expect(html).toContain("/books/book/partes?tipo=toc&amp;id=toc");
-    expect(html).not.toContain("/books/book/sections/legal");
+    expect(html).toContain("/books/book/sections/legal");
+    expect(html).toContain("/books/book/sections/toc");
   }
-  expect(sidebar.match(/partes\?tipo=toc/gu)).toHaveLength(1);
-  expect(sidebar.match(/partes\?tipo=legal/gu)).toHaveLength(1);
+  expect(sidebar).not.toContain("partes?tipo=toc");
+  expect(sidebar).not.toContain("partes?tipo=legal");
+  expect(sidebar).toContain("partes?tipo=title");
 });
 it("muestra el menú de opciones para eliminar cada parte cuando el rol tiene permiso", () => {
   const sidebar = renderToStaticMarkup(
@@ -147,13 +147,12 @@ it("explica la restricción de rol cuando no se permite eliminar partes", () => 
   expect(sidebar).toContain('aria-expanded="false"');
   expect(sidebar).not.toContain('aria-label="Eliminar parte «Copyright»"');
 });
-it("una URL antigua comprueba la sección y redirige a su formulario", async () => {
-  await expect(
-    SectionPage({
-      params: Promise.resolve({ bookId: "book", sectionId: "old-legal" }),
-      searchParams: Promise.resolve({}),
-    }),
-  ).rejects.toThrow("REDIRECT:/books/book/partes?tipo=legal&id=old-legal");
+it("la sección legal abre la edición guiada sin redirigir", async () => {
+  const page = await SectionPage({
+    params: Promise.resolve({ bookId: "book", sectionId: "old-legal" }),
+    searchParams: Promise.resolve({}),
+  });
+  expect(page.props).toMatchObject({ part: "legal", section: { id: "old-legal" } });
   expect(fixture.getSection).toHaveBeenCalledWith(
     expect.objectContaining({
       workspace: { id: "workspace", role: "OWNER" },

@@ -1,4 +1,4 @@
-import { sectionNavigationHref } from "@/lib/editorial/navigation";
+import { sectionNavigationHref, manuscriptLabel } from "@/lib/editorial/navigation";
 import Link from "next/link";
 import { SECTION_TYPE_LABELS, formatNumber } from "@/lib/ui/format";
 import type { SectionNode } from "@/lib/books/section-tree";
@@ -43,10 +43,12 @@ export function SectionTree({ bookId, nodes, activeSectionId }: SectionTreeProps
             style={depth > 0 ? { paddingLeft: `${0.75 + depth * 1.1}rem` } : undefined}
           >
             <span className="min-w-0 truncate">
-              <span className="text-ink-muted">
-                {SECTION_TYPE_LABELS[node.type] ?? node.type} ·{" "}
-              </span>
-              {node.title}
+              {node.title !== SECTION_TYPE_LABELS[node.type] && (
+                <span className="text-ink-muted">
+                  {SECTION_TYPE_LABELS[node.type] ?? node.type} ·{" "}
+                </span>
+              )}
+              {manuscriptLabel(node, list)}
             </span>
             <span className="shrink-0 text-xs tabular-nums text-ink-muted">
               {formatNumber(node.wordCount)}
