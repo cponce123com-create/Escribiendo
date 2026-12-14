@@ -3,6 +3,7 @@ import type { BookStatus, Prisma } from "@escribiendo/database";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import { buildSectionTree, type SectionNode } from "./section-tree";
+import { extractPlainText, parseTiptapDocument } from "@escribiendo/book-schema";
 import { getBookCovers, type BookCoverSummary } from "./covers";
 
 /**
@@ -383,4 +384,30 @@ export async function getRevisionContent(
   });
 
   return revision;
+}
+
+/** Una sola sección para las muestras. Nunca enviamos el capítulo completo al selector. */
+export async function chapterSample(session: SessionContext, bookId: string) {
+  const row = await prisma.bookSection.findFirst({
+    where: {
+      bookId,
+      deletedAt: null,
+      type: "CHAPTER",
+      includeInExport: true,
+      wordCount: { gt: 0 },
+      book: { workspaceId: session.workspace.id, deletedAt: null },
+    },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: { title: true, content: true },
+  });
+  if (!row) return null;
+  try {
+    const text = extractPlainText(parseTiptapDocument(row.content))
+      .replace(/\s+/gu, " ")
+      .trim()
+      .slice(0, 420);
+    return text ? { title: row.title.slice(0, 70), text } : null;
+  } catch {
+    return null;
+  }
 }

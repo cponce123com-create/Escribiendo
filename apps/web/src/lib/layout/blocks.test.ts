@@ -669,3 +669,18 @@ it("Auvernia respeta el interlineado de párrafo del PDF sin afectar otras plant
   expect(body(true)?.styleOverride?.lineHeight).toBe(1.28);
   expect(body(false)?.styleOverride?.lineHeight).toBeUndefined();
 });
+it("usa el folio calculado en las referencias del manuscrito", () => {
+  const chapter = seccion(
+    documento({
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Véase la página " },
+        { type: "crossReference", attrs: { targetId: "destino", format: "page", label: "Cierre" } },
+      ],
+    }),
+  );
+  const lines = bookToBlocks([chapter], {
+    crossReferences: { pageMap: new Map([["destino", 37]]), titles: new Map() },
+  });
+  expect(lines.at(-1)?.text).toBe("Véase la página 37");
+});

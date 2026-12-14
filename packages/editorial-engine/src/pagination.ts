@@ -49,6 +49,8 @@ export type LayoutBlockKind =
   | "image";
 
 export interface LayoutBlock {
+  /** Separador del manuscrito, independiente de las reglas de los créditos. */
+  sceneBreak?: boolean;
   styleOverride?: Partial<
     Pick<
       TypographyStyle,
@@ -196,6 +198,7 @@ export interface LayoutDiagnostic {
     | "TOC_NOT_CONVERGED"
     | "TOC_FOLIO_MISMATCH"
     | "MATTER_LOGO_OMITIDO"
+    | "LOW_IMAGE_RESOLUTION"
     | "LEGAL_PAGE_INVALID";
   severity: DiagnosticSeverity;
   message: string;
@@ -235,6 +238,9 @@ export interface TocFolioGeometry {
 }
 
 export interface LaidOutBlock {
+  /** Separador del manuscrito, independiente de las reglas de los créditos. */
+  sceneBreak?: boolean;
+  sceneMark?: string;
   id: string;
   kind: LayoutBlockKind;
   style: TypographyStyle;
@@ -720,6 +726,7 @@ export function paginate(
 
       placeBlock(
         {
+          ...(block.sceneBreak ? { sceneBreak: true } : {}),
           id: block.id,
           kind: block.kind,
           style,

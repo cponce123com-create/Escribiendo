@@ -13,6 +13,7 @@ export type RunningHeadTemplate = Pick<EditorialTemplateConfig, "runningHead"> &
   Partial<
     Pick<
       EditorialTemplateConfig,
+      | "sceneMark"
       | "serifFace"
       | "folioPosition"
       | "showPageNumbers"
@@ -28,6 +29,7 @@ export interface PageDecorationOptions {
   author?: string;
   /** Total de páginas impresas, para el token `{paginas}`. */
   pageCount?: number;
+  firstPage?: LaidOutPage;
   /** Sustituye a `template.showPageNumbers` cuando el perfil manda. */
   showPageNumbers?: boolean;
 }
@@ -115,11 +117,22 @@ export function resolvePageDecorations(
             folioLabel,
             pageCount,
           },
-          { side: page.side, first: index === 0, blank: page.blank },
+          {
+            side: page.side,
+            first: options.firstPage ? page === options.firstPage : index === 0,
+            blank: page.blank,
+          },
         );
 
     return {
       ...page,
+      ...(template?.sceneMark && page.blocks.some((b) => b.sceneBreak)
+        ? {
+            blocks: page.blocks.map((b) =>
+              b.sceneBreak ? { ...b, sceneMark: template.sceneMark } : b,
+            ),
+          }
+        : {}),
       folioLabel,
       marginBoxes,
       runningHead: marginBoxes.find((box) => box.position === "top-center")?.text ?? null,

@@ -8,6 +8,7 @@ import type { LayoutDiagnostic } from "@escribiendo/editorial-engine";
  */
 
 const TITULOS: Record<LayoutDiagnostic["code"], string> = {
+  LOW_IMAGE_RESOLUTION: "Resolución para impresión",
   WIDOW: "Viuda",
   ORPHAN: "Huérfana",
   OVERFLOW: "Desborde",

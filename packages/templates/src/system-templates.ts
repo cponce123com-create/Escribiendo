@@ -62,6 +62,7 @@ export const editorialTemplateConfigSchema = z
   .object({
     typography: typographyConfigSchema,
     /** Encabezado de página par (verso) e impar (recto). */
+    sceneMark: z.enum(["* * *", "— · —", "· · ·", "— — —"]).optional(),
     serifFace: z.enum(["garamond", "liberation"]).optional(),
     runningHead: z
       .object({
@@ -440,6 +441,53 @@ const MANUAL_PAGE: TemplatePagePreset = {
  * la base de datos, pero no editar. Para adaptar una al gusto de un estudio
  * se crea una plantilla propia a partir de ella.
  */
+function narrative(
+  slug: string,
+  name: string,
+  description: string,
+  size: number,
+  leading: number,
+  headingSize: number,
+  page: TemplatePagePreset,
+  options: { sans?: boolean; left?: boolean; garamond?: boolean; indent?: number } = {},
+): SystemTemplate {
+  const base = NOVELA.typography;
+  const indent = options.indent ?? 4;
+  const body = {
+    ...base.body,
+    fontSizePt: size,
+    lineHeight: leading,
+    alignment: options.left ? ("left" as const) : ("justify" as const),
+    firstLineIndentMm: indent,
+    hyphenation: !options.left,
+  };
+  return {
+    slug,
+    name,
+    description,
+    page,
+    config: {
+      ...NOVELA,
+      chapterStartsRecto: page.chapterStartsRecto,
+      firstLineIndentMm: indent,
+      ...(options.garamond ? { serifFace: "garamond" as const } : {}),
+      typography: {
+        ...base,
+        body,
+        firstParagraph: { ...body, firstLineIndentMm: 0 },
+        bodyFirstLineIndentMm: indent,
+        heading1: {
+          ...base.heading1,
+          fontSizePt: headingSize,
+          fontFamily: options.sans ? "sans-serif" : "serif",
+          alignment: options.left ? "left" : "center",
+          spaceAfterPt: headingSize,
+          spaceBeforePt: headingSize > 22 ? 22 : 5,
+        },
+      },
+    },
+  };
+}
 export const SYSTEM_TEMPLATES: readonly SystemTemplate[] = [
   {
     slug: "novela",
@@ -455,6 +503,82 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplate[] = [
     config: NOVELA_AUVERNIA,
     page: NOVELA_AUVERNIA_PAGE,
   },
+  narrative(
+    "novela-lujo",
+    "Novela de lujo",
+    "Garamond, márgenes amplios y aperturas a la derecha.",
+    12.5,
+    1.45,
+    26,
+    {
+      ...NOVELA_PAGE,
+      format: "INCH_6X9",
+      pageWidthMm: 152.4,
+      pageHeightMm: 228.6,
+      marginInnerMm: 24,
+      marginOuterMm: 20,
+    },
+    { garamond: true },
+  ),
+  narrative(
+    "romantica",
+    "Novela romántica",
+    "Garamond con títulos centrados y una lectura pausada.",
+    12,
+    1.5,
+    21,
+    NOVELA_PAGE,
+    { garamond: true, indent: 3 },
+  ),
+  narrative(
+    "fantasia",
+    "Fantasía",
+    "Títulos grandes y capítulos en página derecha.",
+    12,
+    1.38,
+    28,
+    { ...NOVELA_PAGE, format: "INCH_6X9", pageWidthMm: 152.4, pageHeightMm: 228.6 },
+  ),
+  narrative(
+    "suspenso",
+    "Suspenso",
+    "Títulos de palo seco a la izquierda y capítulos continuos.",
+    11,
+    1.28,
+    19,
+    { ...NOVELA_PAGE, chapterStartsRecto: false },
+    { sans: true, left: true },
+  ),
+  narrative(
+    "infantil",
+    "Infantil",
+    "Letra grande y líneas cortas sin guionado.",
+    15,
+    1.55,
+    24,
+    { ...NOVELA_PAGE, format: "B5", pageWidthMm: 176, pageHeightMm: 250 },
+    { sans: true, left: true, indent: 0 },
+  ),
+  narrative(
+    "bolsillo",
+    "Bolsillo",
+    "Página pequeña con márgenes compactos.",
+    10.5,
+    1.24,
+    15,
+    {
+      ...NOVELA_PAGE,
+      format: "POCKET",
+      pageWidthMm: 107.95,
+      pageHeightMm: 174.5,
+      marginTopMm: 15,
+      marginBottomMm: 15,
+      marginInnerMm: 15,
+      marginOuterMm: 12,
+      chapterStartsRecto: false,
+    },
+    { indent: 3 },
+  ),
   {
     slug: "ensayo",
     name: "Ensayo",

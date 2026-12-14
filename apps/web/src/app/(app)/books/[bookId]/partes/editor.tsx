@@ -1,9 +1,17 @@
 "use client";
 import { useState } from "react";
-import { creditFields, creditLines, readCredits } from "@/lib/editorial/simple-parts";
+import {
+  type WritablePart,
+  partLabels,
+  creditFields,
+  creditLines,
+  readCredits,
+} from "@/lib/editorial/simple-parts";
 import { savePart } from "@/lib/editorial/part-action";
 
 export function PartEditor({
+  ownerKey,
+  included,
   bookId,
   part,
   id,
@@ -14,7 +22,9 @@ export function PartEditor({
   editable,
 }: {
   bookId: string;
-  part: "legal" | "dedication";
+  part: WritablePart;
+  included: boolean;
+  ownerKey: string;
   id: string | null;
   version: number;
   lines: string[];
@@ -33,6 +43,37 @@ export function PartEditor({
       : null;
   const [draft, setDraft] = useState(credits?.notice ?? lines.join("\n"));
   const [values, setValues] = useState(credits?.values ?? []);
+  const [include, setInclude] = useState(included);
+  const profileKey = "imprint:v1:" + ownerKey;
+  function imprint(action: "save" | "apply" | "clear") {
+    try {
+      if (action === "clear") {
+        localStorage.removeItem(profileKey);
+        setMessage("Perfil eliminado de este navegador.");
+        return;
+      }
+      if (action === "save") {
+        localStorage.setItem(
+          profileKey,
+          JSON.stringify([values[2], values[3], values[6], values[7], draft]),
+        );
+        setMessage("Perfil guardado en este navegador.");
+        return;
+      }
+      const data = JSON.parse(localStorage.getItem(profileKey) ?? "null");
+      if (!Array.isArray(data) || data.length !== 5 || !data.every((v) => typeof v === "string")) {
+        setMessage("Aún no hay un perfil guardado.");
+        return;
+      }
+      const next = values.slice();
+      [next[2], next[3], next[6], next[7]] = data as [string, string, string, string, string];
+      setDraft(data[4]!);
+      setValues(next);
+      setMessage("Perfil aplicado. Cambios sin guardar.");
+    } catch {
+      setMessage("No se pudo acceder al perfil local.");
+    }
+  }
   const [saved, setSaved] = useState({ id, version });
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -47,7 +88,7 @@ export function PartEditor({
         event.preventDefault();
         setPending(true);
         try {
-          const result = await savePart({ bookId, part, ...saved, lines: content });
+          const result = await savePart({ bookId, part, ...saved, include, lines: content });
           if ("error" in result) setMessage(result.error);
           else {
             setSaved(result);
@@ -61,6 +102,26 @@ export function PartEditor({
       }}
     >
       <fieldset disabled={!editable || pending} className="space-y-5">
+        {credits && (
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">Perfil editorial</summary>
+            <p className="my-3 text-sm">
+              Guarda editorial, dirección, correo, lugar de impresión y aviso en este navegador. El
+              depósito legal y la edición son propios de cada libro.
+            </p>
+            <div className="flex flex-wrap gap-4 text-sm underline">
+              <button type="button" onClick={() => imprint("save")}>
+                Guardar perfil
+              </button>
+              <button type="button" onClick={() => imprint("apply")}>
+                Aplicar perfil
+              </button>
+              <button type="button" onClick={() => imprint("clear")}>
+                Eliminar perfil
+              </button>
+            </div>
+          </details>
+        )}
         {credits && (
           <div className="grid gap-4 sm:grid-cols-2">
             {creditFields.map((label, i) => (
@@ -81,7 +142,9 @@ export function PartEditor({
             ? "Tu dedicatoria"
             : credits
               ? "Aviso de derechos"
-              : "Texto original de la página legal"}
+              : part === "legal"
+                ? "Texto original de la página legal"
+                : partLabels[part]}
           <textarea
             required
             rows={part === "dedication" ? 12 : 7}
@@ -103,13 +166,21 @@ export function PartEditor({
             </div>
           </details>
         )}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} />
+          Incluir en la exportación
+        </label>
         {editable && (
           <button className="btn btn-primary" type="submit">
             {pending
               ? "Guardando…"
               : part === "legal"
-                ? "Guardar y usar esta página"
-                : "Guardar dedicatoria"}
+                ? include
+                  ? "Guardar y usar esta página"
+                  : "Guardar sin exportar"
+                : part === "dedication"
+                  ? "Guardar dedicatoria"
+                  : "Guardar cambios"}
           </button>
         )}
       </fieldset>

@@ -9,7 +9,8 @@ import type { ActionState } from "@/lib/action-state";
 import { initialActionState } from "@/lib/action-state";
 import { flattenSectionTree, type SectionNode } from "@/lib/books/section-tree";
 import { hierarchyTargets } from "@/lib/books/hierarchy-targets";
-import { groupSections } from "@/lib/books/studio";
+import { partKeys, partLabels, partTypes } from "@/lib/editorial/simple-parts";
+import { sectionGroup, groupSections } from "@/lib/books/studio";
 import { Dialog } from "@/components/forms/dialog";
 import { NewSectionForm } from "./new-section-form";
 import { StudioIcon } from "./studio-icon";
@@ -351,33 +352,32 @@ export function ManuscriptSidebar({
                     {flattenSectionTree(group.nodes).length}
                   </span>
                 </summary>
-                {group.label === "Preliminares" ? (
+                {group.label !== "Cuerpo de la obra" && (
                   <div className="studio-matter-shortcuts">
-                    {(
-                      [
-                        ["COPYRIGHT", "legal", "Página legal"],
-                        ["DEDICATION", "dedication", "Dedicatoria"],
-                        ["TABLE_OF_CONTENTS", "toc", "Índice"],
-                      ] as const
-                    ).map(([type, kind, label]) =>
-                      flattenSectionTree(nodes).some((n) => n.type === type) ? null : (
+                    {partKeys
+                      .filter(
+                        (k) =>
+                          sectionGroup(partTypes[k]) === group.label &&
+                          !flat.some((n) => n.type === partTypes[k]) &&
+                          (canCreate || k === "toc" || k === "legal"),
+                      )
+                      .map((k) => (
                         <Link
-                          key={kind}
+                          key={k}
                           className="studio-matter-link"
                           prefetch={false}
-                          href={`/books/${bookId}/partes?tipo=${kind}`}
+                          href={`/books/${bookId}/partes?tipo=${k}`}
                         >
-                          {label}
+                          {partLabels[k]}
                         </Link>
-                      ),
-                    )}
+                      ))}
                   </div>
-                ) : null}
+                )}
                 {group.nodes.length ? (
                   renderNodes(group.nodes, 0)
-                ) : (
+                ) : group.label === "Cuerpo de la obra" ? (
                   <p className="studio-group-empty">Sin secciones</p>
-                )}
+                ) : null}
               </details>
             ))}
           </div>

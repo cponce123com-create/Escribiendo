@@ -90,7 +90,7 @@ export function toPdfPages(
 
       // Separador de escena: no tiene líneas de texto, pero ocupa su renglón.
       if (block.kind === "rule") {
-        const marca = "* * *";
+        const marca = block.sceneMark ?? "* * *";
         const ancho = medir(marca, {
           fontFamily: block.style.fontFamily,
           fontSizePt: block.style.fontSizePt,
@@ -105,7 +105,7 @@ export function toPdfPages(
           baselineMm: y + lineHeightMm * 0.8,
         });
 
-        y += lineHeightMm;
+        y += lineHeightMm + block.spaceAfterMm;
         continue;
       }
 

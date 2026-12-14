@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { paginate, validateLayoutGeometry } from "@escribiendo/editorial-engine";
 import {
+  editorialTemplateConfigSchema,
   DEFAULT_TEMPLATE_PAGE_PRESET,
   SYSTEM_TEMPLATES,
   getSystemTemplate,
@@ -15,6 +16,7 @@ import {
 describe("geometría predeterminada de las plantillas", () => {
   it("cada plantilla de sistema trae una geometría válida", () => {
     for (const template of SYSTEM_TEMPLATES) {
+      editorialTemplateConfigSchema.parse(template.config);
       const result = validateLayoutGeometry(template.page);
       const errors = result.issues.filter((issue) => issue.severity === "error");
 
