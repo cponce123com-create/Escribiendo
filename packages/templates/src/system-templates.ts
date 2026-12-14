@@ -62,6 +62,7 @@ export const editorialTemplateConfigSchema = z
   .object({
     typography: typographyConfigSchema,
     /** Encabezado de página par (verso) e impar (recto). */
+    ornament: z.enum(["none", "diamond", "star", "leaves"]).optional(),
     sceneMark: z.enum(["* * *", "— · —", "· · ·", "— — —"]).optional(),
     serifFace: z.enum(["garamond", "liberation"]).optional(),
     runningHead: z

@@ -1,5 +1,6 @@
 import { appliedTrim } from "@/lib/layout/trim";
-import { sceneFromSettings, chapterFromSettings } from "@/lib/layout/studio";
+import { readPreference } from "@/lib/layout/preferences";
+import { ornamentFromSettings, sceneFromSettings, chapterFromSettings } from "@/lib/layout/studio";
 import { EditionTocForm } from "@/components/layout/edition-toc-form";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -44,11 +45,12 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
   // maquetación; la operación es idempotente.
   await ensureSystemTemplates();
 
-  const [profiles, templates, edition, sample] = await Promise.all([
+  const [profiles, templates, edition, sample, favorite] = await Promise.all([
     listLayoutProfiles(session),
     listTemplates(session),
     getBookEdition(session, book.id),
     chapterSample(session, book.id),
+    readPreference("favorite"),
   ]);
 
   const canManage = canPerform(session.workspace.role, "layout:manage");
@@ -98,6 +100,8 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
               sample={sample}
               bookId={book.id}
               userId={session.user.id}
+              accountFavorite={favorite ?? null}
+              ornament={ornamentFromSettings(edition?.settings)}
               sceneMark={sceneFromSettings(edition?.settings)}
               chapterStyle={chapterFromSettings(edition?.settings)}
               templates={templates.map(({ id, name, page, description, config }) => ({

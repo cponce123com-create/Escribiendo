@@ -1,5 +1,6 @@
 "use client";
 
+import { writePreference } from "@/lib/layout/preferences";
 import { useActionState, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,11 +8,14 @@ import type { TypographyConfig } from "@escribiendo/editorial-engine";
 import { FormMessage } from "@/components/forms/form-message";
 import { updateEditionAction } from "@/lib/layout/actions";
 import { initialActionState } from "@/lib/action-state";
+import { ChapterOrnament } from "./ornament";
 import type { LayoutProfileSummary, TemplateSummary } from "@/lib/layout/profiles";
 import { trimLabels, trimPage } from "@/lib/layout/trim";
 import {
   chapterHeading,
   sceneSchema,
+  ornamentSchema,
+  type Ornament,
   type SceneMark,
   chapterSchema,
   chapterLabels,
@@ -24,6 +28,8 @@ type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
   heading: TypographyConfig["heading1"];
 };
 interface Props {
+  accountFavorite: string | null;
+  ornament: Ornament;
   sample?: { title: string; text: string } | null;
   bookId: string;
   userId: string;
@@ -36,6 +42,7 @@ interface Props {
   chapterStyle: ChapterStyle;
 }
 interface Choice {
+  ornament: Ornament;
   style: string;
   size: string;
   scene: SceneMark;
@@ -72,6 +79,7 @@ function restoreDraft(
         profiles.some((p) => p.id === d.size))
     ) {
       return {
+        ornament: ornamentSchema.safeParse(d.ornament).data ?? "none",
         scene: sceneSchema.safeParse(d.scene).data ?? "* * *",
         style: d.style,
         size: d.size,
@@ -94,6 +102,8 @@ export function EditionSelector({
   appliedSize,
   selectedTemplateId,
   sceneMark,
+  accountFavorite,
+  ornament,
   chapterStyle,
 }: Props) {
   const router = useRouter();
@@ -106,26 +116,34 @@ export function EditionSelector({
     () => null,
   );
   const savedChoice = restoreDraft(
-    favorite === undefined ? storedFavorite : favorite,
+    favorite === undefined ? (accountFavorite ?? storedFavorite) : favorite,
     templates,
     profiles,
   );
   const [favoriteStatus, setFavoriteStatus] = useState("");
-  function remember(value: Choice | null) {
+  const [syncing, setSyncing] = useState(false);
+  async function remember(value: Choice | null) {
+    setSyncing(true);
     try {
-      const raw = value ? JSON.stringify({ ...value, copy: false }) : null;
-      if (raw) localStorage.setItem(favoriteKey, raw);
-      else localStorage.removeItem(favoriteKey);
+      const raw = await writePreference({ kind: "favorite", value });
       setFavorite(raw);
-      setFavoriteStatus(raw ? "Favorita guardada en este navegador." : "Favorita eliminada.");
+      setFavoriteStatus(raw ? "Favorita guardada en tu cuenta." : "Favorita eliminada.");
+      try {
+        localStorage.removeItem(favoriteKey);
+      } catch {
+        /* El servidor ya confirmó el cambio. */
+      }
     } catch {
-      setFavoriteStatus("El navegador no permite guardar preferencias.");
+      setFavoriteStatus("No se pudo sincronizar la favorita. Vuelve a intentarlo.");
+    } finally {
+      setSyncing(false);
     }
   }
   const initial: Choice = {
     style: selectedTemplateId ?? templates[0]?.id ?? "",
     size: appliedSize ?? profileId ?? "template",
     scene: sceneMark,
+    ornament,
     chapter: chapterStyle,
     copy: false,
   };
@@ -174,6 +192,7 @@ export function EditionSelector({
         current.size === draft.size &&
         current.chapter === draft.chapter &&
         current.scene === draft.scene &&
+        current.ornament === draft.ornament &&
         current.copy === draft.copy
       )
         localStorage.removeItem(key);
@@ -216,7 +235,7 @@ export function EditionSelector({
   return (
     <form id="layout-edition" action={action} className="edition-controls space-y-4">
       <input type="hidden" name="bookId" value={bookId} />
-      <fieldset disabled={!ready || pending} className="min-w-0 space-y-4">
+      <fieldset disabled={!ready || pending || syncing} className="min-w-0 space-y-4">
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <label className="field-label min-w-0">
             Estilo editorial
@@ -298,7 +317,13 @@ export function EditionSelector({
             type="button"
             className="underline"
             onClick={() =>
-              change({ size: "template", chapter: "template", scene: "* * *", copy: false })
+              change({
+                size: "template",
+                chapter: "template",
+                ornament: "none",
+                scene: "* * *",
+                copy: false,
+              })
             }
           >
             Restaurar estilo
@@ -371,6 +396,7 @@ export function EditionSelector({
                   className="overflow-hidden"
                   style={{ height: ((h - top - bottom) / w) * 100 + "cqw" }}
                 >
+                  <ChapterOrnament kind={choice.ornament} />
                   <div
                     style={{
                       fontFamily:
@@ -415,6 +441,20 @@ export function EditionSelector({
                     {label}
                   </option>
                 ))}
+              </select>
+            </label>
+            <label className="field-label">
+              Adorno de capítulo
+              <select
+                name="ornament"
+                className="field-input mt-2 min-h-11 w-full"
+                value={choice.ornament}
+                onChange={(e) => change({ ornament: ornamentSchema.parse(e.target.value) })}
+              >
+                <option value="none">Sin adorno</option>
+                <option value="diamond">Rombos</option>
+                <option value="star">Estrella</option>
+                <option value="leaves">Rama de olivo</option>
               </select>
             </label>
             <label className="field-label">

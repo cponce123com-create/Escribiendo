@@ -80,6 +80,7 @@ export interface MatterLayout {
 }
 
 export interface BookBlocksOptions {
+  ornament?: LayoutBlock["ornament"];
   preservePdfSpacing?: boolean;
   /** Compone la inicial capitular del primer párrafo de cada capítulo. */
   dropCaps?: boolean;
@@ -476,6 +477,9 @@ export function bookToBlocks(
     if (titleBlock) {
       blocks.push({
         ...titleBlock,
+        ...(section.type === "CHAPTER" && options.ornament && options.ornament !== "none"
+          ? { ornament: options.ornament }
+          : {}),
         startsChapter: opensChapter,
         breaksBefore: followsMatter || section.pageBreakBefore === true,
       });

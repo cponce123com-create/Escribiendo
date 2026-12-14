@@ -49,6 +49,7 @@ export type LayoutBlockKind =
   | "image";
 
 export interface LayoutBlock {
+  ornament?: "none" | "diamond" | "star" | "leaves";
   /** Separador del manuscrito, independiente de las reglas de los créditos. */
   sceneBreak?: boolean;
   styleOverride?: Partial<
@@ -238,6 +239,7 @@ export interface TocFolioGeometry {
 }
 
 export interface LaidOutBlock {
+  ornament?: "none" | "diamond" | "star" | "leaves";
   /** Separador del manuscrito, independiente de las reglas de los créditos. */
   sceneBreak?: boolean;
   sceneMark?: string;
@@ -409,6 +411,7 @@ export function paginate(
   typographyInput: unknown,
   measure?: MeasureText,
   masters?: PageMasterMap,
+  reuseLines?: (input: unknown, compute: () => LaidOutLine[]) => LaidOutLine[],
 ): PaginationResult {
   const typography = withTypographyDefaults(typographyInput ?? DEFAULT_TYPOGRAPHY_CONFIG);
   const diagnostics: LayoutDiagnostic[] = [];
@@ -711,7 +714,8 @@ export function paginate(
     const style: TypographyStyle = block.alignment
       ? { ...chapterStyle, alignment: block.alignment }
       : chapterStyle;
-    const spaceBeforeMm = toMm(style.spaceBeforePt);
+    const spaceBeforeMm =
+      toMm(style.spaceBeforePt) + (block.ornament && block.ornament !== "none" ? 10 : 0);
     const spaceAfterMm = toMm(style.spaceAfterPt);
     const lineHeight = lineHeightMm(style);
 
@@ -830,7 +834,7 @@ export function paginate(
       ...(measure ? { measure } : {}),
     };
 
-    let lines: LaidOutLine[] =
+    const wrap = (): LaidOutLine[] =>
       block.runs && block.runs.length > 0
         ? breakRunsIntoLines(block.runs, breakOptions)
         : breakIntoLines(block.text, breakOptions).map((line) => ({
@@ -838,6 +842,10 @@ export function paginate(
             segments: [{ text: line.text }],
           }));
 
+    let lines =
+      reuseLines && !block.tocEntry
+        ? reuseLines([block.text, block.runs, breakOptions], wrap)
+        : wrap();
     if (block.tocEntry) {
       const entry = block.tocEntry;
       const measureString = (text: string) => measureTextMm(text, { ...breakOptions });
@@ -955,6 +963,7 @@ export function paginate(
               style,
               lines: first.map(toLaidOutLine),
               spaceBeforeMm: before,
+              ...(isFirstChunk && block.ornament ? { ornament: block.ornament } : {}),
               spaceAfterMm: 0,
               sectionId: block.sectionId,
               sectionTitle: block.sectionTitle,
@@ -1007,6 +1016,7 @@ export function paginate(
             style,
             lines: pending.map(toLaidOutLine),
             spaceBeforeMm: before,
+            ...(isFirstChunk && block.ornament ? { ornament: block.ornament } : {}),
             spaceAfterMm: spaceAfterMm,
             sectionId: block.sectionId,
             sectionTitle: block.sectionTitle,
@@ -1065,6 +1075,7 @@ export function paginate(
           style,
           lines: pending.slice(0, take).map(toLaidOutLine),
           spaceBeforeMm: before,
+          ...(isFirstChunk && block.ornament ? { ornament: block.ornament } : {}),
           spaceAfterMm: 0,
           sectionId: block.sectionId,
           sectionTitle: block.sectionTitle,

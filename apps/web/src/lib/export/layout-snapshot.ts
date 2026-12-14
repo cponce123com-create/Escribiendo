@@ -117,6 +117,7 @@ export function readExportLayoutSnapshot(options: unknown): ExportLayoutSnapshot
     // cajas de margen, numeración y páginas maestras de las ediciones nuevas.
     const decoration = editorialTemplateConfigSchema
       .pick({
+        ornament: true,
         sceneMark: true,
         serifFace: true,
         folioPosition: true,

@@ -1,4 +1,5 @@
 import "server-only";
+import { previewCache } from "./preview-cache";
 import { previewWindow } from "./studio";
 import { cache } from "react";
 import { editorialOrder } from "@/lib/books/reading-order";
@@ -266,6 +267,7 @@ export async function buildPreview(
     back: readonly MatterLayout[],
   ): LayoutBlock[] => {
     blocks = bookToBlocks(sectionsForMatter(sections, matter), {
+      ornament: effectiveTemplate?.config.ornament,
       preservePdfSpacing: effectiveTemplate?.config.serifFace === "garamond",
       dropCaps,
       dropCapLines,
@@ -285,17 +287,38 @@ export async function buildPreview(
 
   // Primera pasada: materias sin páginas. Después se estabiliza el índice,
   // porque sus propias páginas desplazan el cuerpo que numera.
-  const stabilized = stabilizeComposition({
-    matter,
-    geometry,
-    typography,
-    ...(fuentes?.measure ? { measure: fuentes.measure } : {}),
-    ...(effectiveTemplate?.config.pageMasters
-      ? { masters: effectiveTemplate.config.pageMasters }
-      : {}),
-    references: crossReferences,
-    compose,
-  });
+  const scope = JSON.stringify([
+    session.workspace.id,
+    session.user.id,
+    bookId,
+    !!fuentes,
+    effectiveTemplate?.config.serifFace,
+  ]);
+  const reuse = previewCache(scope);
+  const { stabilized, wordCount } = reuse.book(
+    [sections, matter, geometry, typography, effectiveTemplate, dropCaps, dropCapLines],
+    () => {
+      const stabilized = stabilizeComposition({
+        reuseLines: reuse.lines,
+        matter,
+        geometry,
+        typography,
+        ...(fuentes?.measure ? { measure: fuentes.measure } : {}),
+        ...(effectiveTemplate?.config.pageMasters
+          ? { masters: effectiveTemplate.config.pageMasters }
+          : {}),
+        references: crossReferences,
+        compose,
+      });
+      return {
+        stabilized,
+        wordCount: blocks.reduce(
+          (total, block) => total + (block.text.match(/\S+/gu)?.length ?? 0),
+          0,
+        ),
+      };
+    },
+  );
   const { composition: result, stability } = stabilized;
   // Componer todo conserva los folios del PDF. Dibujar solo las hojas pedidas
   // evita medir y serializar líneas que el lector todavía no va a ver.
@@ -383,7 +406,7 @@ export async function buildPreview(
     dropCaps,
     dropCapLines,
     sectionCount: sections.length,
-    wordCount: blocks.reduce((total, block) => total + (block.text.match(/\S+/gu)?.length ?? 0), 0),
+    wordCount,
     usingDefaultProfile: !edition?.profile,
     realMetrics: Boolean(fuentes),
   };

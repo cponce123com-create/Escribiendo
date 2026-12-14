@@ -117,7 +117,18 @@ model Workspace {
 
 }
 
+model EditorialPreference {
+  workspaceId String @db.Uuid
+  userId String @db.Uuid
+  favorite String? @db.Text
+  imprint String? @db.Text
+  member WorkspaceMember @relation(fields: [workspaceId, userId], references: [workspaceId, userId], onDelete: Cascade)
+  @@id([workspaceId, userId])
+  @@map("editorial_preferences")
+}
+
 model WorkspaceMember {
+  editorialPreference EditorialPreference?
   id          String        @id @default(uuid()) @db.Uuid
   workspaceId String        @db.Uuid
   userId      String        @db.Uuid

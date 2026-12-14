@@ -13,6 +13,7 @@ export type RunningHeadTemplate = Pick<EditorialTemplateConfig, "runningHead"> &
   Partial<
     Pick<
       EditorialTemplateConfig,
+      | "ornament"
       | "sceneMark"
       | "serifFace"
       | "folioPosition"
