@@ -276,7 +276,11 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
             type: "image",
             attrs: {
               src: graphic.src,
-              widthPercent: graphic.widthPercent,
+              // El ancho extraído se calcula sobre la hoja (×1,32). En la
+              // portadilla moderna la caja ocupa el 70 % de la hoja (1,32 × 0,70).
+              widthPercent: titlePage
+                ? Math.min(100, Math.round(graphic.widthPercent / 0.924))
+                : graphic.widthPercent,
               widthPx: graphic.widthPx,
               heightPx: graphic.heightPx,
               alignment: "center",

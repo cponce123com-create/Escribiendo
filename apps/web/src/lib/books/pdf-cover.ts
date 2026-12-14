@@ -61,6 +61,7 @@ export async function readInteriorGraphics(
   pageNumber: number,
   ops: typeof OPS,
   budget: { bytes: number; count: number },
+  textBaselines: number[] = [],
 ) {
   const page = await pdf.getPage(pageNumber);
   const graphics: {
@@ -118,7 +119,8 @@ export async function readInteriorGraphics(
     )
       continue;
     attempts++;
-    const surface = factory.create(widthPx, heightPx);
+    let surface = factory.create(widthPx, heightPx);
+    let savedHeight = heightPx;
     try {
       await page.render({
         canvas: surface.canvas,
@@ -131,6 +133,29 @@ export async function readInteriorGraphics(
             (op) => op === list.fnArray[j],
           ),
       }).promise;
+      // En algunas portadillas la firma está sobre el margen blanco de
+      // la imagen. Evitar que ese margen vuelva a desplazarla al componer.
+      if (
+        w > view.width * 0.65 &&
+        textBaselines.length <= 5 &&
+        textBaselines.some((base) => base > y && base < y + h / 2)
+      ) {
+        const context = surface.canvas.getContext("2d");
+        if (context) {
+          const pixels = context.getImageData(0, 0, widthPx, heightPx);
+          const crop = titleBounds(pixels.data, widthPx, heightPx);
+          if (crop) {
+            const trimmed = factory.create(widthPx, crop.height);
+            const ctx = trimmed.canvas.getContext("2d");
+            if (ctx) {
+              ctx.putImageData(pixels, 0, -crop.top);
+              factory.destroy(surface);
+              surface = trimmed;
+              savedHeight = crop.height;
+            } else factory.destroy(trimmed);
+          }
+        }
+      }
       for (const quality of [92, 75, 55]) {
         const data = surface.canvas.toBuffer("image/jpeg", quality);
         if (data.length > Math.min(144 * 1024, budget.bytes)) continue;
@@ -140,7 +165,7 @@ export async function readInteriorGraphics(
           y: y + h / 2,
           src: "data:image/jpeg;base64," + data.toString("base64"),
           widthPx,
-          heightPx,
+          heightPx: savedHeight,
           widthPercent: Math.min(100, Math.round((132 * w) / view.width)),
         });
         break;
@@ -150,4 +175,25 @@ export async function readInteriorGraphics(
     }
   }
   return graphics.sort((a, b) => b.y - a.y);
+}
+
+/** Recortar exclusivamente bandas blancas en un rótulo horizontal.
+ * Mantener aire a ambos lados de la tinta y el ancho original. */
+export function titleBounds(data: Uint8ClampedArray, width: number, height: number) {
+  let first = height,
+    last = -1;
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      const p = (row * width + col) * 4;
+      if (data[p + 3]! > 0 && Math.min(data[p]!, data[p + 1]!, data[p + 2]!) < 254) {
+        first = Math.min(first, row);
+        last = row;
+        break;
+      }
+    }
+  }
+  if (last < first || last - first > height * 0.5) return null;
+  const top = Math.max(0, first - Math.round(width * 0.175));
+  const bottom = Math.min(height, last + 1 + Math.round(width * 0.08));
+  return bottom - top < height ? { top, height: bottom - top } : null;
 }

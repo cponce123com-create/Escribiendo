@@ -28,6 +28,14 @@ test("escritorio: vistas de biblioteca, preferencias y acceso a las herramientas
   for (const width of [1024, 1280, 1366, 1920]) {
     await page.setViewportSize({ width, height: 768 });
     await expect(apply).toBeInViewport({ ratio: 1 });
+    const sheet = page.locator(".edition-sample .edition-sheet");
+    await expect(sheet).toBeVisible();
+    await expect
+      .poll(async () => {
+        const rect = await sheet.boundingBox();
+        return rect ? rect.height / rect.width : 0;
+      })
+      .toBeCloseTo(210 / 148, 2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

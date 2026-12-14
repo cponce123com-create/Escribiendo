@@ -380,7 +380,7 @@ const NOVELA_AUVERNIA_PAGE: TemplatePagePreset = {
   gutterMm: 0,
   bleedMm: 0,
   headerDistanceMm: 10,
-  footerDistanceMm: 10,
+  footerDistanceMm: 11,
   mirrorMargins: true,
   showPageNumbers: true,
   chapterStartsRecto: false,

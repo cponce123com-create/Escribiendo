@@ -133,7 +133,7 @@
 .studio-chapters {
   grid-area: chapters;
 }
-.studio-settings {
+.edition-settings {
   grid-area: settings;
 }
 .edition-sample {
@@ -142,7 +142,7 @@
 .studio-list {
   display: none;
 }
-@container (min-width: 43rem) {
+@container (min-width: 40rem) {
   .edition-controls fieldset {
     grid-template-columns: minmax(0, 1fr) minmax(17rem, 32%);
     grid-template-areas: "chapters settings" "sample settings";

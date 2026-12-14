@@ -11,7 +11,7 @@ import {
   type ImportPreview,
   type ImportSectionType,
 } from "@/lib/books/import-types";
-export function BookImportForm({ ocr = false }: { ocr?: boolean }) {
+export function BookImportForm({ ocr = null }: { ocr?: "spa" | "eng" | null }) {
   const [state, formAction] = useActionState(importBookAction, initialLibraryActionState);
   const [busy, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
@@ -19,6 +19,8 @@ export function BookImportForm({ ocr = false }: { ocr?: boolean }) {
   const [choices, setChoices] = useState<ImportSectionChoice[]>([]);
   const [sampleIndex, setSampleIndex] = useState(0);
   const sample = preview?.pdfReview?.samples[sampleIndex];
+  const [isPdf, setIsPdf] = useState(false);
+  const manualToc = choices.some((c) => c.include && c.type === "TABLE_OF_CONTENTS");
   const [error, setError] = useState("");
   function analyze() {
     if (!form.current) return;
@@ -34,6 +36,7 @@ export function BookImportForm({ ocr = false }: { ocr?: boolean }) {
               index: section.index,
               title: section.title,
               type: section.type,
+              showInToc: section.showInToc,
               include: !(
                 result.preview?.format === "pdf" &&
                 section.type === "TABLE_OF_CONTENTS" &&
@@ -78,7 +81,8 @@ export function BookImportForm({ ocr = false }: { ocr?: boolean }) {
           required
           disabled={busy}
           className="field-input"
-          onChange={() => {
+          onChange={(e) => {
+            setIsPdf(/\.pdf$/iu.test(e.target.files?.[0]?.name ?? ""));
             setPreview(null);
             setChoices([]);
             setError("");
@@ -90,7 +94,7 @@ export function BookImportForm({ ocr = false }: { ocr?: boolean }) {
           confirmas. Se importa el texto y formato básico, no una copia idéntica del diseño.
         </p>
       </div>
-      {ocr && (
+      {ocr && isPdf && (
         <label className="block text-sm">
           <input
             type="checkbox"
@@ -99,7 +103,7 @@ export function BookImportForm({ ocr = false }: { ocr?: boolean }) {
             disabled={busy}
             onChange={() => setPreview(null)}
           />{" "}
-          Usar OCR local si todo el PDF es un escaneo (hasta 12 páginas)
+          Leer PDF escaneado en {ocr === "spa" ? "español" : "inglés"} · OCR local, hasta 12 páginas
         </label>
       )}
       <button type="button" className="btn btn-secondary" onClick={analyze} disabled={busy}>
@@ -232,6 +236,21 @@ export function BookImportForm({ ocr = false }: { ocr?: boolean }) {
                     />
                     Importar sección {section.index + 1} · {section.words} palabras
                   </label>
+                  {choice.include &&
+                    choice.type === section.type &&
+                    choice.showInToc !== undefined &&
+                    !manualToc && (
+                      <label className="flex gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={choice.showInToc}
+                          onChange={(event) =>
+                            change(section.index, { showInToc: event.target.checked })
+                          }
+                        />
+                        Mostrar en el índice automático
+                      </label>
+                    )}
                   <label className="block text-sm" htmlFor={`section-title-${section.index}`}>
                     Título de sección {section.index + 1}
                     <input

@@ -684,3 +684,23 @@ it("usa el folio calculado en las referencias del manuscrito", () => {
   });
   expect(lines.at(-1)?.text).toBe("Véase la página 37");
 });
+
+it("recupera el rótulo de la dedicatoria importada solo si está visible", () => {
+  const dedication = {
+    ...seccion(
+      documento({ type: "paragraph", content: [{ type: "text", text: "A mis amigos." }] }),
+      "Dedicatoria:",
+    ),
+    type: "DEDICATION",
+    isChapter: false,
+    pageBreakBefore: true,
+  };
+  const options = { preservePdfSpacing: true };
+  expect(bookToBlocks([dedication], options).map((b) => b.text)).toEqual([
+    "Dedicatoria:",
+    "A mis amigos.",
+  ]);
+  expect(bookToBlocks([{ ...dedication, showTitle: false }], options).map((b) => b.text)).toEqual([
+    "A mis amigos.",
+  ]);
+});

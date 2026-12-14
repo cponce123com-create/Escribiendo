@@ -353,6 +353,20 @@ function composeSectionBlocks(
     !options.dedication?.signature &&
     !options.dedication?.template
   ) {
+    // Conservar la rúbrica solo si está explícita en el original.
+    const caption =
+      options.preservePdfSpacing &&
+      section.showTitle &&
+      /^dedicatoria\s*:$/iu.test(section.title.trim());
+    if (caption && blocks.length && !repeatsSectionTitle(blocks, section.title)) {
+      blocks.unshift({
+        ...registrationFor(section),
+        id: section.id + "-dedication-label",
+        kind: "body",
+        text: section.title,
+        runs: [{ text: section.title, marks: { italic: true } }],
+      });
+    }
     return blocks.map((block, index) => ({
       ...block,
       alignment: "right" as const,
@@ -360,7 +374,7 @@ function composeSectionBlocks(
       styleOverride: {
         ...block.styleOverride,
         firstLineIndentMm: 0,
-        spaceBeforePt: index === 0 ? 64 : 6,
+        spaceBeforePt: caption ? (index === 0 ? 40 : index === 1 ? 14 : 6) : index === 0 ? 64 : 6,
       },
     }));
   }
@@ -417,11 +431,22 @@ export function bookToBlocks(
           ...indexMatter,
           blocks: indexMatter.blocks.map((block, i) =>
             i
-              ? block
+              ? block.styleOverride?.fontSizePt !== undefined || block.kind !== "body"
+                ? block
+                : {
+                    ...block,
+                    styleOverride: {
+                      ...block.styleOverride,
+                      fontSizePt: 11.2,
+                      lineHeight: 1.2,
+                      spaceAfterPt: 7,
+                    },
+                  }
               : {
                   ...block,
+                  kind: "heading1" as const,
                   alignment: "center" as const,
-                  styleOverride: { spaceBeforePt: 0, spaceAfterPt: 12, fontSizePt: 13 },
+                  styleOverride: { spaceBeforePt: 0, spaceAfterPt: 12, fontSizePt: 14 },
                 },
           ),
         }
@@ -546,8 +571,15 @@ export function bookToBlocks(
                 ...block.styleOverride,
                 firstLineIndentMm: 0,
                 spaceBeforePt: 0,
-                spaceAfterPt: index > 1 && block.kind === "body" ? 36 : 0,
-                fontSizePt: index > 1 ? 9.5 : 12,
+                spaceAfterPt:
+                  index > 1 && block.kind === "body"
+                    ? 36
+                    : options.preservePdfSpacing &&
+                        block.kind === "image" &&
+                        index === contentBlocks.length - 1
+                      ? 8
+                      : 0,
+                fontSizePt: index > 1 ? 9.5 : options.preservePdfSpacing ? 14 : 12,
                 lineHeight: 1.2,
               },
             }

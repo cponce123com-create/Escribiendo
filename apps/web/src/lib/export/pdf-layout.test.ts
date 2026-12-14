@@ -219,3 +219,22 @@ describe("cajas de margen en el PDF", () => {
     expect(opening?.runs.find((run) => run.text === "La obra")).toBeUndefined();
   });
 });
+
+it("centra el folio al pie de la hoja aunque el margen de encuadernación cambie de lado", () => {
+  const profile = {
+    ...PROFILE,
+    marginInnerMm: 21,
+    marginOuterMm: 11,
+    mirrorMargins: true,
+    showPageNumbers: true,
+  };
+  const positions = (["recto", "verso"] as const).map(
+    (side) =>
+      toPdfPages([{ ...PAGE, side, folio: 8 }], profile, TYPOGRAPHY, new Map(), undefined, {
+        runningHead: { recto: "", verso: "" },
+        folioPosition: "bottomCenter",
+      }).pdfPages[0]?.runs.find((r) => r.text === "8")?.xMm,
+  );
+  expect(positions[0]).toBeDefined();
+  expect(positions[0]).toEqual(positions[1]);
+});

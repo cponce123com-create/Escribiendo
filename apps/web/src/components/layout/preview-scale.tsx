@@ -47,6 +47,13 @@ export function PreviewScale({
       document.removeEventListener("keydown", escape);
     };
   }, [focus]);
+  // El servidor entrega la barra y los controles. Montar las hojas después
+  // de medir el lector evita estilos en línea bloqueados al recargar la página.
+  const measured = width > 0;
+  useEffect(() => {
+    if (!measured || !/^#hoja-\d+$/u.test(location.hash)) return;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [measured, start]);
   const sheet = (widthMm * 96) / 25.4;
   const total = spread ? 2 * sheet + 16 : sheet;
   const ratio = width ? Math.min(1, width / total) : 1;
@@ -160,13 +167,24 @@ export function PreviewScale({
           </nav>
         )}
         <div className="min-w-0" ref={host}>
-          <section aria-label="páginas" className="max-w-full overflow-x-auto pb-4" tabIndex={0}>
-            <div
-              style={{ zoom: scale, width: total }}
-              className={`mx-auto [&>div>figure]:scroll-mt-48 ${spread ? "[&>div]:grid [&>div]:grid-cols-2 [&>div]:gap-x-[16px] [&>div]:gap-y-8 [&>div>figure]:mb-0 [&>div>figure:nth-child(odd)]:justify-items-end" : ""} ${spread && first ? "[&>div>figure:first-child]:col-start-2" : ""}`}
-            >
-              {children}
-            </div>
+          <section
+            aria-label="páginas"
+            aria-busy={!measured}
+            className="max-w-full overflow-x-auto pb-4"
+            tabIndex={0}
+          >
+            {measured ? (
+              <div
+                style={{ zoom: scale, width: total }}
+                className={`mx-auto [&>div>figure]:scroll-mt-48 ${spread ? "[&>div]:grid [&>div]:grid-cols-2 [&>div]:gap-x-[16px] [&>div]:gap-y-8 [&>div>figure]:mb-0 [&>div>figure:nth-child(odd)]:justify-items-end" : ""} ${spread && first ? "[&>div>figure:first-child]:col-start-2" : ""}`}
+              >
+                {children}
+              </div>
+            ) : (
+              <div className="min-h-64" role="status">
+                Ajustando páginas…
+              </div>
+            )}
           </section>
         </div>
       </div>

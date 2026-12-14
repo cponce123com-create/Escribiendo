@@ -1,5 +1,5 @@
 import "server-only";
-import { raster, recognizePage } from "./pdf-review";
+import { raster, recognizePage, pdfOcrLanguage } from "./pdf-review";
 import type { PdfReview } from "./import-types";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { readInteriorGraphics, readPdfCover, type ImportedCover } from "./pdf-cover";
@@ -681,21 +681,37 @@ async function parsePdf(
     const proxy = pdf as unknown as PDFDocumentProxy;
     const budget = { bytes: 3 * 1024 * 1024, count: 40 };
     let textBytes = 0;
+    let hasText = false;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       for (const item of content.items) textBytes += Buffer.byteLength(item.str ?? "", "utf8");
       if (textBytes > MAX_IMPORT_TEXT_BYTES)
         throw new BookImportError("El texto extraído del PDF supera el límite seguro de 8 MB.");
-      const graphics =
-        pageNumber === 1 && !content.items.some((i) => i.str?.trim())
-          ? []
-          : await readInteriorGraphics(
-              pdf as unknown as PDFDocumentProxy,
-              pageNumber,
-              pdfjs.OPS,
-              budget,
-            ).catch(() => []);
+      // Un escaneo completo solo necesita decodificar las imágenes durante el OCR.
+      // Al encontrar texto, recuperar también las láminas anteriores, salvo la cubierta.
+      if (!hasText && content.items.some((item) => item.str?.trim())) {
+        hasText = true;
+        for (let i = 2; i < pageNumber && budget.count && budget.bytes >= 1024; i++) {
+          pages[i - 1]!.graphics = await readInteriorGraphics(proxy, i, pdfjs.OPS, budget).catch(
+            () => [],
+          );
+          (await proxy.getPage(i)).cleanup();
+        }
+      }
+      const graphics = hasText
+        ? await readInteriorGraphics(
+            proxy,
+            pageNumber,
+            pdfjs.OPS,
+            budget,
+            pageNumber <= 6
+              ? content.items
+                  .filter((item) => item.str?.trim())
+                  .map((item) => item.transform?.[5] ?? 0)
+              : [],
+          ).catch(() => [])
+        : [];
       const objects = (page as unknown as PDFPageProxy).commonObjs;
       const names = new Map<string, string>();
       for (const item of content.items) {
@@ -717,8 +733,8 @@ async function parsePdf(
       const { height, width } = page.getViewport({ scale: 1 });
       pages.push({ graphics, height, width, items: content.items });
     }
-    const scan = !pages.some((page) => page.items.some((i) => i.str?.trim()));
-    if (scan && options.ocr && /^(spa|eng)$/u.test(process.env.PDF_OCR_LANGUAGE ?? "")) {
+    const scan = !hasText;
+    if (scan && options.ocr && pdfOcrLanguage()) {
       if (pdf.numPages > 12)
         throw new BookImportError(
           "El OCR local admite hasta 12 páginas por archivo. Divide el escaneo antes de repetir.",
@@ -726,22 +742,30 @@ async function parsePdf(
       const blocks: ImportTextBlock[] = [];
       try {
         for (let i = 1; i <= pdf.numPages; i++) {
-          const text = await recognizePage(await raster(proxy, i, 1800));
+          const text = await recognizePage(proxy, i);
           for (const part of text.split(/\n\s*\n/gu))
             if (part.trim()) blocks.push({ text: part.replace(/\n/gu, " ").trim(), sourcePage: i });
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message === "OCR_BUSY")
+          throw new BookImportError(
+            "Hay otro escaneo en curso. Vuelve a intentar la importación en unos segundos.",
+          );
         throw new BookImportError(
-          "No se pudo ejecutar el OCR local. Revisa Tesseract y el idioma instalado.",
+          "No se pudo leer el escaneo. Prueba con menos páginas o una copia más nítida.",
         );
       }
+      if (!blocks.length)
+        throw new BookImportError("El OCR no encontró texto. Prueba con una copia más nítida.");
       return {
         format: "pdf",
         title: filenameTitle(fileName),
-        warnings: ["Texto reconocido por OCR. Revisa nombres, números y párrafos."],
+        warnings: ["Texto reconocido por OCR. Revisa nombres, números, tildes y diéresis."],
         sections: validateSections(splitBlocksIntoSections(blocks, "Manuscrito")),
       };
     }
+    if (scan && pdfOcrLanguage())
+      throw new BookImportError("Este PDF parece escaneado. Activa el OCR y vuelve a analizarlo.");
     if (scan)
       throw new BookImportError(
         "No encontré texto legible en el archivo. Si es un PDF escaneado, conviértelo primero mediante OCR.",

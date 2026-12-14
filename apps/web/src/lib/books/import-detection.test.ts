@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { detectImportSections, isImportHeading } from "./import-detection";
+import { detectImportSections, isImportHeading, pdfBackMatterToc } from "./import-detection";
 it("conserva el rótulo y el título de un capítulo en líneas consecutivas", () => {
   const sections = detectImportSections(
     [
@@ -95,4 +95,24 @@ it("la mayúscula por sí sola permanece en el cuerpo del capítulo", () => {
   );
   expect(sections).toHaveLength(1);
   expect(sections[0]?.paragraphs).toContain("LA NOCHE ERA MÁS OSCURA DE LO HABITUAL");
+});
+
+it("distingue importar una nota de incluir su título en el índice automático", () => {
+  const sections = [
+    {
+      type: "TABLE_OF_CONTENTS" as const,
+      title: "Índice",
+      paragraphs: ["Prólogo ...... 1", "Capítulo 1: Agua… 3", "Bibliografía   20"],
+    },
+    { type: "CHAPTER" as const, title: "CAPÍTULO 1 · Agua", paragraphs: ["La lluvia."] },
+    { type: "ABOUT_AUTHOR" as const, title: "Nota del autor", paragraphs: ["Una nota."] },
+    { type: "BIBLIOGRAPHY" as const, title: "Bibliografía", paragraphs: ["Referencias."] },
+  ];
+  expect([...pdfBackMatterToc(sections)]).toEqual([
+    [2, false],
+    [3, true],
+  ]);
+  expect(pdfBackMatterToc([...sections, sections[0]!]).size).toBe(0);
+  sections[1]!.title = "Capítulo 2";
+  expect(pdfBackMatterToc(sections).size).toBe(0);
 });
