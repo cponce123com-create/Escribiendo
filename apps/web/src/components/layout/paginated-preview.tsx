@@ -1,3 +1,4 @@
+import { ChapterOrnament } from "./ornament";
 import type { LayoutProfileSummary } from "@/lib/layout/profiles";
 import type { PreviewCover, PreviewPage } from "@/lib/layout/preview";
 import {
@@ -400,6 +401,7 @@ function PreviewBlock({
         fontStyle: block.kind === "blockquote" ? "italic" : undefined,
       }}
     >
+      {block.ornament && <ChapterOrnament kind={block.ornament} top={block.spaceBeforeMm - 10} />}
       {dropCap?.removed ? (
         // La inicial se dibuja aparte, como en el PDF: el texto de la primera
         // línea ya no la contiene y las tres primeras líneas están sangradas

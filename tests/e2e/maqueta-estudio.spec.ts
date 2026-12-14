@@ -48,6 +48,7 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
   await page.getByLabel("Tamaño de página").selectOption("INCH_5X8");
   await page.getByLabel("Títulos de capítulo").selectOption("modern");
   await expect(page.locator(".edition-sample")).toContainText("El río bajaba");
+  await page.getByLabel("Adorno de capítulo").selectOption("leaves");
   await page.getByLabel("Separador de escenas").selectOption("— · —");
   await expect(page.getByText(/Borrador guardado/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -62,6 +63,7 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
   });
   const sheets = page.getByRole("region", { name: "páginas", exact: true }).locator("figure");
   await expect(sheets).toHaveCount(11);
+  await expect(page.locator('[data-ornament="leaves"]')).toHaveCount(1);
   await expect(page.getByText("— · —", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Modo lectura" }).click();
   await page.getByRole("button", { name: "Miniaturas" }).click();
@@ -135,6 +137,10 @@ test("plantilla favorita, perfil editorial y páginas finales por libro", async 
   await page.getByLabel("Depósito Legal N°").fill("0000-00000");
   await page.getByText("Perfil editorial", { exact: true }).click();
   await page.getByRole("button", { name: "Guardar perfil" }).click();
+  await expect(page.getByText("Perfil guardado en tu cuenta.")).toBeVisible();
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByText("Perfil editorial", { exact: true }).click();
   await page.getByLabel("Editorial", { exact: true }).fill("");
   await page.getByLabel("Depósito Legal N°").fill("1111-11111");
   await page.getByRole("button", { name: "Aplicar perfil" }).click();
@@ -157,6 +163,9 @@ test("plantilla favorita, perfil editorial y páginas finales por libro", async 
   await style.selectOption({ label: "Fantasía" });
   await page.getByLabel("Tamaño de página").selectOption("A5");
   await page.getByRole("button", { name: "Guardar favorita" }).click();
+  await expect(page.getByText("Favorita guardada en tu cuenta.")).toBeVisible();
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
   await style.selectOption({ label: "Infantil" });
   await page.getByRole("button", { name: "Usar favorita" }).click();
   await expect(style.locator("option:checked")).toHaveText("Fantasía");

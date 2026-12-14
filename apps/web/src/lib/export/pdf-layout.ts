@@ -1,3 +1,4 @@
+import { ornamentLines } from "../layout/ornaments";
 import { appendPdfRun } from "./pdf-runs";
 import {
   extractDropCapGrapheme,
@@ -87,6 +88,12 @@ export function toPdfPages(
     for (const block of page.blocks) {
       const lineHeightMm = (block.style.fontSizePt * block.style.lineHeight * 25.4) / 72;
       y += block.spaceBeforeMm;
+      if (block.ornament) {
+        const cx = leftMm + textWidthMm / 2,
+          cy = y - 6;
+        for (const [x1, y1, x2, y2] of ornamentLines(block.ornament))
+          rules.push({ x1Mm: cx + x1, y1Mm: cy + y1, x2Mm: cx + x2, y2Mm: cy + y2, widthPt: 0.4 });
+      }
 
       // Separador de escena: no tiene líneas de texto, pero ocupa su renglón.
       if (block.kind === "rule") {

@@ -1,4 +1,5 @@
 "use client";
+import { writePreference, readPreference } from "@/lib/layout/preferences";
 import { useState } from "react";
 import {
   type WritablePart,
@@ -45,22 +46,25 @@ export function PartEditor({
   const [values, setValues] = useState(credits?.values ?? []);
   const [include, setInclude] = useState(included);
   const profileKey = "imprint:v1:" + ownerKey;
-  function imprint(action: "save" | "apply" | "clear") {
+  async function imprint(action: "save" | "apply" | "clear") {
+    setPending(true);
     try {
-      if (action === "clear") {
-        localStorage.removeItem(profileKey);
-        setMessage("Perfil eliminado de este navegador.");
+      if (action !== "apply") {
+        await writePreference({
+          kind: "imprint",
+          value: action === "clear" ? null : [values[2], values[3], values[6], values[7], draft],
+        });
+        try {
+          localStorage.removeItem(profileKey);
+        } catch {
+          /* Perfil sincronizado. */
+        }
+        setMessage(action === "clear" ? "Perfil eliminado." : "Perfil guardado en tu cuenta.");
         return;
       }
-      if (action === "save") {
-        localStorage.setItem(
-          profileKey,
-          JSON.stringify([values[2], values[3], values[6], values[7], draft]),
-        );
-        setMessage("Perfil guardado en este navegador.");
-        return;
-      }
-      const data = JSON.parse(localStorage.getItem(profileKey) ?? "null");
+      const data = JSON.parse(
+        (await readPreference("imprint")) ?? localStorage.getItem(profileKey) ?? "null",
+      );
       if (!Array.isArray(data) || data.length !== 5 || !data.every((v) => typeof v === "string")) {
         setMessage("Aún no hay un perfil guardado.");
         return;
@@ -71,7 +75,9 @@ export function PartEditor({
       setValues(next);
       setMessage("Perfil aplicado. Cambios sin guardar.");
     } catch {
-      setMessage("No se pudo acceder al perfil local.");
+      setMessage("No se pudo sincronizar el perfil. Inténtalo de nuevo.");
+    } finally {
+      setPending(false);
     }
   }
   const [saved, setSaved] = useState({ id, version });
@@ -106,8 +112,8 @@ export function PartEditor({
           <details>
             <summary className="cursor-pointer text-sm font-medium">Perfil editorial</summary>
             <p className="my-3 text-sm">
-              Guarda editorial, dirección, correo, lugar de impresión y aviso en este navegador. El
-              depósito legal y la edición son propios de cada libro.
+              Guarda editorial, dirección, correo, lugar de impresión y aviso en tu cuenta para este
+              espacio. El depósito legal y la edición son propios de cada libro.
             </p>
             <div className="flex flex-wrap gap-4 text-sm underline">
               <button type="button" onClick={() => imprint("save")}>

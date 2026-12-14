@@ -1,5 +1,10 @@
 import "server-only";
-import { sceneFromSettings, chapterFromSettings, chapterHeading } from "./studio";
+import {
+  ornamentFromSettings,
+  sceneFromSettings,
+  chapterFromSettings,
+  chapterHeading,
+} from "./studio";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import type { BookFormat, Prisma } from "@escribiendo/database";
@@ -297,6 +302,7 @@ export async function getBookEdition(
     const typography = template.config.typography;
     template.config = {
       ...template.config,
+      ornament: ornamentFromSettings(edition.settings),
       sceneMark: sceneFromSettings(edition.settings),
       typography: {
         ...typography,

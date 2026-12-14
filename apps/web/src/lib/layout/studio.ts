@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { TypographyConfig } from "@escribiendo/editorial-engine";
 
+export const ornamentSchema = z.enum(["none", "diamond", "star", "leaves"]);
+export type Ornament = z.infer<typeof ornamentSchema>;
+export function ornamentFromSettings(settings: unknown): Ornament {
+  return z.object({ ornament: ornamentSchema }).safeParse(settings).data?.ornament ?? "none";
+}
 export const sceneSchema = z.enum(["* * *", "— · —", "· · ·", "— — —"]);
 export type SceneMark = z.infer<typeof sceneSchema>;
 export function sceneFromSettings(settings: unknown): SceneMark {

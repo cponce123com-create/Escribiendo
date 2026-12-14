@@ -14,7 +14,7 @@ import type { ActionState } from "@/lib/action-state";
 import { assertCanPerform } from "@/lib/books/permissions";
 import { ensureTemplateProfile, getTemplate } from "@/lib/layout/profiles";
 import { validateLayoutGeometry } from "@escribiendo/editorial-engine";
-import { sceneSchema, chapterSchema } from "./studio";
+import { ornamentSchema, sceneSchema, chapterSchema } from "./studio";
 import { trimPage } from "./trim";
 import { editionDecorationSchema } from "./decoration";
 
@@ -525,6 +525,8 @@ export async function updateEditionAction(
   const page = trimPage(template.page, size);
   if (!page && !selected.success) return errorState("Elige un tamaño de página válido.");
 
+  const ornament = ornamentSchema.safeParse(formValue(formData, "ornament") || "none");
+  if (!ornament.success) return errorState("Elige un adorno válido.");
   const mark = sceneSchema.safeParse(formValue(formData, "sceneMark") || "* * *");
   if (!mark.success) return errorState("Elige un separador válido.");
   const chapter = chapterSchema.safeParse(formValue(formData, "chapterStyle") || "template");
@@ -591,6 +593,7 @@ export async function updateEditionAction(
         const data = {
           settings: {
             ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
+            ornament: ornament.data,
             sceneMark: mark.data,
             chapterStyle: chapter.data,
             trim: selected.success ? null : size,

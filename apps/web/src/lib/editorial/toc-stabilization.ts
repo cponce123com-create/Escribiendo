@@ -37,6 +37,7 @@ export interface TocStability {
 }
 
 export interface StabilizeCompositionInput {
+  reuseLines?: Parameters<typeof paginate>[5];
   matter: BookMatter | null;
   geometry: PageGeometry;
   typography: TypographyConfig;
@@ -126,6 +127,7 @@ export function stabilizeComposition(input: StabilizeCompositionInput): Stabiliz
       input.typography,
       input.measure,
       input.masters,
+      input.reuseLines,
     );
   let composition = build(composed);
 
