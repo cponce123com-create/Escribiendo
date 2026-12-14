@@ -1,6 +1,6 @@
 "use client";
 
-import { sectionNavigationHref } from "@/lib/editorial/navigation";
+import { sectionNavigationHref, manuscriptLabel } from "@/lib/editorial/navigation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
@@ -129,6 +129,7 @@ export function ManuscriptSidebar({
         const siblings = depth === 0 ? nodes : list;
         const index = siblings.findIndex((item) => item.id === node.id);
         const targets = hierarchyTargets(node, nodes);
+        const label = manuscriptLabel(node, flat);
         const chapterIndex = chapters.findIndex((item) => item.id === node.id);
         return (
           <li key={node.id}>
@@ -151,7 +152,7 @@ export function ManuscriptSidebar({
                   className="studio-drag"
                   draggable
                   disabled={pending}
-                  aria-label={`Mover ${node.title}`}
+                  aria-label={`Mover ${label}`}
                   title="Arrastrar para reordenar"
                   onDragStart={(event) => {
                     event.dataTransfer.effectAllowed = "move";
@@ -169,7 +170,7 @@ export function ManuscriptSidebar({
                 }
                 href={sectionNavigationHref(bookId, node)}
                 aria-current={node.id === activeSectionId ? "page" : undefined}
-                title={node.title}
+                title={label}
               >
                 {chapterIndex >= 0 ? (
                   <span className="studio-chapter-number" aria-hidden="true">
@@ -178,7 +179,7 @@ export function ManuscriptSidebar({
                 ) : (
                   <StudioIcon name="note" />
                 )}
-                <span>{node.title}</span>
+                <span>{label}</span>
               </Link>
               {canMove || canDelete ? (
                 <div
@@ -188,7 +189,7 @@ export function ManuscriptSidebar({
                   <button
                     type="button"
                     className="studio-section-menu-trigger"
-                    aria-label={`Opciones de ${node.title}`}
+                    aria-label={`Opciones de ${label}`}
                     title="Opciones de la sección"
                     aria-haspopup="true"
                     aria-expanded={openMenuId === node.id}
@@ -203,7 +204,7 @@ export function ManuscriptSidebar({
                     <div
                       id={`studio-section-menu-${node.id}`}
                       role="group"
-                      aria-label={`Opciones de ${node.title}`}
+                      aria-label={`Opciones de ${label}`}
                     >
                       {canMove ? (
                         <>
@@ -217,7 +218,7 @@ export function ManuscriptSidebar({
                                 siblings.findIndex((item) => item.id === list[groupIndex - 1]?.id),
                               );
                             }}
-                            aria-label={`Subir ${node.title}`}
+                            aria-label={`Subir ${label}`}
                           >
                             ↑ Subir
                           </button>
@@ -231,7 +232,7 @@ export function ManuscriptSidebar({
                                 siblings.findIndex((item) => item.id === list[groupIndex + 1]?.id),
                               );
                             }}
-                            aria-label={`Bajar ${node.title}`}
+                            aria-label={`Bajar ${label}`}
                           >
                             ↓ Bajar
                           </button>
@@ -268,8 +269,8 @@ export function ManuscriptSidebar({
                         className="studio-section-menu-danger"
                         aria-label={
                           canDelete
-                            ? `Eliminar parte «${node.title}»`
-                            : `Eliminar «${node.title}»: solo propietarios o administradores`
+                            ? `Eliminar parte «${label}»`
+                            : `Eliminar «${label}»: solo propietarios o administradores`
                         }
                         disabled={!canDelete || deletePending}
                         onClick={() => {
@@ -365,6 +366,7 @@ export function ManuscriptSidebar({
                         <Link
                           key={k}
                           className="studio-matter-link"
+                          aria-current={activeSectionId === partTypes[k] ? "page" : undefined}
                           prefetch={false}
                           href={`/books/${bookId}/partes?tipo=${k}`}
                         >

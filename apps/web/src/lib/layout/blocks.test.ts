@@ -704,3 +704,26 @@ it("recupera el rótulo de la dedicatoria importada solo si está visible", () =
     "A mis amigos.",
   ]);
 });
+
+it("un sello no convierte el título escrito en una portada ilustrada", () => {
+  const title = { type: "paragraph", content: [{ type: "text", text: "La ventana" }] };
+  const logo = {
+    type: "image",
+    attrs: {
+      src: "https://example.com/img.jpg",
+      alt: "Logotipo editorial",
+      widthPercent: 24,
+      widthPx: 200,
+      heightPx: 160,
+    },
+  };
+  const section = {
+    ...seccion({ type: "doc", content: [title, logo] }),
+    type: "TITLE_PAGE",
+    isChapter: false,
+  };
+  const blocks = bookToBlocks([section]);
+  expect(blocks[0]?.styleOverride?.fontSizePt).toBe(20);
+  expect(blocks[1]?.bottomAnchor).toBe(true);
+  expect(blocks[1]?.image?.widthPercent).toBe(24);
+});

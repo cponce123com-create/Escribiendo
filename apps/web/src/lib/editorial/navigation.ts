@@ -15,8 +15,21 @@ export function sectionNavigationHref(
   bookId: string,
   section: { id: string; type: string },
 ): string {
-  const kind = partKeys.find((k) => partTypes[k] === section.type);
-  return kind
-    ? `/books/${bookId}/partes?tipo=${kind}&id=${encodeURIComponent(section.id)}`
-    : `/books/${bookId}/sections/${section.id}`;
+  return `/books/${bookId}/sections/${section.id}`;
+}
+
+export function partForSection(type: string) {
+  return partKeys.find((k) => partTypes[k] === type);
+}
+
+/** Dos portadillas de un mismo PDF pueden llevar ilustraciones distintas. */
+export function manuscriptLabel(
+  row: { id: string; title: string; type: string },
+  rows: readonly { id: string; type: string; title: string }[],
+) {
+  if (row.type !== "TITLE_PAGE") return row.title;
+  const same = rows.filter((r) => r.type === row.type && r.title === row.title);
+  return same.length > 1
+    ? row.title + " · " + (same.findIndex((r) => r.id === row.id) + 1)
+    : row.title;
 }

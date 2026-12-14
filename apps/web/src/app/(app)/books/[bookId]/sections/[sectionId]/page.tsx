@@ -1,11 +1,13 @@
 import {
   editorialMatterKind,
-  sectionNavigationHref,
+  partForSection,
   editorialGalleryHref,
 } from "@/lib/editorial/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { simpleParagraphs } from "@/lib/editorial/simple-parts";
+import { PartWorkspace } from "../../partes/workspace";
+import { notFound } from "next/navigation";
 import { InlineSectionTitle } from "@/components/books/inline-section-title";
 import { RevisionList } from "@/components/books/revision-list";
 import { SectionEditor } from "@/components/books/section-editor";
@@ -93,7 +95,13 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
   }
 
   const matterKind = editorialMatterKind(section.type);
-  if (matterKind && editLegacy !== "1" && !find) redirect(sectionNavigationHref(bookId, section));
+  const part = partForSection(section.type);
+  const guided =
+    part &&
+    (part === "title" || part === "toc" || simpleParagraphs(safeContent(section.content).content));
+  if (guided && editLegacy !== "1" && !find && !findingStart) {
+    return <PartWorkspace session={session} bookId={bookId} part={part} section={section} />;
+  }
 
   const canEdit = canPerform(session.workspace.role, "section:update");
   const [revisions, miembros, imagenes, sectionTree, notes] = await Promise.all([
@@ -127,15 +135,21 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
       editor={
         <>
           <SearchFragmentOnLoad query={find} />
-          {matterKind ? (
-            <p className="alert" role="status">
-              Estás editando el contenido anterior de esta sección.{" "}
-              <Link
-                className="underline"
-                href={editorialGalleryHref(bookId, matterKind, section.id)}
-              >
-                Abrir plantillas y vista previa
-              </Link>
+          {guided || matterKind ? (
+            <p className="alert flex flex-wrap gap-3" role="status">
+              {guided && (
+                <Link className="underline" href={`/books/${bookId}/sections/${sectionId}`}>
+                  Volver a la edición guiada
+                </Link>
+              )}
+              {matterKind && (
+                <Link
+                  className="underline"
+                  href={editorialGalleryHref(bookId, matterKind, section.id)}
+                >
+                  Abrir plantillas y vista previa
+                </Link>
+              )}
             </p>
           ) : null}
           <header className="studio-chapter-hero">

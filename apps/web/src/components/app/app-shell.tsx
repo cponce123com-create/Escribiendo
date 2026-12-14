@@ -36,7 +36,7 @@ function subscribe(onChange: () => void): () => void {
 export function AppShell({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
   const collapsed = useSyncExternalStore(subscribe, readPreference, () => false);
   const pathname = usePathname();
-  const studio = /^\/books\/[^/]+\/sections\/[^/]+$/.test(pathname);
+  const studio = /^\/books\/[^/]+\/(?:sections\/[^/]+|partes)$/.test(pathname);
 
   const toggle = (): void => {
     fallbackCollapsed = !collapsed;

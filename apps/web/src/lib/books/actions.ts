@@ -468,14 +468,30 @@ export async function createSectionAction(
 
   try {
     const section = await prisma.$transaction(async (transaction) => {
+      // La primera portada raíz abre el libro, también si se añade desde la ficha.
+      const titlePage = type.data === "TITLE_PAGE";
+      const prepend =
+        titlePage &&
+        !resolvedParentId &&
+        !(await transaction.bookSection.findFirst({
+          where: { bookId: book.id, type: "TITLE_PAGE", parentId: null, deletedAt: null },
+          select: { id: true },
+        }));
+      if (prepend && last) {
+        await transaction.bookSection.updateMany({
+          where: { bookId: book.id, parentId: null, deletedAt: null },
+          data: { sortOrder: { increment: 1 } },
+        });
+      }
       const created = await transaction.bookSection.create({
         data: {
           bookId: book.id,
           parentId: resolvedParentId,
+          ...(titlePage ? { showTitle: false, showInToc: false, pageBreakBefore: true } : {}),
           type: type.data,
           title: parsedTitle.data,
           content: { type: "doc", content: [{ type: "paragraph" }] },
-          sortOrder: (last?.sortOrder ?? -1) + 1,
+          sortOrder: prepend ? 0 : (last?.sortOrder ?? -1) + 1,
         },
         select: { id: true },
       });

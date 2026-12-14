@@ -63,3 +63,37 @@ export async function prepareImageAsset(
     return null;
   }
 }
+
+/** Sello de portadilla en el mismo formato y presupuesto que los JPEG del importador. */
+export async function prepareTitleLogo(input: Uint8Array) {
+  if (!input.length || input.length > 4 * 1024 * 1024) return null;
+  try {
+    const source = sharp(input, { limitInputPixels: 16000000, failOn: "error" });
+    const metadata = await source.metadata();
+    if (!["png", "jpeg", "webp"].includes(metadata.format ?? "") || (metadata.pages ?? 1) > 1)
+      return null;
+    for (const side of [900, 600, 400]) {
+      const { data, info } = await source
+        .clone()
+        .rotate()
+        .resize({
+          width: side,
+          height: side,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .flatten({ background: "#fff" })
+        .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
+        .toBuffer({ resolveWithObject: true });
+      if (data.length <= 144 * 1024)
+        return {
+          src: "data:image/jpeg;base64," + data.toString("base64"),
+          widthPx: info.width,
+          heightPx: info.height,
+        };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}

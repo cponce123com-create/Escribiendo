@@ -89,7 +89,7 @@ export function ManuscriptWorkspace({
 
   return (
     <div
-      className={`studio-workspace ${collapsed ? "studio-workspace--collapsed" : ""} ${
+      className={`studio-workspace ${details ? "" : "studio-workspace--parts"} ${collapsed ? "studio-workspace--collapsed" : ""} ${
         inspectorCollapsed ? "studio-workspace--inspector-collapsed" : ""
       }`}
     >
@@ -103,14 +103,16 @@ export function ManuscriptWorkspace({
           <StudioIcon name="book" /> Capítulos
         </button>
         <span>Espacio de escritura</span>
-        <button
-          type="button"
-          onClick={toggleInspector}
-          aria-expanded={!inspectorCollapsed}
-          aria-controls="studio-editorial-panel"
-        >
-          <StudioIcon name="settings" /> Herramientas
-        </button>
+        {details && (
+          <button
+            type="button"
+            onClick={toggleInspector}
+            aria-expanded={!inspectorCollapsed}
+            aria-controls="studio-editorial-panel"
+          >
+            <StudioIcon name="settings" /> Herramientas
+          </button>
+        )}
       </nav>
       <ManuscriptSidebar
         bookId={bookId}
