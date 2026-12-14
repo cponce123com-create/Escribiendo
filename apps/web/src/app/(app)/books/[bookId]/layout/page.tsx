@@ -1,3 +1,4 @@
+import { appliedTrim } from "@/lib/layout/trim";
 import { chapterFromSettings } from "@/lib/layout/studio";
 import { EditionTocForm } from "@/components/layout/edition-toc-form";
 import type { Metadata } from "next";
@@ -106,6 +107,7 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
               }))}
               profiles={profiles.map(({ typography: _typography, ...rest }) => rest)}
               profileId={currentProfile?.id}
+              appliedSize={appliedTrim(edition?.settings, edition?.template?.page, currentProfile)}
               selectedTemplateId={edition?.template?.id ?? null}
             />
           ) : (

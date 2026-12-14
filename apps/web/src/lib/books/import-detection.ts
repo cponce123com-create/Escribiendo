@@ -22,7 +22,7 @@ const NUMBERED = new RegExp(
   "iu",
 );
 const SPECIAL =
-  /^(?:pr[oó]logo|ep[ií]logo|introducci[oó]n|prefacio|foreword|dedicatoria|agradecimientos|reconocimientos|[ií]ndice|contenido|tabla de contenidos|copyright|derechos de autor|p[aá]gina legal|bibliograf[ií]a|ep[ií]grafe|acerca del autor|sobre el autor)(?:\s*[:—–-]\s*.{1,100})?$/iu;
+  /^(?:pr[oó]logo|ep[ií]logo|introducci[oó]n|prefacio|foreword|dedicatoria:?|nota del autor|nota de la autora|agradecimientos|reconocimientos|[ií]ndice|contenido|tabla de contenidos|copyright|derechos de autor|p[aá]gina legal|bibliograf[ií]a|ep[ií]grafe|acerca del autor|sobre el autor)(?:\s*[:—–-]\s*.{1,100})?$/iu;
 export function inferImportSectionType(title: string): ImportSectionType {
   const t = title.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
   const patterns: Array<[RegExp, ImportSectionType]> = [
@@ -37,7 +37,7 @@ export function inferImportSectionType(title: string): ImportSectionType {
     [/^(indice|contenido|tabla de contenidos)$/u, "TABLE_OF_CONTENTS"],
     [/^(copyright|derechos de autor|pagina legal)\b/u, "COPYRIGHT"],
     [/^bibliografia\b/u, "BIBLIOGRAPHY"],
-    [/^(acerca del autor|sobre el autor)\b/u, "ABOUT_AUTHOR"],
+    [/^(acerca del autor|sobre el autor|nota del autor|nota de la autora)\b/u, "ABOUT_AUTHOR"],
   ];
   return patterns.find(([pattern]) => pattern.test(t))?.[1] ?? "CHAPTER";
 }

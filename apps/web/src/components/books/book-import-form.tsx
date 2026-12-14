@@ -31,7 +31,11 @@ export function BookImportForm() {
               index: section.index,
               title: section.title,
               type: section.type,
-              include: true,
+              include: !(
+                result.preview?.format === "pdf" &&
+                section.type === "TABLE_OF_CONTENTS" &&
+                result.preview.sections.some((s) => s.type === "CHAPTER")
+              ),
             })),
           );
           setError("");
@@ -106,6 +110,18 @@ export function BookImportForm() {
               </li>
             ))}
           </ul>
+          {preview.coverUrl && (
+            <label className="panel flex items-center gap-4 p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={preview.coverUrl}
+                alt="Primera página del PDF"
+                className="w-20 rounded shadow-sm"
+              />
+              <input name="includeCover" type="checkbox" value="yes" defaultChecked />
+              Usar la primera página como portada
+            </label>
+          )}
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField
               name="title"

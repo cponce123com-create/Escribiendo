@@ -23,6 +23,7 @@ export interface ImportSectionChoice {
   include: boolean;
 }
 export interface ImportPreview {
+  coverUrl?: string;
   requestId: string;
   fingerprint: string;
   format: string;

@@ -25,6 +25,7 @@ interface Props {
   userId: string;
   templates: Style[];
   profiles: Omit<LayoutProfileSummary, "typography">[];
+  appliedSize?: string;
   profileId?: string;
   selectedTemplateId: string | null;
   chapterStyle: ChapterStyle;
@@ -77,6 +78,7 @@ export function EditionSelector({
   templates,
   profiles,
   profileId,
+  appliedSize,
   selectedTemplateId,
   chapterStyle,
 }: Props) {
@@ -84,12 +86,17 @@ export function EditionSelector({
   const key = `layout:v1:${userId}:${bookId}`;
   const initial: Choice = {
     style: selectedTemplateId ?? templates[0]?.id ?? "",
-    size: profileId ?? "template",
+    size: appliedSize ?? profileId ?? "template",
     chapter: chapterStyle,
     copy: false,
   };
   const [edited, setDraft] = useState<Choice | null | undefined>(undefined);
   const [local, setLocal] = useState(true);
+  const ready = useSyncExternalStore(
+    subscribeDraft,
+    () => true,
+    () => false,
+  );
   const raw = useSyncExternalStore(
     subscribeDraft,
     () => readDraft(key),
@@ -107,6 +114,15 @@ export function EditionSelector({
     } catch {
       setLocal(false);
     }
+  }
+  function chooseStyle(id: string) {
+    // Al salir de una plantilla con perfil heredado, usar el tamaño del
+    // nuevo estilo sin sobrescribir el perfil compartido de otros libros.
+    change({
+      style: id,
+      copy: false,
+      ...(!draft && size === profileId && id !== style ? { size: "template" } : {}),
+    });
   }
   function clear() {
     setDraft(null);
@@ -131,6 +147,11 @@ export function EditionSelector({
   const template = templates.find((t) => t.id === style) ?? templates[0];
   if (!template) return <p>No hay plantillas disponibles.</p>;
   const saved = profiles.find((p) => p.id === size);
+  const source =
+    saved ??
+    (size === appliedSize && style === selectedTemplateId
+      ? profiles.find((p) => p.id === profileId)
+      : undefined);
   const page = saved ?? trimPage(template.page, size) ?? template.page;
   const {
     pageWidthMm: w,
@@ -144,9 +165,9 @@ export function EditionSelector({
   const heading = chapterHeading(template.heading, chapter);
   const body = template.body;
   return (
-    <form action={action} className="edition-controls space-y-4">
+    <form id="layout-edition" action={action} className="edition-controls space-y-4">
       <input type="hidden" name="bookId" value={bookId} />
-      <fieldset disabled={pending} className="min-w-0 space-y-4">
+      <fieldset disabled={!ready || pending} className="min-w-0 space-y-4">
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <label className="field-label min-w-0">
             Estilo editorial
@@ -154,7 +175,7 @@ export function EditionSelector({
               className="field-input mt-2 min-h-11 w-full min-w-0"
               name="templateId"
               value={template.id}
-              onChange={(e) => change({ style: e.target.value })}
+              onChange={(e) => chooseStyle(e.target.value)}
             >
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -167,7 +188,7 @@ export function EditionSelector({
             Tamaño de página
             <select
               className="field-input mt-2 min-h-11 w-full min-w-0"
-              name="trim"
+              name={copy && source ? undefined : "trim"}
               value={size}
               onChange={(e) => change({ size: e.target.value, copy: false })}
             >
@@ -183,8 +204,8 @@ export function EditionSelector({
                 <optgroup label="Perfiles guardados">
                   {profiles.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.id === profileId ? "En uso" : p.name} · {p.pageWidthMm} × {p.pageHeightMm}{" "}
-                      mm
+                      {p.id === profileId ? "En uso · " + p.name : p.name} · {p.pageWidthMm} ×{" "}
+                      {p.pageHeightMm} mm
                     </option>
                   ))}
                 </optgroup>
@@ -192,7 +213,8 @@ export function EditionSelector({
             </select>
           </label>
         </div>
-        {saved && (
+        {copy && source && <input type="hidden" name="trim" value={source.id} />}
+        {source && (
           <label className="flex items-center gap-2 text-sm">
             <input
               name="copyProfile"
@@ -202,7 +224,7 @@ export function EditionSelector({
               onChange={(e) => change({ copy: e.target.checked })}
             />
             Crear una copia para este libro{" "}
-            {saved.usedBy > 1 && `(perfil compartido por ${saved.usedBy} ediciones)`}
+            {source.usedBy > 1 && `(perfil compartido por ${source.usedBy} ediciones)`}
           </label>
         )}
         <details className="rounded-xl border border-line px-3">
@@ -215,7 +237,7 @@ export function EditionSelector({
                 type="button"
                 key={t.id}
                 aria-pressed={t.id === template.id}
-                onClick={() => change({ style: t.id })}
+                onClick={() => chooseStyle(t.id)}
                 className={`min-w-0 rounded-lg border p-3 transition-colors motion-reduce:transition-none ${t.id === template.id ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
               >
                 <span
@@ -356,7 +378,7 @@ export function EditionSelector({
               {local
                 ? "Borrador guardado en este dispositivo."
                 : "No se pudo guardar el borrador local."}{" "}
-              Aplica los cambios para actualizar el libro.
+              Aplica los cambios o continúa a Vista previa para guardarlos.
             </p>
             <button type="button" className="underline" onClick={clear}>
               Descartar cambios

@@ -1,4 +1,5 @@
 import "server-only";
+import { previewWindow } from "./studio";
 import { cache } from "react";
 import { editorialOrder } from "@/lib/books/reading-order";
 import { prisma } from "@/lib/db";
@@ -99,6 +100,7 @@ export interface PreviewCover {
 }
 
 export interface PreviewResult {
+  pageCount: number;
   pages: PreviewPage[];
   diagnostics: LayoutDiagnostic[];
   profile: LayoutProfileSummary;
@@ -191,6 +193,9 @@ const previewBookTitle = cache(
 
 /** Opciones de composición de la vista previa. */
 export interface PreviewOptions {
+  group?: string;
+  bookTitle?: string;
+  tocOnly?: boolean;
   /** Compone la inicial capitular del primer párrafo, como el PDF. */
   dropCaps?: boolean;
   matterOverride?: BookMatter;
@@ -214,7 +219,12 @@ export async function buildPreview(
     return null;
   }
 
-  const sections = await loadPreviewSections(session, bookId);
+  const [sections, fuentes, cover, tituloLibro] = await Promise.all([
+    loadPreviewSections(session, bookId),
+    loadPdfFonts(),
+    loadPreviewCover(session, bookId),
+    options.bookTitle ?? previewBookTitle(session, bookId),
+  ]);
   const baseMatter = options.matterOverride ?? (await loadBookMatter(session, bookId, sections));
   const matter = baseMatter ? await attachMatterLogo(baseMatter) : baseMatter;
 
@@ -240,15 +250,22 @@ export async function buildPreview(
 
   // La misma métrica que usa el PDF: si las fuentes están disponibles, la
   // vista previa y el archivo salen con los mismos cortes de línea.
-  const fuentes = await loadPdfFonts();
-  const cover = await loadPreviewCover(session, bookId);
-  const geometry = { ...pageGeometryFromProfile(profile), physicalPageOffset: cover ? 1 : 0 };
+
+  const geometry = {
+    ...pageGeometryFromProfile(profile),
+    physicalPageOffset: cover ? 1 : 0,
+    firstPageNumber: cover && sections[0]?.type === "TITLE_PAGE" ? 2 : 1,
+  };
   const crossReferences = {
     pageMap: new Map<string, number>(),
     titles: sectionDisplayTitles(sections),
   };
-  const compose = (front: readonly MatterLayout[], back: readonly MatterLayout[]): LayoutBlock[] =>
-    bookToBlocks(sectionsForMatter(sections, matter), {
+  let blocks: LayoutBlock[] = [];
+  const compose = (
+    front: readonly MatterLayout[],
+    back: readonly MatterLayout[],
+  ): LayoutBlock[] => {
+    blocks = bookToBlocks(sectionsForMatter(sections, matter), {
       dropCaps,
       dropCapLines,
       crossReferences,
@@ -261,6 +278,9 @@ export async function buildPreview(
         ? { sectionMasters: effectiveTemplate.config.sectionMasters }
         : {}),
     });
+
+    return blocks;
+  };
 
   // Primera pasada: materias sin páginas. Después se estabiliza el índice,
   // porque sus propias páginas desplazan el cuerpo que numera.
@@ -276,16 +296,23 @@ export async function buildPreview(
     compose,
   });
   const { composition: result, stability } = stabilized;
-  const blocks = compose(stabilized.composedMatter.front, stabilized.composedMatter.back);
-
-  // El encabezado de página lo define la plantilla. Si la plantilla no dice
-  // nada, se usa el título de la sección, que es lo que hace el motor.
-  const tituloLibro = await previewBookTitle(session, bookId);
-  const pages = toPreviewPages(result, profile, effectiveTemplate, tituloLibro, fuentes?.measure);
-
-  // La portada ocupa la primera página del archivo: el índice se desplaza
-  // para que sus números apunten a la página física, igual que en el PDF.
+  // Componer todo conserva los folios del PDF. Dibujar solo las hojas pedidas
+  // evita medir y serializar líneas que el lector todavía no va a ver.
   const coverShift = cover ? 1 : 0;
+  const pageCount = result.pages.length + coverShift;
+  const { start, end } = previewWindow(pageCount, options.group);
+  const pages = toPreviewPages(
+    result,
+    profile,
+    effectiveTemplate,
+    tituloLibro,
+    fuentes?.measure,
+    options.tocOnly
+      ? (page) => page.blocks.some((block) => block.sectionId === "matter-toc")
+      : options.group !== undefined
+        ? (_, i) => i + coverShift >= start && i + coverShift < end
+        : undefined,
+  );
 
   // El índice que se enseña aquí es el mismo que llevarán los marcadores del
   // PDF exportado: una sola historia entre pantalla y archivo.
@@ -314,6 +341,7 @@ export async function buildPreview(
 
   return {
     pages,
+    pageCount,
     diagnostics: [
       ...result.diagnostics,
       ...tocDiagnostics(stability),
@@ -351,12 +379,14 @@ function toPreviewPages(
   template: TemplateSummary | null,
   bookTitle: string,
   measure?: MeasureText,
+  include?: (page: LaidOutPage, index: number) => boolean,
 ): PreviewPage[] {
-  return resolvePageDecorations(result.pages, template?.config ?? null, {
+  const decorated = resolvePageDecorations(result.pages, template?.config ?? null, {
     bookTitle,
     pageCount: result.pages.length,
     showPageNumbers: profile.showPageNumbers,
-  }).map((page) => {
+  });
+  return (include ? decorated.filter(include) : decorated).map((page) => {
     const interior = profile.mirrorMargins ? page.side === "recto" : true;
     const leftMm = interior ? profile.marginInnerMm + profile.gutterMm : profile.marginOuterMm;
 

@@ -169,7 +169,11 @@ function mapTemplate(template: {
         template.description)
       : template.description,
     isSystem: template.isSystem,
-    config: withTemplateDefaults(template.config),
+    config: withTemplateDefaults(
+      template.isSystem && template.slug === "novela-auvernia"
+        ? (SYSTEM_TEMPLATES.find((t) => t.slug === template.slug)?.config ?? template.config)
+        : template.config,
+    ),
     page: templatePagePreset(template.slug, template.isSystem),
   };
 }

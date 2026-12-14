@@ -31,9 +31,13 @@ export function chapterHeading<
 }
 
 // La primera hoja es derecha. Los bloques siguientes empiezan en página par.
+const PREVIEW_SIZE = 12;
+export function previewGroup(physicalPage: number) {
+  return Math.floor(physicalPage / PREVIEW_SIZE) + 1;
+}
 export function previewWindow(count: number, requested: string | undefined) {
-  const size = 40;
-  const last = Math.max(1, Math.floor(count / size) + 1);
+  const size = PREVIEW_SIZE;
+  const last = Math.max(1, previewGroup(count));
   const n = Number(requested);
   const current = Number.isSafeInteger(n) && n > 0 ? Math.min(n, last) : 1;
   return {

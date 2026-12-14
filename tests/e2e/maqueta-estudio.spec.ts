@@ -50,7 +50,7 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
     timeout: 20000,
   });
   const sheets = page.getByRole("region", { name: "páginas", exact: true }).locator("figure");
-  await expect(sheets).toHaveCount(39);
+  await expect(sheets).toHaveCount(11);
   await page.getByRole("button", { name: "Doble página" }).click();
   await expect(page.getByRole("button", { name: "Doble página" })).toHaveAttribute(
     "aria-pressed",
@@ -68,11 +68,12 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
     .getByRole("link", { name: /Siguientes/ })
     .first()
     .click();
-  await expect(sheets.first()).toContainText("Página 40");
+  await expect(sheets.first()).toContainText("Página 12");
   await page.goto(layout);
   await expect(page.getByLabel("Títulos de capítulo")).toHaveValue("modern");
   await expect(page.getByText(/Borrador guardado/)).toHaveCount(0);
   const size = page.getByLabel("Tamaño de página");
+  await expect(size).toHaveValue("INCH_5X8");
   const before = await size.inputValue();
   await page.getByLabel(/Crear una copia/).check();
   await page.getByRole("button", { name: "Guardar y exportar" }).click();
@@ -82,4 +83,16 @@ test("conserva el borrador, aplica títulos, duplica el perfil y navega en plieg
   await page.getByLabel("Títulos de capítulo").selectOption("compact");
   await page.getByRole("button", { name: "Descartar cambios" }).click();
   await expect(page.getByLabel("Títulos de capítulo")).toHaveValue("modern");
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await size.selectOption("INCH_6X9");
+  await page
+    .getByRole("navigation", { name: "Etapas del libro" })
+    .getByRole("link", { name: /Vista previa/ })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/books/${bookId}/preview$`), { timeout: 20000 });
+  await expect(page.getByText(/152.4 × 228.6 mm/).first()).toBeVisible({ timeout: 20000 });
+  await page.goto(layout);
+  await expect(size).toHaveValue("INCH_6X9");
+  await expect(page.getByText(/Borrador guardado/)).toHaveCount(0);
 });

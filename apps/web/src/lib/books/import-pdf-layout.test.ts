@@ -1,3 +1,4 @@
+import { detectImportSections } from "./import-detection";
 import { expect, it } from "vitest";
 import { pdfImportBlocks, type PdfImportPage } from "./import-pdf-layout";
 const line = (str: string, y: number, x = 40, height = 11) => ({
@@ -55,4 +56,45 @@ it("un encabezado repetido de capítulo no crea capítulos duplicados", () => {
   const result = pdfImportBlocks(pages);
   expect(result.removed).toBe(2);
   expect(result.blocks.filter((block) => block.text === "Capítulo 1")).toHaveLength(1);
+});
+
+it("respeta sangrías consecutivas y une palabras cortadas entre hojas con márgenes opuestos", () => {
+  const result = pdfImportBlocks([
+    {
+      height: 800,
+      items: [
+        line("Texto de la primera línea.", 690),
+        line("Otra frase.", 677, 55),
+        line("Una montaña mis-", 664, 55),
+      ],
+    },
+    { height: 800, items: [line("teriosa y lejana.", 700, 70), line("—Volveremos.", 687, 85)] },
+  ]);
+  expect(result.blocks.map((b) => b.text)).toEqual([
+    "Texto de la primera línea.",
+    "Otra frase.",
+    "Una montaña misteriosa y lejana.",
+    "—Volveremos.",
+  ]);
+  expect(result.joined).toBe(1);
+});
+it("separa página legal, portadilla, dedicatoria y nota final sin convertir el índice en capítulos", () => {
+  const result = pdfImportBlocks(
+    ["Una autora", "© Derechos reservados"]
+      .map((str) => ({ height: 800, items: [line(str, 650)] }))
+      .concat([
+        { height: 800, items: [line("Dedicatoria:", 650), line("Para mis amigos", 620)] },
+        { height: 800, items: [line("Índice", 650), line("Capítulo 1 ....... 12", 620)] },
+        { height: 800, items: [line("Capítulo 1", 650), line("Un comienzo", 620)] },
+        { height: 800, items: [line("Nota del autor", 650), line("Un recuerdo", 620)] },
+      ]),
+  );
+  expect(detectImportSections(result.blocks, "Libro").map((s) => s.type)).toEqual([
+    "TITLE_PAGE",
+    "COPYRIGHT",
+    "DEDICATION",
+    "TABLE_OF_CONTENTS",
+    "CHAPTER",
+    "ABOUT_AUTHOR",
+  ]);
 });

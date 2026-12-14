@@ -433,6 +433,18 @@ async function readBookMatter(
         blocks: blocks.map((block, index) => ({
           ...block,
           sectionId: section.id,
+          ...(section.type === "COPYRIGHT"
+            ? {
+                alignment: "left" as const,
+                styleOverride: {
+                  ...block.styleOverride,
+                  fontSizePt: 9.2,
+                  lineHeight: 1.15,
+                  firstLineIndentMm: 0,
+                  spaceBeforePt: index === 0 ? 85 : 5,
+                },
+              }
+            : {}),
           firstOfSection: index === 0,
           breaksBefore: index === 0,
         })),

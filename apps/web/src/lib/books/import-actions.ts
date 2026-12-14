@@ -162,6 +162,7 @@ export async function importBookAction(
       return errorState("La selección de secciones no es válida. Vuelve a analizar el archivo.");
     }
   }
+  const cover = formData.get("includeCover") === "yes" ? imported.cover : undefined;
   let sections: Array<{
     title: string;
     type: ImportSectionType;
@@ -204,6 +205,7 @@ export async function importBookAction(
         authorName: parsedAuthor.data,
         language,
         choices,
+        ...(cover ? { includeCover: true } : {}),
       }),
     )
     .digest("hex");
@@ -246,10 +248,37 @@ export async function importBookAction(
           select: { id: true },
         });
 
+        if (cover) {
+          await transaction.asset.create({
+            data: {
+              workspaceId: session.workspace.id,
+              createdById: session.user.id,
+              provider: "EMBEDDED_JPEG",
+              publicId: `pdf-cover/${created.id}`,
+              secureUrl: cover.url,
+              format: "jpg",
+              width: cover.width,
+              height: cover.height,
+              bytes: cover.bytes,
+              bookLinks: { create: { bookId: created.id, kind: "COVER_FRONT" } },
+            },
+          });
+        }
         const sectionRows = sections.map((section, sortOrder) => ({
           id: randomUUID(),
           bookId: created.id,
           type: section.type,
+          ...(imported.format === "pdf" &&
+          [
+            "TITLE_PAGE",
+            "DEDICATION",
+            "ABOUT_AUTHOR",
+            "EPILOGUE",
+            "PROLOGUE",
+            "TABLE_OF_CONTENTS",
+          ].includes(section.type)
+            ? { pageBreakBefore: true }
+            : {}),
           showInToc: ![
             "COPYRIGHT",
             "TABLE_OF_CONTENTS",
@@ -381,6 +410,7 @@ export async function analyzeBookImportAction(formData: FormData): Promise<Impor
         requestId: randomUUID(),
         fingerprint: createHash("sha256").update(bytes).digest("hex"),
         format: imported.format,
+        ...(imported.cover ? { coverUrl: imported.cover.url } : {}),
         title: imported.title ?? "",
         authorName: imported.authorName ?? "",
         warnings: [

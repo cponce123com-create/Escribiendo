@@ -181,7 +181,7 @@ test.describe("Maquetación", () => {
     await expect(page.getByRole("heading", { name: "Vista previa paginada" })).toBeVisible();
     await expect(page.getByText("página", { exact: false }).first()).toBeVisible();
     await expect(page.getByText(/con la plantilla «Novela»/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Problemas de composición" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /composición/i })).toBeVisible();
     // Las fuentes están en el repositorio: la vista previa debe usar las
     // métricas reales, no el modelo aproximado de anchos medios.
     await expect(page.getByText(/métricas reales de la fuente/)).toBeVisible();
@@ -241,7 +241,9 @@ test.describe("Maquetación", () => {
 
     await expect(page.getByRole("heading", { name: "Vista previa paginada" })).toBeVisible();
     await expect(page.getByText(/folio 1/)).toBeVisible();
-    await expect(page.getByText(SECTION_TITLE).first()).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "páginas", exact: true }).getByText(SECTION_TITLE).first(),
+    ).toBeVisible();
   });
 
   test("la vista previa no tiene infracciones de accesibilidad graves", async ({ page }) => {
@@ -420,6 +422,7 @@ test.describe("Maquetación", () => {
     await page.getByRole("button", { name: "Aplicar plantilla" }).click();
     await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
     await page.reload();
+    await expect(page.getByLabel("Tamaño de página")).toHaveValue("POCKET");
     await expect(page.getByText(/con página 107\.95 × 174\.5 mm/)).toBeVisible();
     await openLayout(page);
     await expect(page.getByText(/con página 148 × 210 mm/)).toBeVisible();

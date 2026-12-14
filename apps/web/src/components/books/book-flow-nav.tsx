@@ -1,3 +1,4 @@
+"use client";
 import Link from "next/link";
 
 export type BookStage = "draft" | "edit" | "layout" | "preview" | "export";
@@ -22,6 +23,16 @@ export function BookFlowNav({ bookId, current }: { bookId: string; current: Book
               <Link
                 href={`/books/${bookId}${stage.suffix}`}
                 prefetch={stage.id === "preview" ? false : null}
+                onNavigate={(event) => {
+                  if (current !== "layout" || (stage.id !== "preview" && stage.id !== "export"))
+                    return;
+                  const submitter = document.querySelector<HTMLButtonElement>(
+                    `#layout-edition button[name="next"][value="${stage.id}"]`,
+                  );
+                  if (!submitter) return;
+                  event.preventDefault();
+                  if (!submitter.matches(":disabled")) submitter.form?.requestSubmit(submitter);
+                }}
                 aria-current={active ? "step" : undefined}
                 aria-label={
                   stage.label.includes(stage.short)

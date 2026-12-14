@@ -47,14 +47,14 @@ describe("geometría predeterminada de las plantillas", () => {
       pageWidthMm: 150,
       pageHeightMm: 210,
       marginTopMm: 22,
-      marginBottomMm: 19,
+      marginBottomMm: 22,
       marginInnerMm: 25,
-      marginOuterMm: 19,
+      marginOuterMm: 20,
       chapterStartsRecto: false,
     });
     expect(template.config.typography.body).toMatchObject({
-      fontSizePt: 11.3,
-      lineHeight: 1.13,
+      fontSizePt: 11.6,
+      lineHeight: 1.12,
       alignment: "justify",
       firstLineIndentMm: 5,
       hyphenation: true,

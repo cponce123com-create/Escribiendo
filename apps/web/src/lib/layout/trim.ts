@@ -1,3 +1,4 @@
+import type { LayoutProfileSummary } from "./profiles";
 import { PAGE_FORMAT_PRESETS } from "@escribiendo/editorial-engine";
 import type { TemplatePagePreset } from "@escribiendo/templates";
 
@@ -16,4 +17,41 @@ export function trimPage(page: TemplatePagePreset, key: string): TemplatePagePre
   if (!Object.hasOwn(trimLabels, key)) return null;
   const preset = PAGE_FORMAT_PRESETS[key as keyof typeof trimLabels];
   return { ...page, format: preset.id, pageWidthMm: preset.widthMm, pageHeightMm: preset.heightMm };
+}
+
+// Un perfil puede editarse en Ajustes avanzados. Solo recuperar el nombre
+// comercial si todavía representa exactamente la geometría guardada.
+export function appliedTrim(
+  settings: unknown,
+  base?: TemplatePagePreset,
+  profile?: LayoutProfileSummary | null,
+) {
+  if (
+    !base ||
+    !profile ||
+    !settings ||
+    typeof settings !== "object" ||
+    !("trim" in settings) ||
+    typeof settings.trim !== "string"
+  )
+    return undefined;
+  const page = trimPage(base, settings.trim);
+  if (!page) return undefined;
+  const keys = [
+    "format",
+    "pageWidthMm",
+    "pageHeightMm",
+    "marginInnerMm",
+    "marginOuterMm",
+    "marginTopMm",
+    "marginBottomMm",
+    "gutterMm",
+    "bleedMm",
+    "headerDistanceMm",
+    "footerDistanceMm",
+    "mirrorMargins",
+    "showPageNumbers",
+    "chapterStartsRecto",
+  ] as const;
+  return keys.every((key) => profile[key] === page[key]) ? settings.trim : undefined;
 }

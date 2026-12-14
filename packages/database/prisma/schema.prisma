@@ -503,6 +503,7 @@ model EditorialTemplate {
 // ---------------------------------------------------------------------------
 
 enum StorageProvider {
+  EMBEDDED_JPEG
   CLOUDINARY
 }
 
