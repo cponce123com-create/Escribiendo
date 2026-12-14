@@ -90,6 +90,10 @@ export function detectImportSections(
   }
   for (const block of blocks) {
     const text = block.text.replace(/\r\n?/gu, "\n").trim();
+    if (block.node?.type === "image") {
+      content.push(block.node);
+      continue;
+    }
     if (!text) continue;
     if (boundary(block)) {
       if (explicit && !content.length && text === title) continue;

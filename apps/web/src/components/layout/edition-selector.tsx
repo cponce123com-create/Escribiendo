@@ -17,6 +17,7 @@ import {
 } from "@/lib/layout/studio";
 
 type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
+  garamond?: boolean;
   body: TypographyConfig["body"];
   heading: TypographyConfig["heading1"];
 };
@@ -247,7 +248,7 @@ export function EditionSelector({
                   <span
                     className="block"
                     style={{
-                      fontFamily: t.heading.fontFamily,
+                      fontFamily: t.garamond ? "Cormorant Garamond" : t.heading.fontFamily,
                       textAlign: t.heading.alignment,
                       fontSize: t.heading.fontSizePt * 0.7,
                       fontWeight: t.heading.fontFamily === "sans-serif" ? 600 : 400,
@@ -258,7 +259,7 @@ export function EditionSelector({
                   <span
                     className="mt-1 block"
                     style={{
-                      fontFamily: t.body.fontFamily,
+                      fontFamily: t.garamond ? "Cormorant Garamond" : t.body.fontFamily,
                       lineHeight: t.body.lineHeight,
                       textAlign: t.body.alignment,
                       fontSize: t.body.fontSizePt * 0.87,
@@ -361,7 +362,8 @@ export function EditionSelector({
                 Área de texto de {mm(w - inner - gutter - outer)} × {mm(h - top - bottom)} mm
               </p>
               <p>
-                Título de {heading.fontSizePt} pt · Texto de {body.fontSizePt} pt
+                {template.garamond && "Cormorant Garamond · "}Título de {heading.fontSizePt} pt ·
+                Texto de {body.fontSizePt} pt
               </p>
               <p>
                 {page.chapterStartsRecto

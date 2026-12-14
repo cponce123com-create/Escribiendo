@@ -221,7 +221,7 @@ export async function buildPreview(
 
   const [sections, fuentes, cover, tituloLibro] = await Promise.all([
     loadPreviewSections(session, bookId),
-    loadPdfFonts(),
+    loadPdfFonts(edition?.template?.config.serifFace === "garamond"),
     loadPreviewCover(session, bookId),
     options.bookTitle ?? previewBookTitle(session, bookId),
   ]);
@@ -266,6 +266,7 @@ export async function buildPreview(
     back: readonly MatterLayout[],
   ): LayoutBlock[] => {
     blocks = bookToBlocks(sectionsForMatter(sections, matter), {
+      preservePdfSpacing: effectiveTemplate?.config.serifFace === "garamond",
       dropCaps,
       dropCapLines,
       crossReferences,
@@ -426,7 +427,7 @@ export async function buildLegalMatterPreview(
   const typography = edition?.template
     ? withTypographyDefaults(edition.template.config.typography)
     : withTypographyDefaults(profile.typography);
-  const fuentes = await loadPdfFonts();
+  const fuentes = await loadPdfFonts(edition?.template?.config.serifFace === "garamond");
   const cover = await loadPreviewCover(session, bookId);
   const geometry = { ...pageGeometryFromProfile(profile), physicalPageOffset: cover ? 1 : 0 };
   const composed = buildLegalPage(legal, { mode });
@@ -492,7 +493,7 @@ export async function buildChapterPreview(
   const typography = edition?.template
     ? withTypographyDefaults(edition.template.config.typography)
     : withTypographyDefaults(profile.typography);
-  const fuentes = await loadPdfFonts();
+  const fuentes = await loadPdfFonts(edition?.template?.config.serifFace === "garamond");
   const cover = await loadPreviewCover(session, bookId);
   const geometry = {
     ...pageGeometryFromProfile(profile),

@@ -43,6 +43,7 @@ import type { SessionContext } from "@/lib/auth/session";
 import type { ExportSection } from "./manuscript";
 import { sectionToBlocks } from "./manuscript";
 import { loadExportImages } from "./images";
+import { isImportedJpeg } from "../layout/image";
 import { loadPdfFonts } from "./fonts";
 import { toPdfPages, type PdfLayoutProfile } from "./pdf-layout";
 import { outlineFromPages } from "./pdf-pages";
@@ -197,7 +198,7 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
     input.format === "EPUB3" ? "epub" : input.format === "DOCX" ? "docx" : "pdf";
   // Los formatos de texto conservan la referencia de la imagen, no sus bytes:
   // no se descarga ninguna imagen para exportar Markdown, HTML o texto.
-  // Solo se admite el JPEG acotado de la portada importada. Las fuentes
+  // Los JPEG importados se preparan en memoria. Las fuentes
   // de las imágenes del manuscrito mantienen su lista de orígenes permitidos.
   const provided = new Map(input.images);
   const coverSrc = input.cover?.src;
@@ -207,6 +208,18 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
     if (bytes[0] === 255 && bytes[1] === 216) {
       const asset = await prepareImageAsset(bytes, target);
       if (asset) provided.set(coverSrc, asset);
+    }
+  }
+  if (!isTextFormat) {
+    let remaining = 4 * 1024 * 1024;
+    for (const src of new Set(sources)) {
+      if (!isImportedJpeg(src) || provided.has(src) || src.length > remaining) continue;
+      remaining -= src.length;
+      const asset = await prepareImageAsset(
+        Buffer.from(src.slice(prefix.length), "base64"),
+        target,
+      );
+      if (asset) provided.set(src, asset);
     }
   }
   const loadedImages = await loadExportImages({
@@ -310,6 +323,7 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
     };
     const compose = (front: readonly MatterLayout[], back: readonly MatterLayout[]) =>
       bookToBlocks(sectionsForMatter(previewSections, matter), {
+        preservePdfSpacing: input.runningHeadTemplate?.serifFace === "garamond",
         crossReferences,
         dropCaps: input.dropCaps === true,
         ...(input.dropCapLines ? { dropCapLines: input.dropCapLines } : {}),
@@ -322,7 +336,7 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
           ? { sectionMasters: input.runningHeadTemplate.sectionMasters }
           : {}),
       });
-    const pdfFonts = await loadPdfFonts();
+    const pdfFonts = await loadPdfFonts(input.runningHeadTemplate?.serifFace === "garamond");
     const measure = pdfFonts?.measure;
     estimatedPagination = !pdfFonts;
     const { composition, stability } = stabilizeComposition({

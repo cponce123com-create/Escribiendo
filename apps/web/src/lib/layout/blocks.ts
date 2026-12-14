@@ -79,6 +79,7 @@ export interface MatterLayout {
 }
 
 export interface BookBlocksOptions {
+  preservePdfSpacing?: boolean;
   /** Compone la inicial capitular del primer párrafo de cada capítulo. */
   dropCaps?: boolean;
   /** Líneas de cuerpo que ocupa la inicial (2 o 3; por defecto, 3). */
@@ -166,6 +167,7 @@ function headingKind(node: TiptapNode): LayoutBlockKind {
 export function sectionToBlocks(
   section: PreviewSection,
   footnotes?: FootnoteCounter,
+  preservePdfSpacing = false,
 ): LayoutBlock[] {
   const blocks: LayoutBlock[] = [];
   // Una llamada directa sin contador compartido sigue numerando dentro de su
@@ -248,9 +250,21 @@ export function sectionToBlocks(
         pushRuns(headingKind(node), inlineRuns(node, counter, inlineOptions));
         break;
 
-      case "paragraph":
+      case "paragraph": {
+        const before = blocks.length;
         pushRuns("body", inlineRuns(node, counter, inlineOptions));
+        const lineHeight = node.attrs?.pdfLineHeight;
+        const block = blocks[before];
+        if (
+          preservePdfSpacing &&
+          block &&
+          typeof lineHeight === "number" &&
+          lineHeight >= 1.2 &&
+          lineHeight <= 1.5
+        )
+          block.styleOverride = { ...block.styleOverride, lineHeight };
         break;
+      }
 
       case "blockquote":
         pushRuns("blockquote", inlineRuns(node, counter, inlineOptions));
@@ -319,7 +333,7 @@ function composeSectionBlocks(
   footnotes: FootnoteCounter,
   options: BookBlocksOptions,
 ): LayoutBlock[] {
-  const blocks = sectionToBlocks(section, footnotes);
+  const blocks = sectionToBlocks(section, footnotes, options.preservePdfSpacing);
 
   if (
     section.type === "DEDICATION" &&
@@ -330,6 +344,7 @@ function composeSectionBlocks(
     return blocks.map((block, index) => ({
       ...block,
       alignment: "right" as const,
+      runs: block.runs?.map((r) => ({ ...r, marks: { ...r.marks, italic: true } })),
       styleOverride: {
         ...block.styleOverride,
         firstLineIndentMm: 0,
@@ -383,8 +398,23 @@ export function bookToBlocks(
 
   // Respetar la portadilla antes de los créditos y la dedicatoria antes
   // del índice. El índice sigue usando la composición y los folios reales.
-  const toc = frontMatter.find((m) => m.id === "matter-toc");
-  const legal = frontMatter.filter((m) => m !== toc);
+  const indexMatter = frontMatter.find((m) => m.id === "matter-toc");
+  const toc =
+    options.preservePdfSpacing && indexMatter
+      ? {
+          ...indexMatter,
+          blocks: indexMatter.blocks.map((block, i) =>
+            i
+              ? block
+              : {
+                  ...block,
+                  alignment: "center" as const,
+                  styleOverride: { spaceBeforePt: 0, spaceAfterPt: 12, fontSizePt: 13 },
+                },
+          ),
+        }
+      : indexMatter;
+  const legal = frontMatter.filter((m) => m !== indexMatter);
   let placedLegal = false,
     placedToc = false;
   const insertFront = (matter: readonly MatterLayout[]) => {
@@ -480,18 +510,35 @@ export function bookToBlocks(
         // no sea un capítulo.
         breaksBefore:
           !titleBlock && index === 0 && (followsMatter || section.pageBreakBefore === true),
-        ...(section.type === "TITLE_PAGE" && block.kind === "body"
+        ...(section.type === "TITLE_PAGE" && sectionIndex === 0 ? { hideFolio: true } : {}),
+        ...(section.type === "TITLE_PAGE" && contentBlocks.some((b) => b.kind === "image")
           ? {
               alignment: "center" as const,
+              bottomAnchor:
+                index > 0 &&
+                index === contentBlocks.length - 1 &&
+                (block.kind === "image" ? Number(block.image?.widthPercent) < 55 : index > 1),
               styleOverride: {
                 ...block.styleOverride,
                 firstLineIndentMm: 0,
-                spaceBeforePt: index === 0 ? 80 : 16,
-                fontSizePt: index === 0 ? 20 : 13,
-                lineHeight: 1.25,
+                spaceBeforePt: 0,
+                spaceAfterPt: index > 1 && block.kind === "body" ? 36 : 0,
+                fontSizePt: index > 1 ? 9.5 : 12,
+                lineHeight: 1.2,
               },
             }
-          : {}),
+          : section.type === "TITLE_PAGE" && block.kind === "body"
+            ? {
+                alignment: "center" as const,
+                styleOverride: {
+                  ...block.styleOverride,
+                  firstLineIndentMm: 0,
+                  spaceBeforePt: index === 0 ? 80 : 16,
+                  fontSizePt: index === 0 ? 20 : 13,
+                  lineHeight: 1.25,
+                },
+              }
+            : {}),
       });
     });
   }

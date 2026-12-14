@@ -1,6 +1,6 @@
 "use client";
 
-import { editorialGalleryHref, sectionNavigationHref } from "@/lib/editorial/navigation";
+import { sectionNavigationHref } from "@/lib/editorial/navigation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
@@ -353,20 +353,24 @@ export function ManuscriptSidebar({
                 </summary>
                 {group.label === "Preliminares" ? (
                   <div className="studio-matter-shortcuts">
-                    <Link
-                      className="studio-matter-link"
-                      prefetch={false}
-                      href={editorialGalleryHref(bookId, "legal")}
-                    >
-                      Página legal · Plantillas
-                    </Link>
-                    <Link
-                      className="studio-matter-link"
-                      prefetch={false}
-                      href={editorialGalleryHref(bookId, "toc")}
-                    >
-                      Índice (automático) · Diseños
-                    </Link>
+                    {(
+                      [
+                        ["COPYRIGHT", "legal", "Página legal"],
+                        ["DEDICATION", "dedication", "Dedicatoria"],
+                        ["TABLE_OF_CONTENTS", "toc", "Índice"],
+                      ] as const
+                    ).map(([type, kind, label]) =>
+                      flattenSectionTree(nodes).some((n) => n.type === type) ? null : (
+                        <Link
+                          key={kind}
+                          className="studio-matter-link"
+                          prefetch={false}
+                          href={`/books/${bookId}/partes?tipo=${kind}`}
+                        >
+                          {label}
+                        </Link>
+                      ),
+                    )}
                   </div>
                 ) : null}
                 {group.nodes.length ? (

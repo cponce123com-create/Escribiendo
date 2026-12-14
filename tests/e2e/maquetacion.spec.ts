@@ -390,13 +390,15 @@ test.describe("Maquetación", () => {
       .getByRole("link", { name: "Continuar escribiendo", exact: true })
       .click();
     await expect(page.locator(".ProseMirror")).toBeVisible();
-    await page.getByRole("link", { name: "Página legal · Plantillas", exact: true }).click();
+    await page.getByRole("link", { name: "Página legal", exact: true }).click();
+    await page.getByRole("link", { name: "Opciones avanzadas" }).click();
     await expect(page).toHaveURL(/\/edicion#legal-title$/u);
     await expect(page.getByRole("heading", { name: "Página legal", exact: true })).toBeVisible();
     await expect(page.locator(".ProseMirror")).toHaveCount(0);
     await page.getByRole("link", { name: "Volver al manuscrito", exact: true }).click();
     await expect(page.locator(".ProseMirror")).toBeVisible();
-    await page.getByRole("link", { name: "Índice (automático) · Diseños", exact: true }).click();
+    await page.getByRole("link", { name: "Índice", exact: true }).click();
+    await page.getByRole("link", { name: "Opciones avanzadas" }).click();
     await expect(page).toHaveURL(/\/edicion#toc-title$/u);
     await expect(
       page.getByRole("heading", { name: "Índice automático", exact: true }),

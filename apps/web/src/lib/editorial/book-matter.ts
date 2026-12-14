@@ -435,13 +435,27 @@ async function readBookMatter(
           sectionId: section.id,
           ...(section.type === "COPYRIGHT"
             ? {
-                alignment: "left" as const,
+                alignment: index > 0 && index < 4 ? ("justify" as const) : ("left" as const),
+                columnWidthMm: 68,
+                hideFolio: true,
                 styleOverride: {
                   ...block.styleOverride,
-                  fontSizePt: 9.2,
+                  fontSizePt: index < 4 ? 9.4 : 8.45,
                   lineHeight: 1.15,
                   firstLineIndentMm: 0,
-                  spaceBeforePt: index === 0 ? 85 : 5,
+                  spaceBeforePt:
+                    index === 0
+                      ? 96
+                      : /^t[ií]tulo\s*:/iu.test(block.text)
+                        ? 48
+                        : /^(?:depósito legal|\d+.*edición)/iu.test(block.text)
+                          ? 19
+                          : index === 2 ||
+                              /^editado por/iu.test(blocks[index - 1]?.text ?? "") ||
+                              /^editado por/iu.test(blocks[index - 2]?.text ?? "")
+                            ? 0
+                            : 10,
+                  spaceAfterPt: 0,
                 },
               }
             : {}),

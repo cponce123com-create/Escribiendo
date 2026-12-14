@@ -62,6 +62,7 @@ export const editorialTemplateConfigSchema = z
   .object({
     typography: typographyConfigSchema,
     /** Encabezado de página par (verso) e impar (recto). */
+    serifFace: z.enum(["garamond", "liberation"]).optional(),
     runningHead: z
       .object({
         verso: z.string().max(200).default(""),
@@ -186,11 +187,13 @@ const NOVELA: EditorialTemplateConfig = {
 
 /** Maqueta de lectura inspirada en el formato 150 × 210 mm de Auvernia. */
 const NOVELA_AUVERNIA: EditorialTemplateConfig = {
+  serifFace: "garamond",
   typography: {
     ...DEFAULT_TYPOGRAPHY_CONFIG,
     body: {
       ...DEFAULT_TYPOGRAPHY_CONFIG.body,
       fontSizePt: 11.6,
+      letterSpacingPt: 0.08,
       lineHeight: 1.12,
       alignment: "justify",
       firstLineIndentMm: 5,
@@ -199,6 +202,7 @@ const NOVELA_AUVERNIA: EditorialTemplateConfig = {
     firstParagraph: {
       ...DEFAULT_TYPOGRAPHY_CONFIG.firstParagraph,
       fontSizePt: 11.6,
+      letterSpacingPt: 0.08,
       lineHeight: 1.12,
       alignment: "justify",
       hyphenation: true,
@@ -447,8 +451,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplate[] = [
   {
     slug: "novela-auvernia",
     name: "Novela clásica · Auvernia",
-    description:
-      "Composición compacta justificada, párrafos sangrados y folio centrado. Inspirada en El Silencio de la Auvernia.",
+    description: "Cormorant Garamond, texto justificado, párrafos con sangría y folio centrado.",
     config: NOVELA_AUVERNIA,
     page: NOVELA_AUVERNIA_PAGE,
   },

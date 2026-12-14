@@ -245,6 +245,8 @@ export async function getSectionTree(
       sortOrder: true,
       wordCount: true,
       version: true,
+      showInToc: true,
+      includeInExport: true,
     },
   });
 

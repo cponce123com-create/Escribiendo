@@ -5,6 +5,7 @@ import { FOOTNOTE_EDIT_EVENT, parseFootnoteEdit } from "@/lib/editor/footnote-ed
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
@@ -253,6 +254,17 @@ export function SectionEditor({
 
   const editor = useEditor({
     extensions: [
+      Extension.create({
+        name: "pdfSpacing",
+        addGlobalAttributes() {
+          return [
+            {
+              types: ["paragraph"],
+              attributes: { pdfLineHeight: { default: null, rendered: false } },
+            },
+          ];
+        },
+      }),
       StarterKit.configure({
         // El enlace se edita, no se navega: un clic dentro del manuscrito no
         // debe sacar al autor de la página.

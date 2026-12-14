@@ -655,3 +655,17 @@ describe("notas al margen", () => {
     expect(bloques).toEqual([]);
   });
 });
+
+it("Auvernia respeta el interlineado de párrafo del PDF sin afectar otras plantillas", () => {
+  const chapter = seccion(
+    documento({
+      type: "paragraph",
+      attrs: { pdfLineHeight: 1.28 },
+      content: [{ type: "text", text: "Un pasaje." }],
+    }),
+  );
+  const body = (preservePdfSpacing: boolean) =>
+    bookToBlocks([chapter], { preservePdfSpacing }).find((b) => b.kind === "body");
+  expect(body(true)?.styleOverride?.lineHeight).toBe(1.28);
+  expect(body(false)?.styleOverride?.lineHeight).toBeUndefined();
+});

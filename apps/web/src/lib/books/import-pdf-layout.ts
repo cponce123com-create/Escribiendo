@@ -1,3 +1,4 @@
+import type { readInteriorGraphics } from "./pdf-cover";
 import { isImportHeading, type ImportTextBlock } from "./import-detection";
 export interface PdfImportItem {
   str?: string;
@@ -9,6 +10,7 @@ export interface PdfImportItem {
 export interface PdfImportPage {
   height: number;
   items: PdfImportItem[];
+  graphics?: Awaited<ReturnType<typeof readInteriorGraphics>>;
 }
 interface Line {
   text: string;
@@ -78,8 +80,22 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
   const seenChapterHeaders = new Set<string>();
   let text = "",
     previous: Line | undefined;
+  let leading: number | undefined;
   const flush = () => {
-    if (text.trim()) blocks.push({ text: text.trim() });
+    if (text.trim())
+      blocks.push({
+        text: text.trim(),
+        ...(leading
+          ? {
+              node: {
+                type: "paragraph",
+                attrs: { pdfLineHeight: leading },
+                content: [{ type: "text", text: text.trim() }],
+              },
+            }
+          : {}),
+      });
+    leading = undefined;
     text = "";
   };
   const legalPage = all.findIndex(
@@ -111,7 +127,41 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
     }
     const heights = lines.map((line) => line.height).sort((a, b) => a - b);
     const median = heights[Math.floor(heights.length / 2)] ?? 11;
+    // Solo conservar un interlineado claramente mayor cuando hay suficientes
+    // renglones consecutivos del mismo cuerpo. Ignorar huecos entre párrafos.
+    const steps = body
+      .flatMap((l, i) => {
+        const prev = body[i - 1];
+        if (!prev || l.height !== median || prev.height !== median) return [];
+        const ratio = (prev.y - l.y) / median;
+        return ratio >= 1 && ratio <= 1.5 ? [ratio] : [];
+      })
+      .sort((a, b) => a - b);
+    const spacing = steps.length >= 3 ? (steps[Math.floor(steps.length / 2)] ?? 0) : 0;
+    const pending = [...(pages[index]?.graphics ?? [])];
+    function placeImages(y: number) {
+      while (pending.length && pending[0]!.y >= y) {
+        const graphic = pending.shift()!;
+        flush();
+        previous = undefined;
+        blocks.push({
+          text: "",
+          node: {
+            type: "image",
+            attrs: {
+              src: graphic.src,
+              widthPercent: graphic.widthPercent,
+              widthPx: graphic.widthPx,
+              heightPx: graphic.heightPx,
+              alignment: "center",
+              alt: titlePage && graphic.widthPercent < 50 ? "Logotipo editorial" : "Ilustración",
+            },
+          },
+        });
+      }
+    }
     for (const line of lines) {
+      placeImages(line.y);
       const value = line.text.trim().replace(/(\d)-\s+(?=\d)/gu, "$1-");
       if (!value) continue;
       const key = value.replace(/\d+/gu, "#");
@@ -160,6 +210,8 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
         continue;
       }
       if (paragraphBreak) flush();
+      if (!text && !titlePage && index !== legalPage && line.height === median && spacing >= 1.2)
+        leading = Math.round(spacing * 100) / 100;
       // Las continuaciones de renglón y de página se reúnen sin inventar palabras.
       text = text.endsWith("\u00ad")
         ? text.slice(0, -1) + value
@@ -168,6 +220,7 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
           : value;
       previous = line;
     }
+    placeImages(-Infinity);
   }
   flush();
   return { blocks, removed, joined };
