@@ -150,21 +150,23 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
       ) : null}
 
       {controls}
-      <PreviewScale
-        first={start === 0}
-        widthMm={pages.reduce(
-          (max, p) => Math.max(max, p.frame?.pageWidthMm ?? 0),
-          profile.pageWidthMm,
-        )}
-      >
-        <PaginatedPreview
-          pages={pages}
-          coverOffset={offset}
-          profile={profile}
-          typography={preview.typography}
-          cover={start === 0 ? preview.cover : null}
-        />
-      </PreviewScale>
+      <div className={template?.config.serifFace === "garamond" ? "preview-garamond" : undefined}>
+        <PreviewScale
+          first={start === 0}
+          widthMm={pages.reduce(
+            (max, p) => Math.max(max, p.frame?.pageWidthMm ?? 0),
+            profile.pageWidthMm,
+          )}
+        >
+          <PaginatedPreview
+            pages={pages}
+            coverOffset={offset}
+            profile={profile}
+            typography={preview.typography}
+            cover={start === 0 ? preview.cover : null}
+          />
+        </PreviewScale>
+      </div>
       {controls}
     </div>
   );

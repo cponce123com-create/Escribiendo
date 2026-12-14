@@ -39,9 +39,16 @@ export function safeImageSource(value: unknown): string | undefined {
   }
 }
 
+export function isImportedJpeg(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= 196631 &&
+    /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/u.test(value)
+  );
+}
 /** Convierte los atributos del nodo `image` en el modelo editorial común. */
 export function editorialImageFromNode(node: TiptapNode): EditorialImage {
-  const src = safeImageSource(node.attrs?.src);
+  const src = isImportedJpeg(node.attrs?.src) ? node.attrs.src : safeImageSource(node.attrs?.src);
   const alt = textAttribute(node, "alt");
   const caption = textAttribute(node, "caption");
   const widthPx = positiveInteger(node.attrs?.widthPx);

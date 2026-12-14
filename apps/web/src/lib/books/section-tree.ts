@@ -16,6 +16,8 @@ export interface SectionRow {
   sortOrder: number;
   wordCount: number;
   version: number;
+  showInToc?: boolean;
+  includeInExport?: boolean;
 }
 
 export interface SectionNode extends SectionRow {

@@ -119,6 +119,9 @@ export interface LayoutBlock {
    * flota detrás de la superior ni depende de un número fijo de renglones.
    */
   bottomAnchor?: boolean;
+  /** Columna acotada solo para los bloques de esta materia. */
+  columnWidthMm?: number;
+  hideFolio?: boolean;
 }
 
 export interface PageGeometry {
@@ -283,6 +286,7 @@ export interface LaidOutMarginNote {
 }
 
 export interface LaidOutPage {
+  hideFolio?: boolean;
   /** Número de página, contando desde 1. */
   index: number;
   /** Notas al margen ya compuestas, con su posición vertical. */
@@ -436,6 +440,7 @@ export function paginate(
    * Se guardan por id porque el mismo bloque puede llegar partido entre dos
    * páginas: solo la primera parte ancla la región, no su continuación.
    */
+  const unnumbered = new Set(blocks.filter((b) => b.hideFolio).map((b) => b.id));
   const bottomAnchoredIds = new Set(
     blocks.filter((block) => block.bottomAnchor === true).map((block) => block.id),
   );
@@ -478,6 +483,7 @@ export function paginate(
       usedHeightMm,
       totalHeightMm: heightMm,
       frame: { ...frame },
+      ...(currentBlocks.some((b) => unnumbered.has(b.id)) ? { hideFolio: true } : {}),
       ...(currentMaster ? { pageMaster: currentMaster } : {}),
       ...(sortedNotes.length > 0
         ? {
@@ -618,7 +624,14 @@ export function paginate(
     return height;
   };
 
+  let fullFrame: PageFrame | undefined;
   for (const block of blocks) {
+    if (fullFrame && !block.columnWidthMm) {
+      if (currentBlocks.length) flushPage();
+      frame = fullFrame;
+      fullFrame = undefined;
+      widthMm = textBlockSize(frame).widthMm;
+    }
     const masterName = block.pageMaster;
 
     if (masterName && masterName !== currentMaster && masters?.[masterName]) {
@@ -633,6 +646,19 @@ export function paginate(
       heightMm = size.heightMm;
     }
 
+    if (block.columnWidthMm && !fullFrame && widthMm > block.columnWidthMm) {
+      if (currentBlocks.length) flushPage();
+      fullFrame = frame;
+      const spare = widthMm - block.columnWidthMm;
+      const inset = Math.min(7, spare / 2);
+      const recto = pageSide(pageIndex + 1) === "recto";
+      frame = {
+        ...frame,
+        marginInnerMm: frame.marginInnerMm + (recto ? inset : spare - inset),
+        marginOuterMm: frame.marginOuterMm + (recto ? spare - inset : inset),
+      };
+      widthMm = block.columnWidthMm;
+    }
     const abreCapitulo = block.startsChapter === true;
     const cortaPagina = block.breaksBefore === true || block.openRecto === true;
 

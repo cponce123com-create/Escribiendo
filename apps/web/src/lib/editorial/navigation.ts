@@ -14,8 +14,8 @@ export function sectionNavigationHref(
   bookId: string,
   section: { id: string; type: string },
 ): string {
-  const kind = editorialMatterKind(section.type);
+  const kind = section.type === "DEDICATION" ? "dedication" : editorialMatterKind(section.type);
   return kind
-    ? editorialGalleryHref(bookId, kind, section.id)
+    ? `/books/${bookId}/partes?tipo=${kind}&id=${encodeURIComponent(section.id)}`
     : `/books/${bookId}/sections/${section.id}`;
 }

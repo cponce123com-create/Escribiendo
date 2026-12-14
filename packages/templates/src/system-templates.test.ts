@@ -60,6 +60,7 @@ describe("geometría predeterminada de las plantillas", () => {
       hyphenation: true,
     });
     expect(template.config.folioPosition).toBe("bottomCenter");
+    expect(template.config.serifFace).toBe("garamond");
 
     const pages = paginate(
       [

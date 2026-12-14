@@ -50,6 +50,7 @@ export interface PdfFontSet {
 const FAMILIES: PdfFontFamily[] = ["serif", "sans-serif", "monospace"];
 const STYLES: PdfFont[] = ["regular", "bold", "italic", "boldItalic"];
 
+let garamondCache: Promise<PdfFontSet | null> | null = null;
 let cache: Promise<PdfFontSet | null> | null = null;
 
 function candidateDirectories(): string[] {
@@ -75,7 +76,7 @@ async function resolveDirectory(): Promise<string | null> {
   return null;
 }
 
-async function loadPdfFontSet(): Promise<PdfFontSet | null> {
+async function loadPdfFontSet(garamond = false): Promise<PdfFontSet | null> {
   const directory = await resolveDirectory();
 
   if (!directory) {
@@ -88,9 +89,18 @@ async function loadPdfFontSet(): Promise<PdfFontSet | null> {
   try {
     for (const family of FAMILIES) {
       for (const style of STYLES) {
-        const file = FILES[family][style];
+        const useGaramond = garamond && family === "serif";
+        const file = useGaramond
+          ? FILES.serif[style].replace("LiberationSerif", "CormorantGaramond")
+          : FILES[family][style];
         const data = new Uint8Array(
-          await readFile(path.join(/* turbopackIgnore: true */ directory, file)),
+          await readFile(
+            path.join(
+              /* turbopackIgnore: true */ directory,
+              useGaramond ? "../garamond" : ".",
+              file,
+            ),
+          ),
         );
         const name = file.replace(/\.ttf$/u, "");
 
@@ -135,7 +145,8 @@ async function loadPdfFontSet(): Promise<PdfFontSet | null> {
 }
 
 /** Devuelve las fuentes una sola vez por proceso. */
-export function loadPdfFonts(): Promise<PdfFontSet | null> {
+export function loadPdfFonts(garamond = false): Promise<PdfFontSet | null> {
+  if (garamond) return (garamondCache ??= loadPdfFontSet(true));
   cache ??= loadPdfFontSet();
 
   return cache;

@@ -24,7 +24,7 @@ import {
 const PX_PER_MM = 96 / 25.4;
 
 const FAMILIAS: Record<string, string> = {
-  serif: '"Liberation Serif"',
+  serif: 'var(--preview-serif, "Liberation Serif")',
   "sans-serif": '"Liberation Sans"',
   monospace: '"Liberation Mono"',
 };

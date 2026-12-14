@@ -98,3 +98,25 @@ it("separa página legal, portadilla, dedicatoria y nota final sin convertir el 
     "ABOUT_AUTHOR",
   ]);
 });
+it("intercala imágenes por posición sin generar párrafos ni alterar el texto", () => {
+  const graphic = {
+    src: "data:image/jpeg;base64,/9j/AA==",
+    widthPx: 220,
+    heightPx: 150,
+    widthPercent: 80,
+    y: 470,
+  };
+  const { blocks } = pdfImportBlocks([
+    { height: 800, items: [line("Antes", 600), line("Después", 300)], graphics: [graphic] },
+  ]);
+  expect(blocks.map((b) => b.node?.type ?? b.text)).toEqual(["Antes", "image", "Después"]);
+  const section = detectImportSections(blocks, "Obra")[0]!;
+  expect(section.paragraphs).toEqual(["Antes", "Después"]);
+  expect(section.content.content[1]?.attrs?.src).toBe(graphic.src);
+});
+it("conserva el interlineado amplio medido en varios renglones", () => {
+  const { blocks } = pdfImportBlocks([
+    { height: 800, items: [600, 586, 572, 558].map((y) => line("Una frase", y)) },
+  ]);
+  expect(blocks[0]?.node?.attrs?.pdfLineHeight).toBe(1.27);
+});

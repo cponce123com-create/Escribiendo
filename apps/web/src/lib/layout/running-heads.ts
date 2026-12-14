@@ -13,6 +13,7 @@ export type RunningHeadTemplate = Pick<EditorialTemplateConfig, "runningHead"> &
   Partial<
     Pick<
       EditorialTemplateConfig,
+      | "serifFace"
       | "folioPosition"
       | "showPageNumbers"
       | "pageNumbering"
@@ -102,18 +103,20 @@ export function resolvePageDecorations(
     const folioLabel = page.folioLabel ?? formatPageNumber(page.folio, numbering);
     const config = template?.marginBoxes ?? derivedConfig(template, page, showNumbers);
 
-    const marginBoxes = resolveMarginBoxes(
-      config,
-      {
-        bookTitle: options.bookTitle,
-        author: options.author ?? "",
-        chapterTitle,
-        sectionTitle: chapterTitle,
-        folioLabel,
-        pageCount,
-      },
-      { side: page.side, first: index === 0, blank: page.blank },
-    );
+    const marginBoxes = page.hideFolio
+      ? []
+      : resolveMarginBoxes(
+          config,
+          {
+            bookTitle: options.bookTitle,
+            author: options.author ?? "",
+            chapterTitle,
+            sectionTitle: chapterTitle,
+            folioLabel,
+            pageCount,
+          },
+          { side: page.side, first: index === 0, blank: page.blank },
+        );
 
     return {
       ...page,

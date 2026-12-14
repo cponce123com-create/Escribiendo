@@ -1,6 +1,6 @@
 import "server-only";
-import type { PDFDocumentProxy } from "pdfjs-dist";
-import { readPdfCover, type ImportedCover } from "./pdf-cover";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import { readInteriorGraphics, readPdfCover, type ImportedCover } from "./pdf-cover";
 import type { TiptapDocument, TiptapNode, TiptapMark } from "@escribiendo/book-schema";
 import { esEnlaceSeguro } from "@escribiendo/shared";
 import { detectImportSections, type ImportTextBlock } from "./import-detection";
@@ -663,6 +663,7 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
     }
 
     const pages: PdfImportPage[] = [];
+    const budget = { bytes: 3 * 1024 * 1024, count: 40 };
     let textBytes = 0;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
@@ -670,8 +671,22 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
       for (const item of content.items) textBytes += Buffer.byteLength(item.str ?? "", "utf8");
       if (textBytes > MAX_IMPORT_TEXT_BYTES)
         throw new BookImportError("El texto extraído del PDF supera el límite seguro de 8 MB.");
-      pages.push({ height: page.getViewport({ scale: 1 }).height, items: content.items });
+      const graphics =
+        pageNumber === 1 && !content.items.some((i) => i.str?.trim())
+          ? []
+          : await readInteriorGraphics(
+              pdf as unknown as PDFDocumentProxy,
+              pageNumber,
+              pdfjs.OPS,
+              budget,
+            ).catch(() => []);
+      if (pageNumber > 1) (page as unknown as PDFPageProxy).cleanup();
+      pages.push({ graphics, height: page.getViewport({ scale: 1 }).height, items: content.items });
     }
+    if (!pages.some((page) => page.items.some((item) => item.str?.trim())))
+      throw new BookImportError(
+        "No encontré texto legible en el archivo. Si es un PDF escaneado, conviértelo primero mediante OCR.",
+      );
     const { blocks, removed, joined } = pdfImportBlocks(pages);
     const cover =
       pdf.numPages > 1 && !pages[0]?.items.some((i) => i.str?.trim()) && blocks.length
@@ -699,6 +714,9 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
     for (const section of sections) {
       if (
         section.type === "TITLE_PAGE" &&
+        !section.content?.content?.some(
+          (n) => n.type === "image" && Number(n.attrs?.widthPercent) >= 65,
+        ) &&
         !section.paragraphs.some((p) => p.toLowerCase() === title.toLowerCase())
       ) {
         section.paragraphs.unshift(title);
@@ -713,7 +731,7 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
       format: "pdf",
       ...(cover ? { cover } : {}),
       warnings: [
-        "Revisa los cortes de párrafo y los títulos. Las imágenes interiores no se trasladan.",
+        `Gráficos interiores recuperados: ${40 - budget.count}. Revisa las imágenes, los cortes de párrafo y los títulos.`,
         ...(joined
           ? [
               `Se unieron ${joined} palabras partidas al final de línea. Revisa los compuestos con guion.`,

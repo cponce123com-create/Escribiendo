@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, OPS } from "pdfjs-dist";
 export interface ImportedCover {
   url: string;
   width: number;
@@ -52,4 +52,102 @@ export async function readPdfCover(
   } finally {
     factory.destroy(surface);
   }
+}
+
+/** Extrae las imágenes independientes en el orden de lectura. No convierte
+ * páginas completas en ilustraciones ni vuelve a descargar recursos. */
+export async function readInteriorGraphics(
+  pdf: PDFDocumentProxy,
+  pageNumber: number,
+  ops: typeof OPS,
+  budget: { bytes: number; count: number },
+) {
+  const page = await pdf.getPage(pageNumber);
+  const graphics: {
+    y: number;
+    src: string;
+    widthPx: number;
+    heightPx: number;
+    widthPercent: number;
+  }[] = [];
+  if (page.rotate || !budget.count || budget.bytes < 1024) return graphics;
+  const view = page.getViewport({ scale: 1 });
+  const list = await page.getOperatorList();
+  let m = [1, 0, 0, 1, 0, 0];
+  const stack: number[][] = [];
+  const factory = pdf.canvasFactory as {
+    create: (
+      w: number,
+      h: number,
+    ) => { canvas: HTMLCanvasElement & { toBuffer: (format: string, quality: number) => Buffer } };
+    destroy: (s: object) => void;
+  };
+  let attempts = 0;
+  for (const [i, op] of list.fnArray.entries()) {
+    if (!budget.count || attempts >= 12) break;
+    if (op === ops.save) stack.push(m);
+    if (op === ops.restore) m = stack.pop() ?? [1, 0, 0, 1, 0, 0];
+    if (op === ops.transform) {
+      const [a, b, c, d, x, y] = list.argsArray[i];
+      const [A, B, C, D, X, Y] = m as [number, number, number, number, number, number];
+      m = [
+        A * a + C * b,
+        B * a + D * b,
+        A * c + C * d,
+        B * c + D * d,
+        A * x + C * y + X,
+        B * x + D * y + Y,
+      ];
+    }
+    if (op !== ops.paintImageXObject) continue;
+    const [w, b, c, h, x, y] = m as [number, number, number, number, number, number];
+    if (b || c || !(w >= 20 && h >= 20 && w <= view.width && h < view.height * 0.94)) continue;
+    const scale = Math.min(2.5, 1100 / Math.max(w, h), list.argsArray[i][1] / w);
+    const widthPx = Math.round(w * scale),
+      heightPx = Math.round(h * scale);
+    if (!(widthPx >= 24 && heightPx >= 24)) continue;
+    const viewport = page.getViewport({ scale });
+    const [left, top] = viewport.convertToViewportPoint(x, y + h);
+    if (
+      left === undefined ||
+      top === undefined ||
+      left < 0 ||
+      top < 0 ||
+      left + widthPx > viewport.width + 1 ||
+      top + heightPx > viewport.height + 1
+    )
+      continue;
+    attempts++;
+    const surface = factory.create(widthPx, heightPx);
+    try {
+      await page.render({
+        canvas: surface.canvas,
+        viewport,
+        transform: [1, 0, 0, 1, -left, -top],
+        // El rectángulo puede contener texto superpuesto. Solo pintar este XObject.
+        operationsFilter: (j: number) =>
+          j === i ||
+          [ops.save, ops.restore, ops.transform, ops.dependency].some(
+            (op) => op === list.fnArray[j],
+          ),
+      }).promise;
+      for (const quality of [92, 75, 55]) {
+        const data = surface.canvas.toBuffer("image/jpeg", quality);
+        if (data.length > Math.min(144 * 1024, budget.bytes)) continue;
+        budget.bytes -= data.length;
+        budget.count--;
+        graphics.push({
+          y: y + h / 2,
+          src: "data:image/jpeg;base64," + data.toString("base64"),
+          widthPx,
+          heightPx,
+          widthPercent: Math.min(100, Math.round((132 * w) / view.width)),
+        });
+        break;
+      }
+    } finally {
+      factory.destroy(surface);
+    }
+  }
+  return graphics.sort((a, b) => b.y - a.y);
 }
