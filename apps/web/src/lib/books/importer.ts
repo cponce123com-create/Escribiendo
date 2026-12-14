@@ -681,26 +681,37 @@ async function parsePdf(
     const proxy = pdf as unknown as PDFDocumentProxy;
     const budget = { bytes: 3 * 1024 * 1024, count: 40 };
     let textBytes = 0;
+    let hasText = false;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       for (const item of content.items) textBytes += Buffer.byteLength(item.str ?? "", "utf8");
       if (textBytes > MAX_IMPORT_TEXT_BYTES)
         throw new BookImportError("El texto extraído del PDF supera el límite seguro de 8 MB.");
-      const graphics =
-        pageNumber === 1 && !content.items.some((i) => i.str?.trim())
-          ? []
-          : await readInteriorGraphics(
-              pdf as unknown as PDFDocumentProxy,
-              pageNumber,
-              pdfjs.OPS,
-              budget,
-              pageNumber <= 6
-                ? content.items
-                    .filter((item) => item.str?.trim())
-                    .map((item) => item.transform?.[5] ?? 0)
-                : [],
-            ).catch(() => []);
+      // Un escaneo completo solo necesita decodificar las imágenes durante el OCR.
+      // Al encontrar texto, recuperar también las láminas anteriores, salvo la cubierta.
+      if (!hasText && content.items.some((item) => item.str?.trim())) {
+        hasText = true;
+        for (let i = 2; i < pageNumber && budget.count && budget.bytes >= 1024; i++) {
+          pages[i - 1]!.graphics = await readInteriorGraphics(proxy, i, pdfjs.OPS, budget).catch(
+            () => [],
+          );
+          (await proxy.getPage(i)).cleanup();
+        }
+      }
+      const graphics = hasText
+        ? await readInteriorGraphics(
+            proxy,
+            pageNumber,
+            pdfjs.OPS,
+            budget,
+            pageNumber <= 6
+              ? content.items
+                  .filter((item) => item.str?.trim())
+                  .map((item) => item.transform?.[5] ?? 0)
+              : [],
+          ).catch(() => [])
+        : [];
       const objects = (page as unknown as PDFPageProxy).commonObjs;
       const names = new Map<string, string>();
       for (const item of content.items) {
@@ -722,7 +733,7 @@ async function parsePdf(
       const { height, width } = page.getViewport({ scale: 1 });
       pages.push({ graphics, height, width, items: content.items });
     }
-    const scan = !pages.some((page) => page.items.some((i) => i.str?.trim()));
+    const scan = !hasText;
     if (scan && options.ocr && pdfOcrLanguage()) {
       if (pdf.numPages > 12)
         throw new BookImportError(

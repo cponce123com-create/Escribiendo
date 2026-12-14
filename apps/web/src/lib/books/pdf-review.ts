@@ -56,12 +56,17 @@ export async function recognizePage(pdf: PDFDocumentProxy, number: number) {
   recognizing = true;
   try {
     const spanish = lang === "spa";
-    const { data, width, height } = await renderPage(pdf, number, 1800, (canvas, width, height) => {
-      const data = spanish
-        ? Buffer.from(canvas.getContext("2d")!.getImageData(0, 0, width, height).data.buffer)
-        : canvas.toBuffer("image/jpeg", 90);
-      return { data, width, height };
-    });
+    const { data, width, height } = await renderPage(
+      pdf,
+      number,
+      spanish ? 1600 : 1800,
+      (canvas, width, height) => {
+        const data = spanish
+          ? Buffer.from(canvas.getContext("2d")!.getImageData(0, 0, width, height).data.buffer)
+          : canvas.toBuffer("image/jpeg", 90);
+        return { data, width, height };
+      },
+    );
     const web =
       path.basename(process.cwd()) === "web"
         ? process.cwd()
@@ -71,13 +76,26 @@ export async function recognizePage(pdf: PDFDocumentProxy, number: number) {
       const child = execFile(
         spanish ? process.execPath : "tesseract",
         spanish
-          ? ["--max-old-space-size=64", script, String(width), String(height)]
+          ? [
+              "--max-old-space-size=64",
+              "--max-semi-space-size=1",
+              "--v8-pool-size=1",
+              script,
+              String(width),
+              String(height),
+            ]
           : ["stdin", "stdout", "-l", lang],
         {
           timeout: 12000,
           killSignal: "SIGKILL",
           maxBuffer: 256 * 1024,
-          env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH, OMP_THREAD_LIMIT: "1" },
+          env: {
+            NODE_ENV: process.env.NODE_ENV,
+            PATH: process.env.PATH,
+            OMP_THREAD_LIMIT: "1",
+            UV_THREADPOOL_SIZE: "1",
+            MALLOC_ARENA_MAX: "2",
+          },
         },
         (error, text) => (error ? reject(error) : resolve(text.trim())),
       );

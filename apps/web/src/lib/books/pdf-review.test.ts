@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { buildPdf, type PdfDocument } from "@escribiendo/export-engine";
 import { parseBookImport } from "./importer";
 import { raster } from "./pdf-review";
-import { titleBounds } from "./pdf-cover";
+import * as pdfCover from "./pdf-cover";
 vi.mock("server-only", () => ({}));
 afterEach(() => vi.unstubAllEnvs());
 const bytes = (pages: PdfDocument["pages"]) => {
@@ -11,14 +11,14 @@ const bytes = (pages: PdfDocument["pages"]) => {
 };
 it("solo corta el blanco del rótulo, sin recortar trazos", () => {
   const data = new Uint8ClampedArray(4 * 100 * 70).fill(255);
-  expect(titleBounds(data, 100, 70)).toBeNull();
+  expect(pdfCover.titleBounds(data, 100, 70)).toBeNull();
   data[4 * 100 * 30] = 0;
   data[4 * 100 * 42 + 2] = 0;
-  const crop = titleBounds(data, 100, 70);
+  const crop = pdfCover.titleBounds(data, 100, 70);
   expect(crop?.top).toBeLessThan(30);
   expect(crop!.top + crop!.height).toBeGreaterThan(42);
   data[0] = 0;
-  expect(titleBounds(data, 100, 70)).toBeNull();
+  expect(pdfCover.titleBounds(data, 100, 70)).toBeNull();
 });
 it("procesa un escaneo sin conexión con el modelo español solo al marcar OCR", async () => {
   vi.stubEnv("PDF_OCR_LANGUAGE", "spa");
@@ -67,8 +67,28 @@ it("procesa un escaneo sin conexión con el modelo español solo al marcar OCR",
 }, 25000);
 it("no inicia el reconocimiento de más de 12 páginas", async () => {
   vi.stubEnv("PDF_OCR_LANGUAGE", "spa");
+  using graphics = vi.spyOn(pdfCover, "readInteriorGraphics");
   const input = bytes(
     Array.from({ length: 13 }, () => ({ widthMm: 148, heightMm: 210, runs: [] })),
   );
   await expect(parseBookImport("largo.pdf", input, { ocr: true })).rejects.toThrow("12 páginas");
+  expect(graphics).not.toHaveBeenCalled();
+});
+it("busca ilustraciones en la página previa al primer texto sin confundirla con la cubierta", async () => {
+  vi.stubEnv("PDF_OCR_LANGUAGE", "spa");
+  using graphics = vi.spyOn(pdfCover, "readInteriorGraphics");
+  const page = { widthMm: 148, heightMm: 210, runs: [] };
+  const input = bytes([
+    page,
+    page,
+    {
+      ...page,
+      runs: [
+        { text: "El camino empieza aquí.", font: "regular", sizePt: 12, xMm: 14, baselineMm: 50 },
+      ],
+    },
+  ]);
+  const result = await parseBookImport("mixto.pdf", input, { ocr: true });
+  expect(graphics.mock.calls.map((args) => args[1])).toEqual([2, 3]);
+  expect(result.sections.flatMap((s) => s.paragraphs)).toContain("El camino empieza aquí.");
 });

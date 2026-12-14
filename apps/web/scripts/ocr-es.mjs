@@ -23,6 +23,8 @@ const engine = await createOCREngine({ wasmBinary: await loadWasmBinary() });
 try {
   engine.loadModel(gunzipSync(await readFile(model)));
   engine.loadImage({ data, width, height });
+  // Tesseract ya copió los píxeles al módulo WASM. Liberar el RGBA antes del reconocimiento.
+  data.buffer.transfer(0);
   process.stdout.write(engine.getText());
 } finally {
   engine.destroy();
