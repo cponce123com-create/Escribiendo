@@ -296,7 +296,7 @@ export function EditionSelector({
       <input type="hidden" name="bookId" value={bookId} />
       <input type="hidden" name="chapterOverrides" value={JSON.stringify(choice.overrides)} />
       <fieldset disabled={!ready || pending || syncing} className="min-w-0 space-y-4">
-        <div className="studio-settings min-w-0 space-y-3">
+        <div className="edition-settings min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="eyebrow">Diseño</strong>
             <div className="flex gap-3 text-sm text-accent">
@@ -385,6 +385,46 @@ export function EditionSelector({
               {source.usedBy > 1 && `(perfil compartido por ${source.usedBy} ediciones)`}
             </label>
           )}
+          <button className="btn btn-primary min-h-11 w-full" type="submit">
+            {pending ? "Guardando…" : "Aplicar plantilla"}
+          </button>
+          <div className={draft || profileId ? "grid gap-2 sm:grid-cols-2" : "grid"}>
+            {draft ? (
+              <>
+                <button className="btn btn-secondary" name="next" value="preview">
+                  Guardar y previsualizar
+                </button>
+                <button className="btn btn-secondary" name="next" value="export">
+                  Guardar y exportar
+                </button>
+              </>
+            ) : (
+              <>
+                {profileId && (
+                  <Link className="btn btn-secondary" href={`/books/${bookId}/preview`}>
+                    Ver la vista previa paginada
+                  </Link>
+                )}
+                <Link className="btn btn-secondary" href={`/books/${bookId}/export`}>
+                  Siguiente: exportar →
+                </Link>
+              </>
+            )}
+          </div>
+          {draft && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p role="status">
+                {local
+                  ? "Borrador guardado en este dispositivo."
+                  : "No se pudo guardar el borrador local."}{" "}
+                Aplica los cambios o continúa a Vista previa para guardarlos.
+              </p>
+              <button type="button" className="underline" onClick={clear}>
+                Descartar cambios
+              </button>
+            </div>
+          )}
+          {(!draft || state.status === "error") && <FormMessage state={state} />}
           <div className="flex flex-wrap gap-3 text-sm">
             <button type="button" className="underline" onClick={() => remember(choice)}>
               Guardar favorita
@@ -572,34 +612,36 @@ export function EditionSelector({
                   onClick={() => chooseStyle(t.id)}
                   className={`min-w-0 rounded-lg border p-3 transition-colors motion-reduce:transition-none ${t.id === template.id ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="mx-auto mb-2 block max-w-28 h-36 overflow-hidden rounded-sm bg-white p-2 text-black shadow-sm"
-                  >
+                  {ready && (
                     <span
-                      className="block"
-                      style={{
-                        fontFamily: t.garamond ? "Cormorant Garamond" : t.heading.fontFamily,
-                        textAlign: t.heading.alignment,
-                        fontSize: t.heading.fontSizePt * 0.7,
-                        fontWeight: t.heading.fontFamily === "sans-serif" ? 600 : 400,
-                      }}
+                      aria-hidden="true"
+                      className="mx-auto mb-2 block max-w-28 h-36 overflow-hidden rounded-sm bg-white p-2 text-black shadow-sm"
                     >
-                      {sample?.title ?? "Capítulo I"}
+                      <span
+                        className="block"
+                        style={{
+                          fontFamily: t.garamond ? "Cormorant Garamond" : t.heading.fontFamily,
+                          textAlign: t.heading.alignment,
+                          fontSize: t.heading.fontSizePt * 0.7,
+                          fontWeight: t.heading.fontFamily === "sans-serif" ? 600 : 400,
+                        }}
+                      >
+                        {sample?.title ?? "Capítulo I"}
+                      </span>
+                      <span
+                        className="mt-1 block"
+                        style={{
+                          fontFamily: t.garamond ? "Cormorant Garamond" : t.body.fontFamily,
+                          lineHeight: t.body.lineHeight,
+                          textAlign: t.body.alignment,
+                          fontSize: t.body.fontSizePt * 0.87,
+                        }}
+                      >
+                        {sample?.text.slice(0, 175) ??
+                          "La tarde caía sobre el valle. Las luces del pueblo se encendían."}
+                      </span>
                     </span>
-                    <span
-                      className="mt-1 block"
-                      style={{
-                        fontFamily: t.garamond ? "Cormorant Garamond" : t.body.fontFamily,
-                        lineHeight: t.body.lineHeight,
-                        textAlign: t.body.alignment,
-                        fontSize: t.body.fontSizePt * 0.87,
-                      }}
-                    >
-                      {sample?.text.slice(0, 175) ??
-                        "La tarde caía sobre el valle. Las luces del pueblo se encendían."}
-                    </span>
-                  </span>
+                  )}
                   <span className="text-sm">{t.name}</span>
                   <span aria-hidden="true" className="mt-1 block text-xs text-ink-muted">
                     {t.body.fontSizePt} pt · {t.body.lineHeight}
@@ -608,47 +650,6 @@ export function EditionSelector({
               ))}
             </div>
           </details>
-
-          {draft && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <p role="status">
-                {local
-                  ? "Borrador guardado en este dispositivo."
-                  : "No se pudo guardar el borrador local."}{" "}
-                Aplica los cambios o continúa a Vista previa para guardarlos.
-              </p>
-              <button type="button" className="underline" onClick={clear}>
-                Descartar cambios
-              </button>
-            </div>
-          )}
-          {(!draft || state.status === "error") && <FormMessage state={state} />}
-          <button className="btn btn-primary min-h-11 w-full" type="submit">
-            {pending ? "Guardando…" : "Aplicar plantilla"}
-          </button>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {draft ? (
-              <>
-                <button className="btn btn-secondary" name="next" value="preview">
-                  Guardar y previsualizar
-                </button>
-                <button className="btn btn-secondary" name="next" value="export">
-                  Guardar y exportar
-                </button>
-              </>
-            ) : (
-              <>
-                {profileId && (
-                  <Link className="btn btn-secondary" href={`/books/${bookId}/preview`}>
-                    Ver la vista previa paginada
-                  </Link>
-                )}
-                <Link className="btn btn-secondary" href={`/books/${bookId}/export`}>
-                  Siguiente: exportar →
-                </Link>
-              </>
-            )}
-          </div>
         </div>
         <div className="studio-chapters min-w-0 space-y-3">
           <p className="eyebrow">Capítulos · {chapters.length}</p>
@@ -788,37 +789,46 @@ export function EditionSelector({
             </select>
           )}
           <div className="max-h-[67vh] overflow-auto py-5">
-            <div
-              style={{ width: zoom * 100 + "%", maxWidth: (pair ? 870 : 430) * zoom + "px" }}
-              className="mx-auto"
-            >
-              {mode === "compare" && alternate ? (
-                <div className="grid grid-cols-2 gap-3">
-                  {[template, alternate].map((t) => (
-                    <div key={t.id}>
-                      <p className="mb-2 text-center text-xs">{t.name}</p>
-                      <SampleSheet
-                        page={page}
-                        template={t}
-                        chapter={activeChapter}
-                        choice={choice}
-                        sample={sample}
-                        spread={false}
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <SampleSheet
-                  page={page}
-                  template={template}
-                  chapter={activeChapter}
-                  choice={choice}
-                  sample={sample}
-                  spread={mode === "spread"}
-                />
-              )}
-            </div>
+            {/* La política de producción bloquea los atributos de estilo del
+                HTML inicial. Montar la geometría en el cliente, como en el lector. */}
+            {ready ? (
+              <div
+                style={{ width: zoom * 100 + "%", maxWidth: (pair ? 870 : 430) * zoom + "px" }}
+                className="mx-auto"
+              >
+                {mode === "compare" && alternate ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    {[template, alternate].map((t) => (
+                      <div key={t.id}>
+                        <p className="mb-2 text-center text-xs">{t.name}</p>
+                        <SampleSheet
+                          page={page}
+                          template={t}
+                          chapter={activeChapter}
+                          choice={choice}
+                          sample={sample}
+                          spread={false}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <SampleSheet
+                    page={page}
+                    template={template}
+                    chapter={activeChapter}
+                    choice={choice}
+                    sample={sample}
+                    spread={mode === "spread"}
+                  />
+                )}
+              </div>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="mx-auto aspect-[148/210] max-w-[430px] bg-surface"
+              />
+            )}
           </div>
           <p className="text-center text-xs text-ink-soft">
             {loading
@@ -868,8 +878,9 @@ function SampleSheet({
       {(spread ? [0, 1] : [0]).map((i) => (
         <div
           key={i}
-          className="relative flex-1 min-w-0 overflow-hidden bg-[#fffdf7] text-[#25231e] [container-type:inline-size]"
+          className="edition-sheet relative shrink-0 min-w-0 overflow-hidden bg-[#fffdf7] text-[#25231e] [container-type:inline-size]"
           style={{
+            width: spread ? "50%" : "100%",
             aspectRatio: w + "/" + h,
             boxShadow: spread ? "inset " + (i ? 1 : -1) + "px 0 8px #39251018" : undefined,
           }}

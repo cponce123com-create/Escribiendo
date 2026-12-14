@@ -263,6 +263,16 @@ test.describe("Maquetación", () => {
 
     await expect(page.getByRole("heading", { name: "Vista previa paginada" })).toBeVisible();
 
+    // La navegación interna y una carga directa pasan por renderizados distintos.
+    const sheet = page.locator('[aria-label="Página 1"]');
+    await expect(sheet).toBeVisible();
+    const initialSize = await sheet.boundingBox();
+    await page.reload();
+    await expect(sheet).toBeVisible();
+    const reloadedSize = await sheet.boundingBox();
+    expect(reloadedSize?.width).toBeCloseTo(initialSize!.width, 0);
+    expect(reloadedSize?.height).toBeCloseTo(initialSize!.height, 0);
+
     const medida = await page.evaluate(() => {
       const hoja = document.querySelector<HTMLElement>('[aria-label="Página 1"]');
 

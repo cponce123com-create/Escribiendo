@@ -11,6 +11,19 @@ function serverMemoryKb() {
   return Number(server.trim().split(/\s+/)[0]);
 }
 
+// Usar la selección de ProseMirror en cada pestaña y verificar la edición
+// antes de medir la latencia del guardado manual.
+async function replaceManuscript(page: Page, value: string) {
+  const editable = page.locator(
+    '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
+  );
+  await editable.click();
+  await editable.press("ControlOrMeta+a");
+  await page.keyboard.insertText(value);
+  await expect(editable).toHaveText(value);
+  await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "true");
+}
+
 test("guardados confirmados con uno, cinco y diez autores", async ({
   page,
   browser,
@@ -115,15 +128,7 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
               await Promise.all(
                 writers.slice(0, count).map(async (writer) => {
                   const value = `Manuscrito ${randomUUID()}`;
-                  await writer.page
-                    .locator(
-                      '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
-                    )
-                    .fill(value);
-                  await expect(writer.page.locator(".manuscript-editor")).toHaveAttribute(
-                    "data-dirty",
-                    "true",
-                  );
+                  await replaceManuscript(writer.page, value);
                   const before = performance.now();
                   await writer.page.getByRole("button", { name: "Guardar manuscrito" }).click();
                   await expect(writer.page.locator(".manuscript-editor")).toHaveAttribute(
@@ -168,10 +173,7 @@ test("guardados confirmados con uno, cinco y diez autores", async ({
           data: { bookId: shared.id, title: `Capítulo ${index + 1}`, type: "CHAPTER" },
         });
         await editor.goto(`/books/${shared.id}/sections/${section.id}`);
-        await editor
-          .locator('.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]')
-          .fill("Tres palabras guardadas");
-        await expect(editor.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "true");
+        await replaceManuscript(editor, "Tres palabras guardadas");
         await editor.getByRole("button", { name: "Guardar manuscrito" }).click();
         await expect(editor.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
       }),
