@@ -7,7 +7,13 @@ import { flattenSectionTree } from "@/lib/books/section-tree";
 import { canPerform } from "@/lib/books/permissions";
 import { sectionNavigationHref, editorialGalleryHref } from "@/lib/editorial/navigation";
 import { sectionGroup } from "@/lib/books/studio";
-import { partKeys, isPart, partTypes, partLabels } from "@/lib/editorial/simple-parts";
+import {
+  partKeys,
+  isPart,
+  partTypes,
+  partLabels,
+  simpleParagraphs,
+} from "@/lib/editorial/simple-parts";
 import { loadBookMatter } from "@/lib/editorial/book-matter";
 import { PartEditor } from "./editor";
 
@@ -32,12 +38,7 @@ export default async function Parts({
   if (id && !selected) notFound();
   const section = selected ? await getSection(session, bookId, selected.id) : null;
   const nodes = section ? parseTiptapDocument(section.content).content : [];
-  const plain = nodes.every(
-    (n) =>
-      n.type === "paragraph" &&
-      (!n.attrs || Object.values(n.attrs).every((v) => v === null)) &&
-      n.content?.every((t) => t.type === "text" && !t.marks?.length) !== false,
-  );
+  const plain = simpleParagraphs(nodes);
   const lines = nodes.map((n) => n.content?.map((t) => t.text).join("") ?? "");
   const role = session.workspace.role;
   const editable =

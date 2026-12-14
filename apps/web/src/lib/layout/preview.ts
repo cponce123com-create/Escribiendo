@@ -267,6 +267,7 @@ export async function buildPreview(
     back: readonly MatterLayout[],
   ): LayoutBlock[] => {
     blocks = bookToBlocks(sectionsForMatter(sections, matter), {
+      overrides: effectiveTemplate?.config.overrides,
       ornament: effectiveTemplate?.config.ornament,
       preservePdfSpacing: effectiveTemplate?.config.serifFace === "garamond",
       dropCaps,

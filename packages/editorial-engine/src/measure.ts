@@ -1,3 +1,4 @@
+import { balanceParagraph } from "./balance";
 import type { FontFamilyId } from "./typography";
 
 /**
@@ -167,6 +168,7 @@ export interface BreakOptions extends MeasureOptions {
   firstLineIndentMm?: number;
   /** Sangrías específicas por línea, para componer una inicial capitular. */
   lineIndentsMm?: readonly number[];
+  balanced?: boolean;
   hyphenation?: boolean;
 }
 
@@ -210,6 +212,25 @@ function breakParagraph(text: string, options: BreakOptions, lineOffset: number)
   const hyphenation = options.hyphenation ?? false;
   const spaceWidth = measureTextMm(" ", options);
 
+  if (options.balanced) {
+    const plan = balanceParagraph(
+      words,
+      (i, a, b, hyphen) => measureTextMm(words[i]!.slice(a, b) + (hyphen ? "-" : ""), options),
+      (n) =>
+        options.lineWidthMm -
+        (options.lineIndentsMm?.[lineOffset + n] ??
+          (lineOffset + n === 0 ? (options.firstLineIndentMm ?? 0) : 0)),
+      spaceWidth,
+      hyphenation,
+    );
+    if (plan)
+      return plan.map(({ start, offset, end, cut }) => {
+        const pieces = words.slice(start, end);
+        if (offset) pieces[0] = pieces[0]!.slice(offset);
+        if (cut) pieces.push(words[end]!.slice(0, cut) + "-");
+        return { text: pieces.join(" "), overflow: false, hyphenated: !!cut };
+      });
+  }
   let current: string[] = [];
   let currentWidth = 0;
   let isFirstLine = lineOffset === 0;
@@ -264,13 +285,21 @@ function breakParagraph(text: string, options: BreakOptions, lineOffset: number)
           current = [rest];
           currentWidth = restWidth;
         } else {
-          const second = splitWordToFit(rest, availableWidth(), options);
-
-          if (second) {
-            current = [second];
-            currentWidth = measureTextMm(second, options);
-          } else {
-            pushLine([rest], true, false);
+          // Nunca descartar la cola de una palabra con varios separadores.
+          let tail = rest;
+          while (measureTextMm(tail, options) > availableWidth()) {
+            const fragment = splitWordToFit(tail, availableWidth(), options);
+            if (!fragment) {
+              pushLine([tail], true, false);
+              tail = "";
+              break;
+            }
+            pushLine([fragment], false, true);
+            tail = tail.slice(fragment.length);
+          }
+          if (tail) {
+            current = [tail];
+            currentWidth = measureTextMm(tail, options);
           }
         }
 

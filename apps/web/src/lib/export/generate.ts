@@ -323,6 +323,7 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
     };
     const compose = (front: readonly MatterLayout[], back: readonly MatterLayout[]) =>
       bookToBlocks(sectionsForMatter(previewSections, matter), {
+        overrides: input.runningHeadTemplate?.overrides,
         ornament: input.runningHeadTemplate?.ornament,
         preservePdfSpacing: input.runningHeadTemplate?.serifFace === "garamond",
         crossReferences,

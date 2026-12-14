@@ -13,6 +13,15 @@ export function sceneFromSettings(settings: unknown): SceneMark {
 }
 export const chapterSchema = z.enum(["template", "classic", "modern", "compact"]);
 export type ChapterStyle = z.infer<typeof chapterSchema>;
+export const overridesSchema = z
+  .record(z.string().uuid(), chapterSchema)
+  .refine((v) => Object.keys(v).length <= 500);
+export function studioOptions(settings: unknown) {
+  const options = z
+    .object({ balanced: z.boolean().optional(), overrides: overridesSchema.optional() })
+    .safeParse(settings).data;
+  return { balanced: options?.balanced ?? false, overrides: options?.overrides ?? {} };
+}
 export const chapterLabels: Record<ChapterStyle, string> = {
   template: "Según la plantilla",
   classic: "Clásico · centrado",

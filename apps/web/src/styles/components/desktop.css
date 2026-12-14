@@ -118,47 +118,59 @@
     align-items: center;
   }
 }
-@container (min-width:39rem) {
+
+.edition-controls fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "chapters" "sample" "settings";
+  gap: 1rem;
+  align-items: start;
+}
+.edition-controls fieldset > * {
+  margin: 0;
+  min-width: 0;
+}
+.studio-chapters {
+  grid-area: chapters;
+}
+.studio-settings {
+  grid-area: settings;
+}
+.edition-sample {
+  grid-area: sample;
+}
+.studio-list {
+  display: none;
+}
+@container (min-width: 43rem) {
   .edition-controls fieldset {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 1rem 1.5rem;
-    grid-auto-rows: min-content;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 32%);
+    grid-template-areas: "chapters settings" "sample settings";
+    grid-template-rows: auto 1fr;
   }
-  .edition-controls fieldset > * {
-    grid-column: 1;
-    margin: 0;
-    min-width: 0;
-  }
-  .edition-controls fieldset > .edition-sample {
-    grid-column: 2;
-    grid-row: 1 / span 8;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+  .edition-sample {
     position: sticky;
     top: 5rem;
   }
-  .edition-sample svg {
-    max-height: clamp(10rem, 26vh, 17rem);
-  }
-  .edition-sample [aria-live] {
-    font-size: 0.8rem;
-  }
-  .edition-controls fieldset > div:last-child {
-    grid-template-columns: 1fr;
-  }
 }
-@container (min-width:39rem) and (max-width:55rem) {
-  .edition-controls fieldset > div:first-child {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
+@container (min-width: 60rem) {
+  .edition-controls fieldset {
+    grid-template-columns: minmax(10rem, 18%) minmax(0, 1fr) minmax(17rem, 25%);
+    grid-template-areas: "chapters sample settings";
+    grid-template-rows: auto;
   }
-}
-@container (min-width: 55rem) {
-  .edition-controls fieldset > div:last-child {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .studio-list {
+    display: grid;
+    gap: 0.25rem;
+    max-height: 55vh;
+    overflow: auto;
+  }
+  .studio-chapters {
+    position: sticky;
+    top: 5rem;
+  }
+  .studio-chapters .studio-chapter-select {
+    display: none;
   }
 }
 @media (min-width: 64rem) {

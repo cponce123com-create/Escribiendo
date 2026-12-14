@@ -118,6 +118,7 @@ model Workspace {
 }
 
 model EditorialPreference {
+  designs String? @db.Text
   workspaceId String @db.Uuid
   userId String @db.Uuid
   favorite String? @db.Text

@@ -1,6 +1,11 @@
 import { appliedTrim } from "@/lib/layout/trim";
-import { readPreference } from "@/lib/layout/preferences";
-import { ornamentFromSettings, sceneFromSettings, chapterFromSettings } from "@/lib/layout/studio";
+import { layoutChapters, listDesigns, readPreference } from "@/lib/layout/preferences";
+import {
+  studioOptions,
+  ornamentFromSettings,
+  sceneFromSettings,
+  chapterFromSettings,
+} from "@/lib/layout/studio";
 import { EditionTocForm } from "@/components/layout/edition-toc-form";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -45,12 +50,14 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
   // maquetación; la operación es idempotente.
   await ensureSystemTemplates();
 
-  const [profiles, templates, edition, sample, favorite] = await Promise.all([
+  const [profiles, templates, edition, sample, favorite, chapters, designs] = await Promise.all([
     listLayoutProfiles(session),
     listTemplates(session),
     getBookEdition(session, book.id),
     chapterSample(session, book.id),
     readPreference("favorite"),
+    layoutChapters(book.id),
+    listDesigns(),
   ]);
 
   const canManage = canPerform(session.workspace.role, "layout:manage");
@@ -58,7 +65,7 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
   const currentProfile = edition?.profile ?? null;
 
   return (
-    <div className="mx-auto min-w-0 max-w-6xl space-y-5 [overflow-wrap:anywhere]">
+    <div className="mx-auto min-w-0 max-w-[96rem] space-y-5 [overflow-wrap:anywhere]">
       <header className="space-y-3">
         <p className="eyebrow">
           <Link className="underline" href={`/books/${book.id}`}>
@@ -98,6 +105,9 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
           {canManage ? (
             <EditionSelector
               sample={sample}
+              chapters={chapters}
+              designs={designs}
+              options={studioOptions(edition?.settings)}
               bookId={book.id}
               userId={session.user.id}
               accountFavorite={favorite ?? null}

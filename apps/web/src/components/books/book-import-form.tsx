@@ -11,12 +11,14 @@ import {
   type ImportPreview,
   type ImportSectionType,
 } from "@/lib/books/import-types";
-export function BookImportForm() {
+export function BookImportForm({ ocr = false }: { ocr?: boolean }) {
   const [state, formAction] = useActionState(importBookAction, initialLibraryActionState);
   const [busy, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [choices, setChoices] = useState<ImportSectionChoice[]>([]);
+  const [sampleIndex, setSampleIndex] = useState(0);
+  const sample = preview?.pdfReview?.samples[sampleIndex];
   const [error, setError] = useState("");
   function analyze() {
     if (!form.current) return;
@@ -25,6 +27,7 @@ export function BookImportForm() {
       try {
         const result = await analyzeBookImportAction(data);
         if (result.preview) {
+          setSampleIndex(0);
           setPreview(result.preview);
           setChoices(
             result.preview.sections.map((section) => ({
@@ -87,6 +90,18 @@ export function BookImportForm() {
           confirmas. Se importa el texto y formato básico, no una copia idéntica del diseño.
         </p>
       </div>
+      {ocr && (
+        <label className="block text-sm">
+          <input
+            type="checkbox"
+            name="ocr"
+            value="yes"
+            disabled={busy}
+            onChange={() => setPreview(null)}
+          />{" "}
+          Usar OCR local si todo el PDF es un escaneo (hasta 12 páginas)
+        </label>
+      )}
       <button type="button" className="btn btn-secondary" onClick={analyze} disabled={busy}>
         {busy ? "Analizando estructura…" : "Analizar archivo"}
       </button>
@@ -103,6 +118,57 @@ export function BookImportForm() {
             {preview.sections.reduce((sum, section) => sum + section.words, 0).toLocaleString("es")}{" "}
             palabras aproximadas · {preview.format.toUpperCase()}
           </p>
+          {preview.pdfReview && (
+            <div className="rounded-xl bg-accent/5 p-4 text-sm">
+              <p className="font-medium">{preview.pdfReview.geometry}</p>
+              {preview.pdfReview.fonts.length > 0 && (
+                <p className="mt-1 break-words text-ink-soft">
+                  {preview.pdfReview.fonts.join(" · ")}
+                  {preview.pdfReview.fonts.some((f) => /Garamond/iu.test(f))
+                    ? " · Estilo sugerido: Novela (versión moderna)"
+                    : ""}
+                </p>
+              )}
+              {sample && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer font-medium">
+                    Comparar con el PDF original
+                  </summary>
+                  <div className="my-3 flex flex-wrap gap-2">
+                    {preview.pdfReview.samples.map((s, i) => (
+                      <button
+                        type="button"
+                        key={s.page}
+                        aria-pressed={i === sampleIndex}
+                        className={i === sampleIndex ? "btn btn-primary" : "btn btn-secondary"}
+                        onClick={() => setSampleIndex(i)}
+                      >
+                        Página {s.page}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      className="w-full shadow-sm"
+                      src={sample.src}
+                      alt={"Original, página " + sample.page}
+                    />
+                    <div className="min-w-0 break-words">
+                      <p className="eyebrow">Inicio importado</p>
+                      <h3 className="my-3 font-serif text-xl">{choices[sample.section]?.title}</h3>
+                      <p className="whitespace-pre-wrap font-serif text-base">
+                        {preview.sections[sample.section]?.excerpt}
+                      </p>
+                      <a className="underline" href={"#section-title-" + sample.section}>
+                        Revisar sección
+                      </a>
+                    </div>
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
           <ul className="space-y-2">
             {preview.warnings.map((warning, index) => (
               <li key={index} className="alert text-sm">

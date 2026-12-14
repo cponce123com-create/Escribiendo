@@ -1,4 +1,6 @@
 import "server-only";
+import { raster, recognizePage } from "./pdf-review";
+import type { PdfReview } from "./import-types";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { readInteriorGraphics, readPdfCover, type ImportedCover } from "./pdf-cover";
 import type { TiptapDocument, TiptapNode, TiptapMark } from "@escribiendo/book-schema";
@@ -6,7 +8,12 @@ import { esEnlaceSeguro } from "@escribiendo/shared";
 import { detectImportSections, type ImportTextBlock } from "./import-detection";
 import type { ImportSectionType } from "./import-types";
 import { wordImportBlocks } from "./import-word";
-import { pdfImportBlocks, type PdfImportPage, type PdfImportItem } from "./import-pdf-layout";
+import {
+  joinedTitles,
+  pdfImportBlocks,
+  type PdfImportPage,
+  type PdfImportItem,
+} from "./import-pdf-layout";
 import { posix } from "node:path";
 import { XMLParser } from "fast-xml-parser";
 import {
@@ -28,6 +35,7 @@ const MAX_SECTION_TEXT_BYTES = 1_700_000;
 export type ImportFormat = "epub" | "docx" | "pdf";
 
 export interface ImportedSection {
+  sourcePage?: number;
   title: string;
   paragraphs: string[];
   type?: ImportSectionType;
@@ -37,6 +45,7 @@ export interface ImportedSection {
 }
 
 export interface ParsedBookImport {
+  pdfReview?: PdfReview;
   cover?: ImportedCover;
   format: ImportFormat;
   title?: string;
@@ -639,11 +648,16 @@ async function parseDocx(fileName: string, data: Uint8Array): Promise<ParsedBook
   };
 }
 
-async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookImport> {
+async function parsePdf(
+  fileName: string,
+  data: Uint8Array,
+  options: { review?: boolean; ocr?: boolean },
+): Promise<ParsedBookImport> {
   let loadingTask: { promise: Promise<unknown>; destroy: () => Promise<void> } | undefined;
   try {
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     loadingTask = pdfjs.getDocument({
+      fontExtraProperties: true,
       useWorkerFetch: false,
       maxImageSize: 12000000,
       data: new Uint8Array(data),
@@ -653,7 +667,7 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
       numPages: number;
       getPage: (number: number) => Promise<{
         getTextContent: () => Promise<{ items: PdfImportItem[] }>;
-        getViewport: (options: { scale: number }) => { height: number };
+        getViewport: (options: { scale: number }) => { width: number; height: number };
       }>;
       getMetadata: () => Promise<{ info?: { Title?: string; Author?: string } }>;
     };
@@ -663,6 +677,8 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
     }
 
     const pages: PdfImportPage[] = [];
+    const fonts = new Set<string>();
+    const proxy = pdf as unknown as PDFDocumentProxy;
     const budget = { bytes: 3 * 1024 * 1024, count: 40 };
     let textBytes = 0;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
@@ -680,14 +696,57 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
               pdfjs.OPS,
               budget,
             ).catch(() => []);
+      const objects = (page as unknown as PDFPageProxy).commonObjs;
+      const names = new Map<string, string>();
+      for (const item of content.items) {
+        if (!item.fontName || !objects?.has(item.fontName)) continue;
+        let name = names.get(item.fontName);
+        if (!name) {
+          const font = objects.get(item.fontName) as { name?: string };
+          name =
+            typeof font?.name === "string"
+              ? font.name.replace(/^[A-Z]{6}\+/u, "").slice(0, 65)
+              : "";
+          names.set(item.fontName, name);
+          if (name && fonts.size < 6) fonts.add(name);
+        }
+        if (/italic|oblique|cursiv/iu.test(name)) item.italic = true;
+        if (/bold|semibold/iu.test(name)) item.bold = true;
+      }
       if (pageNumber > 1) (page as unknown as PDFPageProxy).cleanup();
-      pages.push({ graphics, height: page.getViewport({ scale: 1 }).height, items: content.items });
+      const { height, width } = page.getViewport({ scale: 1 });
+      pages.push({ graphics, height, width, items: content.items });
     }
-    if (!pages.some((page) => page.items.some((item) => item.str?.trim())))
+    const scan = !pages.some((page) => page.items.some((i) => i.str?.trim()));
+    if (scan && options.ocr && /^(spa|eng)$/u.test(process.env.PDF_OCR_LANGUAGE ?? "")) {
+      if (pdf.numPages > 12)
+        throw new BookImportError(
+          "El OCR local admite hasta 12 páginas por archivo. Divide el escaneo antes de repetir.",
+        );
+      const blocks: ImportTextBlock[] = [];
+      try {
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const text = await recognizePage(await raster(proxy, i, 1800));
+          for (const part of text.split(/\n\s*\n/gu))
+            if (part.trim()) blocks.push({ text: part.replace(/\n/gu, " ").trim(), sourcePage: i });
+        }
+      } catch {
+        throw new BookImportError(
+          "No se pudo ejecutar el OCR local. Revisa Tesseract y el idioma instalado.",
+        );
+      }
+      return {
+        format: "pdf",
+        title: filenameTitle(fileName),
+        warnings: ["Texto reconocido por OCR. Revisa nombres, números y párrafos."],
+        sections: validateSections(splitBlocksIntoSections(blocks, "Manuscrito")),
+      };
+    }
+    if (scan)
       throw new BookImportError(
         "No encontré texto legible en el archivo. Si es un PDF escaneado, conviértelo primero mediante OCR.",
       );
-    const { blocks, removed, joined } = pdfImportBlocks(pages);
+    const { blocks, removed, joined, columns } = pdfImportBlocks(pages);
     const cover =
       pdf.numPages > 1 && !pages[0]?.items.some((i) => i.str?.trim()) && blocks.length
         ? await readPdfCover(
@@ -727,10 +786,87 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
       }
     }
 
+    const clean = validateSections(sections);
+    const samples: PdfReview["samples"] = [];
+    if (options.review) {
+      for (const type of ["CHAPTER", "COPYRIGHT", "PROLOGUE", "DEDICATION"]) {
+        const section = clean.findIndex((s) => s.type === type && s.sourcePage);
+        const number = clean[section]?.sourcePage;
+        if (!number || samples.length >= 3) continue;
+        const image = await raster(proxy, number, 760).catch(() => null);
+        if (image && image.length < 160000)
+          samples.push({
+            section,
+            page: number,
+            src: "data:image/jpeg;base64," + image.toString("base64"),
+          });
+      }
+    }
+    const typical = pages[Math.floor(pages.length / 2)]!;
+    const mm = (n: number) => Math.round((n * 25.4) / 72);
+    const body = pages
+      .flatMap((page) => {
+        const items = page.items.filter(
+          (item) =>
+            item.str?.trim() &&
+            item.transform &&
+            item.transform[5]! > page.height * 0.09 &&
+            item.transform[5]! < page.height * 0.91,
+        );
+        if (items.length < 10) return [];
+        let left = Infinity,
+          right = 0;
+        for (const item of items) {
+          const x = item.transform![4]!;
+          left = Math.min(left, x);
+          right = Math.max(right, x + (item.width ?? 0));
+        }
+        return [right - left];
+      })
+      .sort((a, b) => a - b);
+    const box = body[Math.floor(body.length / 2)];
+    const suspicious = joinedTitles(clean);
+    const empty = clean.filter(
+      (s) =>
+        ["CHAPTER", "PROLOGUE", "EPILOGUE"].includes(s.type ?? "") &&
+        !s.paragraphs.length &&
+        !s.content?.content?.some((n) => n.type === "image"),
+    );
     return {
+      ...(options.review
+        ? {
+            pdfReview: {
+              geometry: [
+                pdf.numPages + " páginas",
+                mm(typical.width ?? 0) + " × " + mm(typical.height) + " mm",
+                ...(box ? ["Texto ≈ " + mm(box) + " mm"] : []),
+              ].join(" · "),
+              fonts: [...fonts],
+              samples,
+            },
+          }
+        : {}),
       format: "pdf",
       ...(cover ? { cover } : {}),
       warnings: [
+        ...(suspicious.length
+          ? [
+              "Revisa los títulos que parecen unidos a otra cabecera: " +
+                suspicious.slice(0, 3).join(" · "),
+            ]
+          : []),
+        ...(columns
+          ? ["Lectura a dos columnas en " + columns + " páginas. Comprueba su orden."]
+          : []),
+        ...(empty.length
+          ? [
+              "Sin cuerpo de texto en el PDF: " +
+                empty
+                  .slice(0, 4)
+                  .map((s) => s.title)
+                  .join(" · "),
+            ]
+          : []),
         `Gráficos interiores recuperados: ${40 - budget.count}. Revisa las imágenes, los cortes de párrafo y los títulos.`,
         ...(joined
           ? [
@@ -748,7 +884,7 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
       ],
       title,
       ...(author ? { authorName: author } : {}),
-      sections: validateSections(sections),
+      sections: clean,
     };
   } catch (error) {
     if (error instanceof BookImportError) throw error;
@@ -763,6 +899,7 @@ async function parsePdf(fileName: string, data: Uint8Array): Promise<ParsedBookI
 export async function parseBookImport(
   fileName: string,
   data: Uint8Array,
+  options: { review?: boolean; ocr?: boolean } = {},
 ): Promise<ParsedBookImport> {
   if (data.byteLength === 0) throw new BookImportError("El archivo está vacío.");
   if (data.byteLength > MAX_IMPORT_FILE_BYTES) {
@@ -778,7 +915,7 @@ export async function parseBookImport(
     if (Buffer.from(data.subarray(0, 5)).toString("ascii") !== "%PDF-") {
       throw new BookImportError("El archivo no parece ser un PDF válido.");
     }
-    const parsed = await parsePdf(fileName, data);
+    const parsed = await parsePdf(fileName, data, options);
     return finalizeImport(parsed);
   }
 

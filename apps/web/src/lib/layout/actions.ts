@@ -14,7 +14,7 @@ import type { ActionState } from "@/lib/action-state";
 import { assertCanPerform } from "@/lib/books/permissions";
 import { ensureTemplateProfile, getTemplate } from "@/lib/layout/profiles";
 import { validateLayoutGeometry } from "@escribiendo/editorial-engine";
-import { ornamentSchema, sceneSchema, chapterSchema } from "./studio";
+import { overridesSchema, ornamentSchema, sceneSchema, chapterSchema } from "./studio";
 import { trimPage } from "./trim";
 import { editionDecorationSchema } from "./decoration";
 
@@ -525,6 +525,14 @@ export async function updateEditionAction(
   const page = trimPage(template.page, size);
   if (!page && !selected.success) return errorState("Elige un tamaño de página válido.");
 
+  let overrides: unknown;
+  try {
+    overrides = JSON.parse(formValue(formData, "chapterOverrides") || "{}");
+  } catch {
+    return errorState("Revisa los estilos de capítulo.");
+  }
+  const styles = overridesSchema.safeParse(overrides);
+  if (!styles.success) return errorState("Revisa los estilos de capítulo.");
   const ornament = ornamentSchema.safeParse(formValue(formData, "ornament") || "none");
   if (!ornament.success) return errorState("Elige un adorno válido.");
   const mark = sceneSchema.safeParse(formValue(formData, "sceneMark") || "* * *");
@@ -593,6 +601,8 @@ export async function updateEditionAction(
         const data = {
           settings: {
             ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
+            balanced: formValue(formData, "balance") === "yes",
+            overrides: styles.data,
             ornament: ornament.data,
             sceneMark: mark.data,
             chapterStyle: chapter.data,

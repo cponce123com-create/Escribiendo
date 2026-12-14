@@ -1,3 +1,4 @@
+import { chapterHeading, type ChapterStyle } from "./studio";
 import {
   CHAPTER_LIKE_SECTION_TYPES,
   parseTiptapDocument,
@@ -80,6 +81,7 @@ export interface MatterLayout {
 }
 
 export interface BookBlocksOptions {
+  overrides?: Record<string, ChapterStyle> | undefined;
   ornament?: LayoutBlock["ornament"];
   preservePdfSpacing?: boolean;
   /** Compone la inicial capitular del primer párrafo de cada capítulo. */
@@ -475,7 +477,16 @@ export function bookToBlocks(
       : null;
 
     if (titleBlock) {
+      const custom = section.type === "CHAPTER" ? options.overrides?.[section.id] : undefined;
       blocks.push({
+        ...(custom && custom !== "template"
+          ? {
+              styleOverride: chapterHeading(
+                { fontFamily: "serif", fontSizePt: 22, alignment: "center", spaceAfterPt: 24 },
+                custom,
+              ),
+            }
+          : {}),
         ...titleBlock,
         ...(section.type === "CHAPTER" && options.ornament && options.ornament !== "none"
           ? { ornament: options.ornament }

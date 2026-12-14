@@ -1,6 +1,8 @@
 import type { TiptapDocument, TiptapNode } from "@escribiendo/book-schema";
 import type { ImportSectionType } from "./import-types";
 export interface ImportTextBlock {
+  literal?: boolean;
+  sourcePage?: number;
   text: string;
   heading?: boolean;
   boundary?: boolean;
@@ -9,6 +11,7 @@ export interface ImportTextBlock {
   sectionType?: ImportSectionType;
 }
 export interface DetectedImportSection {
+  sourcePage?: number;
   title: string;
   paragraphs: string[];
   type: ImportSectionType;
@@ -22,7 +25,7 @@ const NUMBERED = new RegExp(
   "iu",
 );
 const SPECIAL =
-  /^(?:pr[oó]logo|ep[ií]logo|introducci[oó]n|prefacio|foreword|dedicatoria:?|nota del autor|nota de la autora|agradecimientos|reconocimientos|[ií]ndice|contenido|tabla de contenidos|copyright|derechos de autor|p[aá]gina legal|bibliograf[ií]a|ep[ií]grafe|acerca del autor|sobre el autor)(?:\s*[:—–-]\s*.{1,100})?$/iu;
+  /^(?:pr[oó]logo|ep[ií]logo|introducci[oó]n|prefacio|foreword|dedicatoria:?|nota del autor|nota de la autora|agradecimientos|reconocimientos|[ií]ndice|contenido|tabla de contenidos|copyright|derechos de autor|p[aá]gina legal|bibliograf[ií]a|ep[ií]grafe|acerca del autor|sobre el autor)(?:\s*[.:—–-]\s*.{1,100})?$/iu;
 export function inferImportSectionType(title: string): ImportSectionType {
   const t = title.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
   const patterns: Array<[RegExp, ImportSectionType]> = [
@@ -59,6 +62,7 @@ export function detectImportSections(
   );
   const top = levels.length ? Math.min(...levels) : 1;
   const boundary = (block: ImportTextBlock) =>
+    !block.literal &&
     Boolean(
       block.boundary ||
       block.sectionType ||
@@ -66,6 +70,7 @@ export function detectImportSections(
       isImportHeading(block.text),
     );
   const result: DetectedImportSection[] = [];
+  let sourcePage: number | undefined;
   let title = defaultTitle,
     type: ImportSectionType = blocks.some(boundary) ? "CUSTOM" : "CHAPTER",
     explicit = false;
@@ -79,6 +84,7 @@ export function detectImportSections(
   function flush() {
     if (content.length || explicit)
       result.push({
+        ...(sourcePage ? { sourcePage } : {}),
         title: title.slice(0, 300),
         type,
         paragraphs,
@@ -136,6 +142,7 @@ export function detectImportSections(
         signals,
         confidence: score >= 60 ? "alta" : score >= 35 ? "media" : "baja",
       };
+      sourcePage = block.sourcePage;
       title = text;
       type = block.sectionType ?? inferImportSectionType(text);
       explicit = true;

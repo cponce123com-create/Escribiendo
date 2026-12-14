@@ -1,3 +1,4 @@
+import { balanceParagraph } from "./balance";
 import {
   breakIntoLines,
   measureTextMm,
@@ -323,6 +324,35 @@ export function breakRunsIntoLines(runs: readonly InlineRun[], options: BreakOpt
   const hyphenation = options.hyphenation ?? false;
   const spaceWidth = measureTextMm(" ", options);
 
+  if (options.balanced) {
+    const slice = (i: number, a: number, b: number, hyphen: boolean): RichWord => {
+      const word = words[i]!;
+      if (!a && !hyphen) return word;
+      const segments = sliceRuns(word.segments, a, b).map((s) => ({ ...s }));
+      if (hyphen) segments[segments.length - 1]!.text += "-";
+      return { segments, text: runsToText(segments) };
+    };
+    const plan = balanceParagraph(
+      words.map((w) =>
+        w.segments.some((s) => s.footnote || s.marks?.code || s.marks?.link)
+          ? "_".repeat(w.text.length)
+          : w.text,
+      ),
+      (i, a, b, hyphen) => wordWidth(slice(i, a, b, hyphen), options),
+      (n) =>
+        options.lineWidthMm -
+        (options.lineIndentsMm?.[n] ?? (n === 0 ? (options.firstLineIndentMm ?? 0) : 0)),
+      spaceWidth,
+      hyphenation,
+    );
+    if (plan)
+      return plan.map(({ start, offset, end, cut }) => {
+        const pieces = words.slice(start, end);
+        if (offset) pieces[0] = slice(start, offset, words[start]!.text.length, false);
+        if (cut) pieces.push(slice(end, 0, cut, true));
+        return { ...joinWords(pieces), overflow: false, hyphenated: !!cut };
+      });
+  }
   let current: RichWord[] = [];
   let currentWidth = 0;
   let isFirstLine = true;
@@ -381,13 +411,20 @@ export function breakRunsIntoLines(runs: readonly InlineRun[], options: BreakOpt
           current = [fragment.tail];
           currentWidth = restWidth;
         } else {
-          const second = splitWordToFit(fragment.tail, availableWidth(), options);
-
-          if (second) {
-            current = [second.head];
-            currentWidth = wordWidth(second.head, options);
-          } else {
-            pushLine([fragment.tail], true, false);
+          let tail = fragment.tail;
+          while (wordWidth(tail, options) > availableWidth()) {
+            const part = splitWordToFit(tail, availableWidth(), options);
+            if (!part) {
+              pushLine([tail], true, false);
+              tail = { segments: [], text: "" };
+              break;
+            }
+            pushLine([part.head], false, true);
+            tail = part.tail;
+          }
+          if (tail.text) {
+            current = [tail];
+            currentWidth = wordWidth(tail, options);
           }
         }
 
