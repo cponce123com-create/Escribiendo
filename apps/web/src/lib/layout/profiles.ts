@@ -160,19 +160,18 @@ function mapTemplate(template: {
   isSystem: boolean;
   config: unknown;
 }): TemplateSummary {
+  // Las instalaciones existentes conservan la etiqueta que tenía el catálogo al crearse.
+  const system = template.isSystem
+    ? SYSTEM_TEMPLATES.find((item) => item.slug === template.slug)
+    : undefined;
   return {
     id: template.id,
-    name: template.name,
+    name: system?.name ?? template.name,
     slug: template.slug,
-    description: template.isSystem
-      ? (SYSTEM_TEMPLATES.find((t) => t.slug === template.slug)?.description ??
-        template.description)
-      : template.description,
+    description: system?.description ?? template.description,
     isSystem: template.isSystem,
     config: withTemplateDefaults(
-      template.isSystem && template.slug === "novela-auvernia"
-        ? (SYSTEM_TEMPLATES.find((t) => t.slug === template.slug)?.config ?? template.config)
-        : template.config,
+      system?.slug === "novela-auvernia" ? system.config : template.config,
     ),
     page: templatePagePreset(template.slug, template.isSystem),
   };

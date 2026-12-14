@@ -42,6 +42,7 @@ describe("geometría predeterminada de las plantillas", () => {
 
   it("Auvernia reproduce la caja de lectura sin hojas en blanco entre capítulos", () => {
     const template = getSystemTemplate("novela-auvernia")!;
+    expect(template.name).toBe("Novela (versión moderna)");
     expect(template.page).toMatchObject({
       format: "CUSTOM",
       pageWidthMm: 150,

@@ -66,7 +66,7 @@ test.describe("Maquetación", () => {
     await page.setViewportSize({ width: 360, height: 780 });
     const style = page.getByLabel("Estilo editorial");
     await expect(style.locator("option:checked")).toHaveText("Novela");
-    await style.selectOption({ label: "Novela clásica · Auvernia" });
+    await style.selectOption({ label: "Novela (versión moderna)" });
     const size = page.getByLabel("Tamaño de página");
     await size.selectOption("POCKET");
     await expect(page.getByText("107.95 × 174.5 mm", { exact: true })).toBeVisible();

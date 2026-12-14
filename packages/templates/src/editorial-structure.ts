@@ -518,7 +518,7 @@ export const EDITORIAL_PRESETS: readonly EditorialPreset[] = [
   },
   {
     slug: "novela-auvernia",
-    name: "Novela clásica · Auvernia",
+    name: "Novela (versión moderna)",
     description: "Portada y créditos, dedicatoria opcional e índice antes de la novela.",
     templateSlug: "novela-auvernia",
     tocDepth: "chapters-h1",

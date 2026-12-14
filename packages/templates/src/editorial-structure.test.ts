@@ -77,6 +77,7 @@ describe("resolución de la estructura editorial", () => {
 
   it("Auvernia ofrece un índice y evita preliminares sin contenido obligatorio", () => {
     const preset = getEditorialPreset("novela-auvernia");
+    expect(preset.name).toBe("Novela (versión moderna)");
     expect(preset.templateSlug).toBe("novela-auvernia");
     const structure = resolveEditorialStructure({ preset: preset.slug });
     expect(structure.front.find((slot) => slot.kind === "TABLE_OF_CONTENTS")?.enabled).toBe(true);

@@ -450,7 +450,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplate[] = [
   },
   {
     slug: "novela-auvernia",
-    name: "Novela clásica · Auvernia",
+    name: "Novela (versión moderna)",
     description: "Cormorant Garamond, texto justificado, párrafos con sangría y folio centrado.",
     config: NOVELA_AUVERNIA,
     page: NOVELA_AUVERNIA_PAGE,
