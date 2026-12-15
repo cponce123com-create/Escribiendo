@@ -18,6 +18,7 @@ export async function persistVerifiedCharacters(
   candidates: CharacterCandidate[],
   taskId?: string,
   taskAttempt?: number,
+  claimedAt?: Date,
 ) {
   const current = candidates.slice(0, 100);
   const previous = await prisma.storyCharacterSuggestion.findMany({
@@ -40,6 +41,7 @@ export async function persistVerifiedCharacters(
           id: { in: sources.map((source) => source.id) },
           bookId,
           deletedAt: null,
+          isHidden: false,
           book: { workspaceId: session.workspace.id, deletedAt: null },
         },
         select: { id: true, version: true },
@@ -58,25 +60,27 @@ export async function persistVerifiedCharacters(
             bookId,
             workspaceId: session.workspace.id,
             status: "PROCESSING",
+            // Al deshacer se reutiliza la misma tarea y puede reiniciarse el contador.
+            ...(claimedAt ? { updatedAt: claimedAt } : {}),
             ...(taskAttempt === undefined ? {} : { attempts: taskAttempt }),
           },
-          data: { updatedAt: new Date() },
+          data: { status: "COMPLETED", completedAt: new Date() },
         });
         if (!active.count) throw new Error("CHARACTER_TASK_SUPERSEDED");
-      } else {
-        await tx.characterAnalysisTask.updateMany({
-          where: {
-            bookId,
-            workspaceId: session.workspace.id,
-            status: { in: ["PENDING", "PROCESSING", "FAILED"] },
-            OR: sources.map((source) => ({
-              sectionId: source.id,
-              contentHash: source.contentHash,
-            })),
-          },
-          data: { status: "SUPERSEDED", completedAt: new Date() },
-        });
       }
+      // Un único barrido cubre los guardados pendientes de la misma versión.
+      await tx.characterAnalysisTask.updateMany({
+        where: {
+          bookId,
+          workspaceId: session.workspace.id,
+          status: { in: taskId ? ["PENDING", "FAILED"] : ["PENDING", "PROCESSING", "FAILED"] },
+          OR: sources.map((source) => ({
+            sectionId: source.id,
+            contentHash: source.contentHash,
+          })),
+        },
+        data: { status: taskId ? "COMPLETED" : "SUPERSEDED", completedAt: new Date() },
+      });
       await tx.storyCharacterSuggestion.updateMany({
         where: {
           bookId,

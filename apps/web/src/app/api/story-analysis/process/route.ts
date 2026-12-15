@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
+import { matchesCharacterContent } from "@/lib/story/character-content";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { assertRequestOrigin } from "@/lib/security/request-context";
-import { analyzeNarrative } from "@/lib/story/character-analysis";
-import { filterCharacterCandidates } from "@/lib/story/character-analysis-quality";
+import { EXCLUDED, scanBookCharacters } from "@/lib/story/book-character-scan";
 import {
   analysisTaskClaimWhere,
   MAX_ANALYSIS_ATTEMPTS,
@@ -13,23 +12,10 @@ import {
 import { logger } from "@/lib/logger";
 import { z } from "zod";
 import { persistVerifiedCharacters } from "@/lib/story/verified-character-storage";
-import { extractPlainText } from "@/lib/story/engine/text";
 import { assertCanPerform } from "@/lib/books/permissions";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({ taskId: z.string().uuid() });
-function hashContent(content: unknown): string {
-  return createHash("sha256").update(JSON.stringify(content), "utf8").digest("hex");
-}
-const NON_NARRATIVE = new Set([
-  "TITLE_PAGE",
-  "COPYRIGHT",
-  "DEDICATION",
-  "TABLE_OF_CONTENTS",
-  "BIBLIOGRAPHY",
-  "GLOSSARY",
-  "ABOUT_AUTHOR",
-]);
 export async function POST(request: Request) {
   try {
     assertRequestOrigin(request);
@@ -103,6 +89,7 @@ export async function POST(request: Request) {
         workspaceId: session.workspace.id,
         status: "PROCESSING",
         attempts: attempt,
+        updatedAt: now,
       },
       data: { status, completedAt: new Date() },
     });
@@ -110,56 +97,69 @@ export async function POST(request: Request) {
   };
   try {
     const section = await prisma.bookSection.findFirst({
-      where: { id: task.sectionId, bookId: task.bookId, deletedAt: null },
+      where: {
+        id: task.sectionId,
+        bookId: task.bookId,
+        deletedAt: null,
+        isHidden: false,
+        book: { workspaceId: session.workspace.id, deletedAt: null },
+      },
       select: { id: true, title: true, type: true, content: true, version: true },
     });
-    if (!section) {
+    if (!section || !matchesCharacterContent(section.content, task.contentHash)) {
       await finishTask("SUPERSEDED");
       return NextResponse.json({ status: "SUPERSEDED", suggestions: 0 });
     }
-    const currentHash = hashContent(section.content);
-    if (currentHash !== task.contentHash) {
-      await finishTask("SUPERSEDED");
-      return NextResponse.json({ status: "SUPERSEDED", suggestions: 0 });
-    }
-    if (NON_NARRATIVE.has(section.type)) {
+    if (EXCLUDED.has(section.type)) {
       await finishTask("COMPLETED");
       return NextResponse.json({ status: "COMPLETED", suggestions: 0 });
     }
-    const [book, existing] = await Promise.all([
-      prisma.book.findFirst({
-        where: { id: task.bookId, workspaceId: session.workspace.id, deletedAt: null },
-        select: { title: true },
-      }),
-      prisma.storyCharacter.findMany({
-        where: { workspaceId: session.workspace.id, bookId: task.bookId, deletedAt: null },
-        select: { name: true, aliases: true },
-      }),
-    ]);
+    const book = await prisma.book.findFirst({
+      where: { id: task.bookId, workspaceId: session.workspace.id, deletedAt: null },
+      select: { title: true },
+    });
     if (!book) {
       await finishTask("SUPERSEDED");
       return NextResponse.json({ error: "Libro no disponible." }, { status: 404 });
     }
-    const text = extractPlainText(JSON.stringify(section.content));
-    const candidates = analyzeNarrative([{ id: section.id, title: section.title, text }]);
-    const filtered = filterCharacterCandidates(candidates, {
-      bookTitle: book.title,
-      existingCharacterNames: existing.flatMap(({ name, aliases }) => [name, ...(aliases ?? [])]),
-      sectionText: text,
-    });
+    const { sources, candidates, limited } = await scanBookCharacters(
+      session.workspace.id,
+      task.bookId,
+      book.title,
+    );
+    const source = sources.find((row) => row.id === section.id);
+    // Un análisis parcial nunca debe reemplazar las cifras verificadas del libro completo.
+    if (limited || !source) {
+      await finishTask("SUPERSEDED");
+      return NextResponse.json({ status: "SUPERSEDED", suggestions: 0, limited: true });
+    }
+    if (source.version !== section.version) throw new Error("CHARACTER_SOURCE_CHANGED");
     const created = await persistVerifiedCharacters(
       session,
       task.bookId,
-      [{ id: section.id, contentHash: currentHash, version: section.version }],
-      filtered,
+      sources,
+      candidates,
       task.id,
       attempt,
+      now,
     );
-    await finishTask("COMPLETED");
     return NextResponse.json({ status: "COMPLETED", suggestions: created });
   } catch (error) {
     if (error instanceof Error && error.message === "CHARACTER_TASK_SUPERSEDED")
       return NextResponse.json({ status: "SUPERSEDED", suggestions: 0 });
+    if (error instanceof Error && error.message === "CHARACTER_SOURCE_CHANGED") {
+      await prisma.characterAnalysisTask.updateMany({
+        where: {
+          id: task.id,
+          workspaceId: session.workspace.id,
+          status: "PROCESSING",
+          attempts: attempt,
+          updatedAt: now,
+        },
+        data: { status: "SUPERSEDED", completedAt: new Date() },
+      });
+      return NextResponse.json({ status: "SUPERSEDED", suggestions: 0 });
+    }
     await prisma.characterAnalysisTask
       .updateMany({
         where: {
@@ -167,6 +167,7 @@ export async function POST(request: Request) {
           status: "PROCESSING",
           workspaceId: session.workspace.id,
           attempts: attempt,
+          updatedAt: now,
         },
         data: { status: "FAILED" },
       })

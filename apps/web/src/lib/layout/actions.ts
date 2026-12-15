@@ -12,9 +12,10 @@ import { logActionError } from "@/lib/action-logging";
 import { errorState, formValue, successState } from "@/lib/form-helpers";
 import type { ActionState } from "@/lib/action-state";
 import { assertCanPerform } from "@/lib/books/permissions";
-import { ensureTemplateProfile, getTemplate } from "@/lib/layout/profiles";
+import { ensureTemplateProfile, getBookEdition, getTemplate } from "@/lib/layout/profiles";
 import { validateLayoutGeometry } from "@escribiendo/editorial-engine";
-import { overridesSchema, ornamentSchema, sceneSchema, chapterSchema } from "./studio";
+import { designSchema, editionDesign, mergeDesign } from "./edition-merge";
+import { withSerializableRetry } from "@/lib/books/serializable";
 import { trimPage } from "./trim";
 import { editionDecorationSchema } from "./decoration";
 
@@ -499,18 +500,6 @@ export async function updateEditionAction(
     return errorState("El libro no es válido.");
   }
 
-  const templateId = uuidSchema.safeParse(formValue(formData, "templateId"));
-
-  if (!templateId.success) {
-    return errorState("Elige una plantilla editorial.");
-  }
-
-  const template = await getTemplate(session, templateId.data);
-
-  if (!template) {
-    return errorState("La plantilla editorial no existe en este espacio de trabajo.");
-  }
-
   const book = await prisma.book.findFirst({
     where: { id: bookId.data, workspaceId: session.workspace.id, deletedAt: null },
     select: { id: true, title: true },
@@ -520,108 +509,117 @@ export async function updateEditionAction(
     return errorState("El libro no existe en este espacio de trabajo.");
   }
 
-  const size = formValue(formData, "trim") || "template";
-  const selected = uuidSchema.safeParse(size);
-  const page = trimPage(template.page, size);
-  if (!page && !selected.success) return errorState("Elige un tamaño de página válido.");
-
-  let overrides: unknown;
+  let base, mine;
   try {
-    overrides = JSON.parse(formValue(formData, "chapterOverrides") || "{}");
+    base = designSchema.parse(JSON.parse(formValue(formData, "designBase")));
+    mine = designSchema.parse({
+      style: formValue(formData, "templateId"),
+      size: formValue(formData, "trim"),
+      chapter: formValue(formData, "chapterStyle"),
+      scene: formValue(formData, "sceneMark"),
+      ornament: formValue(formData, "ornament"),
+      balanced: formValue(formData, "balance") === "yes",
+      overrides: JSON.parse(formValue(formData, "chapterOverrides") || "{}"),
+    });
   } catch {
-    return errorState("Revisa los estilos de capítulo.");
-  }
-  const styles = overridesSchema.safeParse(overrides);
-  if (!styles.success) return errorState("Revisa los estilos de capítulo.");
-  const ornament = ornamentSchema.safeParse(formValue(formData, "ornament") || "none");
-  if (!ornament.success) return errorState("Elige un adorno válido.");
-  const mark = sceneSchema.safeParse(formValue(formData, "sceneMark") || "* * *");
-  if (!mark.success) return errorState("Elige un separador válido.");
-  const chapter = chapterSchema.safeParse(formValue(formData, "chapterStyle") || "template");
-  if (!chapter.success) return errorState("Elige un estilo de título válido.");
-  let profile;
-  try {
-    profile = await prisma.$transaction(
-      async (tx) => {
-        const existing = await tx.bookEdition.findFirst({
-          where: { bookId: book.id },
-          orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-          select: { id: true, settings: true },
-        });
-        const saved = selected.success
-          ? await tx.layoutProfile.findFirst({
-              where: { id: selected.data, workspaceId: session.workspace.id, deletedAt: null },
-            })
-          : null;
-        const geometry = saved
-          ? {
-              pageWidthMm: Number(saved.pageWidthMm),
-              pageHeightMm: Number(saved.pageHeightMm),
-              marginTopMm: Number(saved.marginTopMm),
-              marginBottomMm: Number(saved.marginBottomMm),
-              marginInnerMm: Number(saved.marginInnerMm),
-              marginOuterMm: Number(saved.marginOuterMm),
-              gutterMm: Number(saved.gutterMm),
-              bleedMm: Number(saved.bleedMm),
-              headerDistanceMm: Number(saved.headerDistanceMm),
-              footerDistanceMm: Number(saved.footerDistanceMm),
-            }
-          : page;
-        if (
-          !geometry ||
-          validateLayoutGeometry(geometry).issues.some((issue) => issue.severity === "error")
-        )
-          return null;
-        const copy = saved && formValue(formData, "copyProfile") === "yes";
-        const target =
-          copy && saved
-            ? await tx.layoutProfile.create({
-                data: {
-                  workspaceId: session.workspace.id,
-                  name: `Copia · ${saved.name.slice(0, 110)} · ${crypto.randomUUID().slice(0, 8)}`,
-                  ...geometry,
-                  format: saved.format,
-                  mirrorMargins: saved.mirrorMargins,
-                  showPageNumbers: saved.showPageNumbers,
-                  chapterStartsRecto: saved.chapterStartsRecto,
-                  typographyConfig: template.config.typography,
-                },
-              })
-            : (saved ??
-              (page &&
-                (await ensureTemplateProfile(
-                  tx,
-                  session,
-                  book,
-                  { ...template, page },
-                  existing?.id,
-                ))));
-        if (!target) return null;
-        const old = existing?.settings;
-        const data = {
-          settings: {
-            ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
-            balanced: formValue(formData, "balance") === "yes",
-            overrides: styles.data,
-            ornament: ornament.data,
-            sceneMark: mark.data,
-            chapterStyle: chapter.data,
-            trim: selected.success ? null : size,
-          },
-          layoutProfileId: target.id,
-          editorialTemplateId: template.id,
-          format: target.format,
-        };
-        if (existing) await tx.bookEdition.update({ where: { id: existing.id }, data });
-        else
-          await tx.bookEdition.create({
-            data: { ...data, bookId: book.id, name: `Edición de ${book.title}`, isDefault: true },
-          });
-        return target;
-      },
-      { isolationLevel: "Serializable" },
+    return errorState(
+      "Revisa la plantilla o vuelve a abrir Maquetación para actualizar el formulario.",
     );
-    if (!profile)
+  }
+  let result;
+  try {
+    result = await withSerializableRetry(() =>
+      prisma.$transaction(
+        async (tx) => {
+          const existing = await getBookEdition(session, book.id, tx);
+          const current = editionDesign(existing, base.style);
+          const { design, conflicts } = mergeDesign(base, mine, current);
+          if (conflicts.length) return { conflict: true as const };
+          if (!designSchema.safeParse(design).success) return null;
+          const template = await getTemplate(session, design.style, tx);
+          if (!template) return null;
+          const size = design.size;
+          const selected = uuidSchema.safeParse(size);
+          const page = trimPage(template.page, size);
+          const saved = selected.success
+            ? await tx.layoutProfile.findFirst({
+                where: { id: selected.data, workspaceId: session.workspace.id, deletedAt: null },
+              })
+            : null;
+          const geometry = saved
+            ? {
+                pageWidthMm: Number(saved.pageWidthMm),
+                pageHeightMm: Number(saved.pageHeightMm),
+                marginTopMm: Number(saved.marginTopMm),
+                marginBottomMm: Number(saved.marginBottomMm),
+                marginInnerMm: Number(saved.marginInnerMm),
+                marginOuterMm: Number(saved.marginOuterMm),
+                gutterMm: Number(saved.gutterMm),
+                bleedMm: Number(saved.bleedMm),
+                headerDistanceMm: Number(saved.headerDistanceMm),
+                footerDistanceMm: Number(saved.footerDistanceMm),
+              }
+            : page;
+          if (
+            !geometry ||
+            validateLayoutGeometry(geometry).issues.some((issue) => issue.severity === "error")
+          )
+            return null;
+          const copy = saved && formValue(formData, "copyProfile") === "yes";
+          const target =
+            copy && saved
+              ? await tx.layoutProfile.create({
+                  data: {
+                    workspaceId: session.workspace.id,
+                    name: `Copia · ${saved.name.slice(0, 110)} · ${crypto.randomUUID().slice(0, 8)}`,
+                    ...geometry,
+                    format: saved.format,
+                    mirrorMargins: saved.mirrorMargins,
+                    showPageNumbers: saved.showPageNumbers,
+                    chapterStartsRecto: saved.chapterStartsRecto,
+                    typographyConfig: template.config.typography,
+                  },
+                })
+              : (saved ??
+                (page &&
+                  (await ensureTemplateProfile(
+                    tx,
+                    session,
+                    book,
+                    { ...template, page },
+                    existing?.id,
+                  ))));
+          if (!target) return null;
+          const old = existing?.settings;
+          const data = {
+            settings: {
+              ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
+              balanced: design.balanced,
+              overrides: design.overrides,
+              ornament: design.ornament,
+              sceneMark: design.scene,
+              chapterStyle: design.chapter,
+              trim: selected.success ? null : size,
+            },
+            layoutProfileId: target.id,
+            editorialTemplateId: template.id,
+            format: target.format,
+          };
+          if (existing) await tx.bookEdition.update({ where: { id: existing.id }, data });
+          else
+            await tx.bookEdition.create({
+              data: { ...data, bookId: book.id, name: `Edición de ${book.title}`, isDefault: true },
+            });
+          return { profile: target, template, conflict: false as const };
+        },
+        { isolationLevel: "Serializable" },
+      ),
+    );
+    if (result?.conflict) {
+      revalidatePath(`/books/${book.id}/layout`);
+      return errorState("Hay cambios en otra sesión.", { designBase: "conflict" });
+    }
+    if (!result)
       return errorState(
         "El perfil no está disponible o sus márgenes no dejan espacio para el texto.",
       );
@@ -630,6 +628,7 @@ export async function updateEditionAction(
     return errorState("No se ha podido aplicar la plantilla al libro.");
   }
 
+  const { profile, template } = result;
   await writeAuditLog(
     {
       action: "LAYOUT_EDITION_UPDATED",
