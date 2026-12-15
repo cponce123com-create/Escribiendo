@@ -40,16 +40,16 @@ export function DiagnosticsPanel({ diagnostics }: DiagnosticsPanelProps) {
   const errors = review.filter((d) => d.severity === "error");
   const rest = review.filter((d) => d.severity !== "error");
   return (
-    <div className="space-y-2 text-sm">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       <h2 className="font-semibold">
         {errors.length
           ? `Errores de composición (${errors.length})`
           : rest.length
             ? "Revisar composición"
-            : "Sin problemas pendientes de composición"}
+            : "Composición correcta"}
       </h2>
       {errors.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="w-full space-y-2">
           {errors.map((diagnostic, i) => (
             <DiagnosticRow key={i} diagnostic={diagnostic} />
           ))}

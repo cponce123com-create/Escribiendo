@@ -77,26 +77,52 @@ export function PreviewScale({
       }
     >
       <div
-        className={`panel sticky ${focus ? "top-0" : "top-16"} z-10 mb-3 flex flex-wrap items-center gap-2 p-2 text-sm`}
+        className={`panel sticky ${focus ? "top-0" : "top-16"} z-10 mb-3 flex flex-wrap items-center gap-1 p-1 sm:gap-2 sm:p-2 text-sm`}
       >
         <button
+          title="Doble página"
           type="button"
-          className="btn btn-secondary min-h-11"
+          className="btn btn-secondary max-sm:w-11 max-sm:px-0 min-h-11"
           aria-pressed={spread}
           onClick={() => {
             setSpread(!spread);
             setZoom(null);
           }}
         >
-          Doble página
+          <svg
+            aria-hidden="true"
+            className="sm:hidden"
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <path d="M2 4h20v16H2z M12 4v16" />
+          </svg>
+          <span className="max-sm:sr-only">Doble página</span>
         </button>
         <button
+          title="Miniaturas"
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-secondary max-sm:w-11 max-sm:px-0"
           aria-expanded={showThumbs}
           onClick={() => setThumbs(!showThumbs)}
         >
-          Miniaturas
+          <svg
+            aria-hidden="true"
+            className="sm:hidden"
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" />
+          </svg>
+          <span className="max-sm:sr-only">Miniaturas</span>
         </button>
         <div className="flex items-center rounded-lg border border-line">
           <button
@@ -149,12 +175,31 @@ export function PreviewScale({
           <button className="btn btn-secondary">Ir</button>
         </form>
         <button
+          title={focus ? "Salir de lectura" : "Modo lectura"}
           type="button"
-          className="btn btn-secondary ml-auto"
+          className="btn btn-secondary max-sm:w-11 max-sm:px-0 ml-auto"
           aria-pressed={focus}
           onClick={() => setFocus(!focus)}
         >
-          {focus ? "Salir de lectura" : "Modo lectura"}
+          <svg
+            aria-hidden="true"
+            className="sm:hidden"
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <path
+              d={
+                focus
+                  ? "M9 3v6H3 M15 3v6h6 M15 21v-6h6 M9 21v-6H3"
+                  : "M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6"
+              }
+            />
+          </svg>
+          <span className="max-sm:sr-only">{focus ? "Salir de lectura" : "Modo lectura"}</span>
         </button>
       </div>
       <div className={showThumbs ? "grid min-w-0 gap-3 sm:grid-cols-[5rem_minmax(0,1fr)]" : ""}>

@@ -96,7 +96,15 @@ export async function importBookAction(
   try {
     const bytes = new Uint8Array(await upload.arrayBuffer());
     fingerprint = createHash("sha256").update(bytes).digest("hex");
-    imported = await parseBookImport(upload.name, bytes, { ocr: formData.get("ocr") === "yes" });
+    imported = await parseBookImport(upload.name, bytes, {
+      separateDialogues: new Set(
+        formData
+          .getAll("separateDialogue")
+          .filter((s): s is string => typeof s === "string" && /^\d+:\d+$/u.test(s))
+          .slice(0, 500),
+      ),
+      ocr: formData.get("ocr") === "yes",
+    });
   } catch (error) {
     if (error instanceof BookImportError) return errorState(error.message, { file: error.message });
     logger.error("books.import_parse_error", {

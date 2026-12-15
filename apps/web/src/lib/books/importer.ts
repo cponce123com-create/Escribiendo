@@ -651,7 +651,7 @@ async function parseDocx(fileName: string, data: Uint8Array): Promise<ParsedBook
 async function parsePdf(
   fileName: string,
   data: Uint8Array,
-  options: { review?: boolean; ocr?: boolean },
+  options: { review?: boolean; ocr?: boolean; separateDialogues?: ReadonlySet<string> },
 ): Promise<ParsedBookImport> {
   let loadingTask: { promise: Promise<unknown>; destroy: () => Promise<void> } | undefined;
   try {
@@ -770,7 +770,10 @@ async function parsePdf(
       throw new BookImportError(
         "No encontré texto legible en el archivo. Si es un PDF escaneado, conviértelo primero mediante OCR.",
       );
-    const { blocks, removed, joined, columns } = pdfImportBlocks(pages);
+    const { blocks, removed, joined, columns, dialogues } = pdfImportBlocks(
+      pages,
+      options.separateDialogues,
+    );
     const cover =
       pdf.numPages > 1 && !pages[0]?.items.some((i) => i.str?.trim()) && blocks.length
         ? await readPdfCover(
@@ -865,6 +868,7 @@ async function parsePdf(
                 mm(typical.width ?? 0) + " × " + mm(typical.height) + " mm",
                 ...(box ? ["Texto ≈ " + mm(box) + " mm"] : []),
               ].join(" · "),
+              dialogues,
               fonts: [...fonts],
               samples,
             },
@@ -923,7 +927,7 @@ async function parsePdf(
 export async function parseBookImport(
   fileName: string,
   data: Uint8Array,
-  options: { review?: boolean; ocr?: boolean } = {},
+  options: { review?: boolean; ocr?: boolean; separateDialogues?: ReadonlySet<string> } = {},
 ): Promise<ParsedBookImport> {
   if (data.byteLength === 0) throw new BookImportError("El archivo está vacío.");
   if (data.byteLength > MAX_IMPORT_FILE_BYTES) {

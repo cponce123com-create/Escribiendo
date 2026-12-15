@@ -133,6 +133,29 @@ export function BookImportForm({ ocr = null }: { ocr?: "spa" | "eng" | null }) {
                     : ""}
                 </p>
               )}
+              {preview.pdfReview.dialogues?.length ? (
+                <details key={preview.requestId}>
+                  <summary className="cursor-pointer font-medium">
+                    Diálogos unidos ({preview.pdfReview.dialogues.length})
+                  </summary>
+                  <div
+                    className="max-h-72 overflow-auto"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Revisar diálogos"
+                  >
+                    {preview.pdfReview.dialogues.map((d) => (
+                      <label key={d.id} className="block border-b border-line py-3">
+                        <span className="block font-serif">
+                          {d.before} <strong>{d.after}</strong>
+                        </span>
+                        <input type="checkbox" name="separateDialogue" value={d.id} /> Mantener el
+                        salto de párrafo · Pág. {d.page}
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
               {sample && (
                 <details className="mt-3">
                   <summary className="cursor-pointer font-medium">
