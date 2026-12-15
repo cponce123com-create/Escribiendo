@@ -765,6 +765,7 @@ describe("Portadas con estructura fija", () => {
       content: [
         { type: "image", attrs: { src: "https://example.org/art.jpg", alt: "Ilustración" } },
         paragraph("Ana"),
+        paragraph("Editorial Sur"),
       ],
     };
     const replaced = {
@@ -773,7 +774,7 @@ describe("Portadas con estructura fija", () => {
     };
     expect(bookToBlocks([{ ...section, content: replaced }]).map((b) => b.text)).toEqual([
       "La tormenta",
-      "Ana",
+      "Editorial Sur",
     ]);
     expect(bookToBlocks([{ ...section, content }])[0]?.kind).toBe("image");
   });

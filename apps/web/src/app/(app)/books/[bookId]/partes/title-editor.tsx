@@ -3,7 +3,15 @@ import { coverSize, type TitleDesign } from "@/lib/editorial/cover-design";
 /* eslint-disable @next/next/no-img-element -- Vista local de archivos blob y JPEG incrustados, sin peticiones al optimizador. */
 import { useRef, useState } from "react";
 import type { TiptapNode } from "@escribiendo/book-schema";
-import { LOGO_ALT, logoFormats, MAX_LOGO_BYTES, titlePageModel } from "@/lib/editorial/title-page";
+import {
+  letteringInset,
+  LETTERING_ALT,
+  LOGO_ALT,
+  logoFormats,
+  MAX_LOGO_BYTES,
+  halfTitleSlots,
+  titlePageModel,
+} from "@/lib/editorial/title-page";
 import { simpleParagraphs } from "@/lib/editorial/simple-parts";
 import { editorialImageFromNode } from "@/lib/layout/image";
 import { savePart } from "@/lib/editorial/part-action";
@@ -52,11 +60,14 @@ export function TitleEditor({
   const [design, setDesign] = useState(initial);
   const [remember, setRemember] = useState(false);
   const [model] = useState(() => titlePageModel(nodes, title, half ? "" : author));
+  const slots = half ? halfTitleSlots(model.body) : null;
+  const guided = model.simple || (!!slots && !slots.art);
   const artwork =
-    !model.simple &&
-    model.body.filter((n) => n.type === "image").length === 1 &&
-    model.body.every((n) => n.type === "image" || simpleParagraphs([n])) &&
-    model.body.length <= 3;
+    !!slots?.art ||
+    (!model.simple &&
+      model.body.filter((n) => n.type === "image").length === 1 &&
+      model.body.every((n) => n.type === "image" || simpleParagraphs([n])) &&
+      model.body.length <= 3);
   const [values, setValues] = useState(() =>
     model.fields.map((f, i) => (!id && i === 2 ? imprint : f.value)),
   );
@@ -66,12 +77,18 @@ export function TitleEditor({
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null);
-  const initialLogo = model.logo ? editorialImageFromNode(model.logo) : null;
+  const canLetter =
+    !!slots && !slots.art && (!model.logo || model.logo.attrs?.alt === LETTERING_ALT);
+  const initialLogo =
+    model.logo && (!half || canLetter) ? editorialImageFromNode(model.logo) : null;
   const [logo, setLogo] = useState<{ src: string; file?: File | null }>({
-    src: initialLogo?.src ?? defaultSeal,
-    ...(defaultSeal ? { file: readDraftLogo(defaultSeal) } : {}),
+    src: initialLogo?.src ?? (half ? "" : defaultSeal),
+    ...(!half && defaultSeal ? { file: readDraftLogo(defaultSeal) } : {}),
   });
-  const [width, setWidth] = useState(initialLogo?.widthPercent ?? defaultWidth);
+  const [ratio, setRatio] = useState(
+    initialLogo?.widthPx ? (initialLogo.heightPx ?? 0) / initialLogo.widthPx : 9 / 16,
+  );
+  const [width, setWidth] = useState(initialLogo?.widthPercent ?? (half ? 100 : defaultWidth));
   const { clear, warning } = usePartGuard({
     ownerKey,
     bookId,
@@ -106,10 +123,15 @@ export function TitleEditor({
     setPending(true);
     image.onload = () => {
       setPending(false);
+      if (half && image.naturalHeight > image.naturalWidth) {
+        setMessage("Elige un rótulo horizontal.");
+        return;
+      }
       if (image.naturalWidth * image.naturalHeight > 16000000) {
         setMessage("Reduce el logotipo a 16 megapíxeles como máximo.");
         return;
       }
+      setRatio(image.naturalHeight / image.naturalWidth);
       setLogo({ src: image.src, file });
       change();
     };
@@ -122,7 +144,7 @@ export function TitleEditor({
     };
     reader.readAsDataURL(file);
   }
-  const displayTitle = design.artTitle ?? values[0] ?? "";
+  const displayTitle = design.artTitle ?? values[slots?.title ?? 0] ?? "";
   let line = 0;
   return (
     <form
@@ -138,9 +160,10 @@ export function TitleEditor({
             ...saved,
             include,
             lines: values,
-            ...(model.simple || artwork ? { design, remember } : {}),
-            logoFile: half ? undefined : logo.file,
-            logoWidth: !half && logo.src ? width : undefined,
+            ...(guided || artwork ? { design, remember } : {}),
+            lettering: canLetter,
+            logoFile: half && !canLetter ? undefined : logo.file,
+            logoWidth: (!half || canLetter) && logo.src ? width : undefined,
           });
           if ("error" in result) setMessage(result.error);
           else {
@@ -159,7 +182,7 @@ export function TitleEditor({
     >
       <div className="part-controls">
         <fieldset disabled={!editable || pending}>
-          {model.simple ? (
+          {guided ? (
             <p className="part-hint">
               {half
                 ? "Título arriba y sello editorial al pie."
@@ -208,12 +231,16 @@ export function TitleEditor({
             </>
           )}
           {model.fields.map((field, i) =>
-            half && model.simple && i === 1 && !values[i] ? null : (
+            slots && i !== slots.title && i !== slots.imprint ? null : (
               <label key={i}>
-                {half && model.simple && i === 2 ? "Editorial · Ciudad y año" : field.label}
+                {slots
+                  ? i === slots.imprint
+                    ? "Editorial · Ciudad y año"
+                    : "Título"
+                  : field.label}
                 <input
                   className="field-input"
-                  required={model.simple && i === 0}
+                  required={guided && i === (slots?.title ?? 0)}
                   value={values[i]}
                   onChange={(event) => {
                     setValues(values.map((v, j) => (i === j ? event.target.value : v)));
@@ -223,7 +250,7 @@ export function TitleEditor({
               </label>
             ),
           )}
-          {(model.simple || design.artTitle !== undefined) && (
+          {!(half && logo.src) && (guided || design.artTitle !== undefined) && (
             <details>
               <summary className="cursor-pointer font-medium">Tipografía del título</summary>
               <label>
@@ -288,13 +315,13 @@ export function TitleEditor({
               </label>
             </details>
           )}
-          {!half && (
+          {(!half || canLetter) && (
             <div className="part-logo">
-              <strong>{LOGO_ALT}</strong>
+              <strong>{half ? "Rótulo ilustrado del título" : LOGO_ALT}</strong>
               <input
                 hidden
                 type="file"
-                aria-label="Archivo del logotipo"
+                aria-label={half ? "Archivo del rótulo" : "Archivo del logotipo"}
                 accept={logoFormats.join(",")}
                 ref={logoInput}
                 onChange={(event) => {
@@ -312,7 +339,13 @@ export function TitleEditor({
                       type="button"
                       onClick={() => logoInput.current?.click()}
                     >
-                      {logo.src ? "Cambiar logotipo" : "Subir logotipo"}
+                      {half
+                        ? logo.src
+                          ? "Cambiar rótulo"
+                          : "Subir rótulo"
+                        : logo.src
+                          ? "Cambiar logotipo"
+                          : "Subir logotipo"}
                     </button>
                   )}
                   {logo.src ? (
@@ -325,7 +358,7 @@ export function TitleEditor({
                           change();
                         }}
                       >
-                        Quitar logotipo
+                        {half ? "Quitar rótulo" : "Quitar logotipo"}
                       </button>
                     )
                   ) : (
@@ -335,7 +368,7 @@ export function TitleEditor({
                   )}
                 </div>
               </div>
-              {logo.src && (
+              {!half && logo.src && (
                 <label>
                   Tamaño del logotipo
                   <select
@@ -407,9 +440,20 @@ export function TitleEditor({
             style={{
               paddingTop:
                 ((margins.top +
-                  (model.simple || design.artTitle !== undefined
-                    ? ((half ? 80 : 50) * 25.4) / 72
-                    : 0)) /
+                  ((half && logo.src
+                    ? letteringInset(1, ratio)
+                    : guided || design.artTitle !== undefined
+                      ? half
+                        ? 92
+                        : 50
+                      : slots?.art
+                        ? letteringInset(
+                            Number(slots.art.attrs?.widthPx ?? 16),
+                            Number(slots.art.attrs?.heightPx ?? 9),
+                          )
+                        : 0) *
+                    25.4) /
+                    72) /
                   pageWidth) *
                   100 +
                 "cqw",
@@ -420,7 +464,7 @@ export function TitleEditor({
               gap: ((16 * 25.4) / 72 / pageWidth) * 100 + "cqw",
             }}
           >
-            {(model.simple || design.artTitle !== undefined) && (
+            {!(half && logo.src) && (guided || design.artTitle !== undefined) && (
               <strong
                 style={{
                   overflowWrap: "anywhere",
@@ -445,7 +489,29 @@ export function TitleEditor({
                 {displayTitle}
               </strong>
             )}
-            {model.simple ? (
+            {slots ? (
+              <>
+                {logo.src && <img alt="Rótulo de portadilla" src={logo.src} width={width + "%"} />}
+                {slots.art && !design.artTitle && (
+                  <img
+                    alt="Título ilustrado"
+                    src={editorialImageFromNode(slots.art).src}
+                    width={editorialImageFromNode(slots.art).widthPercent + "%"}
+                  />
+                )}
+                {values[slots.imprint] && (
+                  <small
+                    style={{
+                      marginTop: "auto",
+                      marginBottom: ((36 * 25.4) / 72 / pageWidth) * 100 + "cqw",
+                      fontSize: "0.74em",
+                    }}
+                  >
+                    {values[slots.imprint]}
+                  </small>
+                )}
+              </>
+            ) : guided ? (
               <>
                 {values[1] && <p>{values[1]}</p>}
                 {values[2] && (
@@ -484,7 +550,7 @@ export function TitleEditor({
                 );
               })
             )}
-            {logo.src && (
+            {!half && logo.src && (
               <img className="title-logo" src={logo.src} width={width + "%"} alt={LOGO_ALT} />
             )}
           </div>

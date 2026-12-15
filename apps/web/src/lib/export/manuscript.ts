@@ -1,4 +1,6 @@
 import "server-only";
+import { halfTitleNodes } from "../editorial/title-page";
+import { coverStyle } from "../editorial/cover-design";
 import { editorialOrder } from "@/lib/books/reading-order";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
@@ -597,7 +599,9 @@ export function sectionToBlocks(
     blocks.push({ kind, text, runs: flattenRuns(limpios) });
   };
 
-  for (const node of document.content ?? []) {
+  for (const node of section.type === "HALF_TITLE"
+    ? halfTitleNodes(document.content, coverStyle(document).artTitle)
+    : (document.content ?? [])) {
     switch (node.type) {
       case "heading":
         pushRuns("heading", inlineRuns(node, counter));
