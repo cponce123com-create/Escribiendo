@@ -213,20 +213,22 @@ export async function buildPreview(
   bookId: string,
   options: PreviewOptions = {},
 ): Promise<PreviewResult | null> {
-  const edition = await loadPreviewEdition(session, bookId);
+  const [edition, sections, cover, tituloLibro] = await Promise.all([
+    loadPreviewEdition(session, bookId),
+    loadPreviewSections(session, bookId),
+    loadPreviewCover(session, bookId),
+    options.bookTitle ?? previewBookTitle(session, bookId),
+  ]);
   const profile = edition?.profile ?? (await previewDefaultProfile(session));
 
   if (!profile) {
     return null;
   }
 
-  const [sections, fuentes, cover, tituloLibro] = await Promise.all([
-    loadPreviewSections(session, bookId),
+  const [fuentes, baseMatter] = await Promise.all([
     loadPdfFonts(edition?.template?.config.serifFace === "garamond"),
-    loadPreviewCover(session, bookId),
-    options.bookTitle ?? previewBookTitle(session, bookId),
+    options.matterOverride ?? loadBookMatter(session, bookId, sections),
   ]);
-  const baseMatter = options.matterOverride ?? (await loadBookMatter(session, bookId, sections));
   const matter = baseMatter ? await attachMatterLogo(baseMatter) : baseMatter;
 
   // La inicial es una decisión persistida de la edición. La opción explícita

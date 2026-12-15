@@ -190,3 +190,26 @@ export function pdfBackMatterToc(
   });
   return result;
 }
+
+// Detectar restos de la cabecera anterior unidos al título sin espacio.
+// Nunca cambiar el título ni el texto del archivo por esta heurística.
+export function joinedHeadingWarnings(sections: readonly { title: string }[]) {
+  const warnings: string[] = [];
+  for (let i = 1; i < sections.length; i++) {
+    const prior = sections[i - 1]!.title.trim().normalize("NFC");
+    const current = sections[i]!.title.trim().normalize("NFC");
+    const words = prior.split(/\s+/u);
+    for (let n = Math.min(words.length, 8); n >= 2; n--) {
+      const tail = words.slice(-n).join(" ");
+      if (tail.length < 10 || !current.toLowerCase().endsWith(tail.toLowerCase())) continue;
+      const before = current.slice(0, -tail.length);
+      if (/\p{L}$/u.test(before) && /^\p{L}/u.test(tail)) {
+        warnings.push(
+          `Revisa el título de la sección ${i + 1}. El fragmento «${tail.slice(0, 80)}» parece venir del título anterior.`,
+        );
+        break;
+      }
+    }
+  }
+  return warnings;
+}

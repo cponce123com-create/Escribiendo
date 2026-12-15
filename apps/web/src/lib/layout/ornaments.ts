@@ -19,6 +19,15 @@ export function ornamentLines(kind: Ornament) {
       }),
     );
   }
+  if (kind === "star" || kind === "diamond") {
+    const r = kind === "star" ? 0.42 : 1.15;
+    loop([
+      [0, -r],
+      [r, 0],
+      [0, r],
+      [-r, 0],
+    ]);
+  }
   if (kind === "diamond")
     loop([
       [0, -2.4],
@@ -43,7 +52,13 @@ export function ornamentLines(kind: Ornament) {
         }
       }
     } else {
-      line(s * 6, 0, s * 16, 0);
+      line(s * 6, 0, s * 15, 0);
+      loop([
+        [s * 15, 0],
+        [s * 15.7, -0.36],
+        [s * 16.4, 0],
+        [s * 15.7, 0.36],
+      ]);
       loop([
         [s * 3.6, 0],
         [s * 4.4, -0.7],

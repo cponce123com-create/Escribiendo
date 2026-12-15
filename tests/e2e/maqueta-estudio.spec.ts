@@ -216,6 +216,11 @@ test("estudio visual conserva estilos por capítulo y diseños personales", asyn
   await expect(balance).toBeChecked();
   await page.getByRole("button", { name: "Comparar", exact: true }).click();
   await page.getByLabel("Comparar con").selectOption({ label: "Fantasía" });
+  await expect(page.locator(".edition-sample .edition-sheet")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Usar Fantasía", exact: true })).toBeVisible();
+  await expect(page.locator(".edition-sample .edition-sheet").last()).toContainText(
+    "Viajamos al Sur",
+  );
   await page.getByText(/Mis diseños \(/).click();
   const label = "Prueba " + randomUUID();
   await page.getByLabel("Nombre del diseño").fill(label);

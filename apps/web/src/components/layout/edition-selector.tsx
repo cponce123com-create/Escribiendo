@@ -848,20 +848,42 @@ export function EditionSelector({
                 className="mx-auto"
               >
                 {mode === "compare" && alternate ? (
-                  <div className="grid grid-cols-2 gap-3">
-                    {[template, alternate].map((t) => (
-                      <div key={t.id}>
-                        <p className="mb-2 text-center text-xs">{t.name}</p>
-                        <SampleSheet
-                          page={page}
-                          template={t}
-                          chapter={activeChapter}
-                          choice={choice}
-                          sample={sample}
-                          spread={false}
-                        />
-                      </div>
-                    ))}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {[template, alternate].map((t) => {
+                      const sheet =
+                        t === template
+                          ? page
+                          : !draft && size === profileId
+                            ? t.page
+                            : (saved ?? trimPage(t.page, size) ?? t.page);
+                      return (
+                        <div key={t.id} className="min-w-0">
+                          <p className="text-center text-xs font-semibold">{t.name}</p>
+                          <p className="mb-2 text-center text-xs">
+                            {mm(sheet.pageWidthMm)} × {mm(sheet.pageHeightMm)} mm ·{" "}
+                            {t.body.fontSizePt} pt
+                          </p>
+                          <SampleSheet
+                            page={sheet}
+                            template={t}
+                            chapter={activeChapter}
+                            choice={choice}
+                            sample={sample}
+                            spread={false}
+                          />
+                        </div>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      className="btn btn-secondary sm:col-span-2"
+                      onClick={() => {
+                        setOther(style);
+                        chooseStyle(alternate.id);
+                      }}
+                    >
+                      Usar {alternate.name}
+                    </button>
                   </div>
                 ) : (
                   <SampleSheet
@@ -884,7 +906,9 @@ export function EditionSelector({
           <p className="text-center text-xs text-ink-soft">
             {loading
               ? "Cargando capítulo…"
-              : "Muestra orientativa · " + mm(w) + " × " + mm(h) + " mm"}
+              : mode === "compare"
+                ? "Comparación orientativa · " + (sample?.title ?? "Texto de ejemplo")
+                : "Muestra orientativa · " + mm(w) + " × " + mm(h) + " mm"}
           </p>
         </div>
       </fieldset>
@@ -962,6 +986,7 @@ function SampleSheet({
                   style={{
                     fontFamily: font(heading.fontFamily),
                     textAlign: heading.alignment,
+                    textWrap: "balance",
                     fontSize: pt(heading.fontSizePt),
                     fontWeight: 700,
                     lineHeight: heading.lineHeight,

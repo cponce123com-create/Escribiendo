@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { detectImportSections, isImportHeading, pdfBackMatterToc } from "./import-detection";
+import {
+  joinedHeadingWarnings,
+  detectImportSections,
+  isImportHeading,
+  pdfBackMatterToc,
+} from "./import-detection";
 it("conserva el rótulo y el título de un capítulo en líneas consecutivas", () => {
   const sections = detectImportSections(
     [
@@ -115,4 +120,12 @@ it("distingue importar una nota de incluir su título en el índice automático"
   expect(pdfBackMatterToc([...sections, sections[0]!]).size).toBe(0);
   sections[1]!.title = "Capítulo 2";
   expect(pdfBackMatterToc(sections).size).toBe(0);
+});
+it("avisa de una cola de título pegada sin truncar la obra", () => {
+  const previous = { title: "Prólogo — Cuando se detuvo el tiempo" };
+  const title = "Parte I. El ríose detuvo el tiempo";
+  const rows = [previous, { title }];
+  expect(joinedHeadingWarnings(rows)).toHaveLength(1);
+  expect(rows[1]?.title).toBe(title);
+  expect(joinedHeadingWarnings([previous, { title: "El río se detuvo el tiempo" }])).toEqual([]);
 });

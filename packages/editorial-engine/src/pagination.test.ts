@@ -822,3 +822,36 @@ it("equilibra el título centrado sin cambiar texto ni cantidad de líneas", () 
   expect(compose("left")).toEqual(["Luna azul casa", "bajo"]);
   expect(compose("center")).toEqual(["Luna azul", "casa bajo"]);
 });
+
+it("reserva el alto de la capitular en una primera frase muy corta", () => {
+  const first = paginate(
+    [
+      bloque("inicial", "Ana.", { dropCapCharacter: "A", dropCapLines: 3 }),
+      bloque("dos", "Volvió."),
+    ],
+    GEOMETRY,
+    TIPOGRAFIA,
+  ).pages[0]!.blocks[0]!;
+  expect(first.spaceAfterMm).toBeCloseTo(2 * lineHeightMm(ESTILO));
+});
+it("deja tres líneas cuando un párrafo largo cierra el capítulo", () => {
+  const text = palabrasiguales((LINEAS_POR_PAGINA + 2) * PALABRAS_POR_LINEA);
+  const pages = paginate([bloque("final", text, { sectionId: "s" })], GEOMETRY, TIPOGRAFIA).pages;
+  expect(pages).toHaveLength(2);
+  expect(pages[1]!.blocks[0]!.lines).toHaveLength(3);
+  expect(pages.flatMap((p) => p.blocks.flatMap((b) => b.lines.map((l) => l.text))).join(" ")).toBe(
+    text,
+  );
+});
+it("no deja una huérfana al corregir la viuda del párrafo siguiente", () => {
+  const pages = paginate(
+    [
+      bloque("a", palabrasiguales((LINEAS_POR_PAGINA - 2) * PALABRAS_POR_LINEA)),
+      bloque("b", palabrasiguales(3 * PALABRAS_POR_LINEA)),
+    ],
+    GEOMETRY,
+    TIPOGRAFIA,
+  ).pages;
+  expect(pages[0]!.blocks).toHaveLength(1);
+  expect(pages[1]!.blocks[0]!.lines).toHaveLength(3);
+});
