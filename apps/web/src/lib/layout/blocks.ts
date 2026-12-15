@@ -1,4 +1,5 @@
 import { coverStyle, coverSize } from "@/lib/editorial/cover-design";
+import { letteringInset, halfTitleNodes } from "../editorial/title-page";
 import { chapterHeading, type ChapterStyle } from "./studio";
 import {
   CHAPTER_LIKE_SECTION_TYPES,
@@ -260,12 +261,14 @@ export function sectionToBlocks(
     ? document.content.filter((n) => n.type === "image" && n.attrs?.alt !== "Logotipo editorial")
     : [];
   const body =
-    coverTitle && art.length === 1
-      ? [
-          { type: "paragraph", content: [{ type: "text", text: coverTitle }] },
-          ...document.content.filter((n) => n !== art[0]),
-        ]
-      : document.content;
+    section.type === "HALF_TITLE"
+      ? halfTitleNodes(document.content, coverTitle)
+      : coverTitle && art.length === 1
+        ? [
+            { type: "paragraph", content: [{ type: "text", text: coverTitle }] },
+            ...document.content.filter((n) => n !== art[0]),
+          ]
+        : document.content;
   for (const node of body) {
     switch (node.type) {
       case "heading":
@@ -594,20 +597,32 @@ export function bookToBlocks(
                 bottomAnchor:
                   index > 0 &&
                   index === contentBlocks.length - 1 &&
-                  (block.kind === "image" ? Number(block.image?.widthPercent) < 55 : index > 1),
+                  (block.kind === "image"
+                    ? Number(block.image?.widthPercent) < 55
+                    : section.type === "HALF_TITLE" || index > 1),
                 styleOverride: {
                   ...block.styleOverride,
                   firstLineIndentMm: 0,
-                  spaceBeforePt: 0,
+                  spaceBeforePt:
+                    section.type === "HALF_TITLE" && index === 0 && block.image
+                      ? letteringInset(block.image.widthPx ?? 16, block.image.heightPx ?? 9)
+                      : 0,
                   spaceAfterPt:
-                    index > 1 && block.kind === "body"
+                    (section.type === "HALF_TITLE" || index > 1) && block.kind === "body"
                       ? 36
                       : options.preservePdfSpacing &&
                           block.kind === "image" &&
                           index === contentBlocks.length - 1
                         ? 8
                         : 0,
-                  fontSizePt: index > 1 ? 9.5 : options.preservePdfSpacing ? 14 : 12,
+                  fontSizePt:
+                    section.type === "HALF_TITLE"
+                      ? 9.5
+                      : index > 1
+                        ? 9.5
+                        : options.preservePdfSpacing
+                          ? 14
+                          : 12,
                   lineHeight: 1.2,
                 },
               }
@@ -634,10 +649,11 @@ export function bookToBlocks(
                   styleOverride: {
                     ...block.styleOverride,
                     firstLineIndentMm: 0,
+                    ...(section.type === "HALF_TITLE" && index > 0 ? { spaceAfterPt: 36 } : {}),
                     spaceBeforePt:
                       index === 0
                         ? section.type === "HALF_TITLE"
-                          ? 80
+                          ? 92
                           : 50
                         : index === 1
                           ? 16

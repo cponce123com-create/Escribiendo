@@ -15,7 +15,13 @@ import { recomputeBookTotals } from "@/lib/books/statistics";
 import { prisma } from "@/lib/db";
 import { prepareTitleLogo } from "@escribiendo/export-engine";
 import { titleDesign, type TitleDesign } from "./cover-design";
-import { LOGO_ALT, MAX_LOGO_BYTES, logoFormats, titlePageContent } from "./title-page";
+import {
+  LETTERING_ALT,
+  LOGO_ALT,
+  MAX_LOGO_BYTES,
+  logoFormats,
+  titlePageContent,
+} from "./title-page";
 import { settingsRecord } from "./template-settings";
 import {
   preliminaryKeys,
@@ -34,6 +40,7 @@ export async function savePart(input: {
   version: number;
   id: string | null;
   lines: string[];
+  lettering?: boolean;
   logoFile?: File | null;
   remember?: boolean;
   logoWidth?: number;
@@ -48,6 +55,7 @@ export async function savePart(input: {
       include: z.boolean(),
       version: z.number().int().nonnegative(),
       id: z.string().uuid().nullable(),
+      lettering: z.boolean().optional(),
       logoFile: z.instanceof(File).nullable().optional(),
       remember: z.boolean().optional(),
       design: titleDesign.optional(),
@@ -67,7 +75,11 @@ export async function savePart(input: {
   assertCanPerform(session.workspace.role, id ? "section:update" : "section:create");
   if (part === "legal") assertCanPerform(session.workspace.role, "layout:manage");
   const { logoFile, logoWidth } = data.data;
-  if (part !== "title" && (logoFile !== undefined || logoWidth !== undefined))
+  if (
+    part !== "title" &&
+    !(part === "half" && data.data.lettering) &&
+    (logoFile !== undefined || logoWidth !== undefined)
+  )
     return { error: "Sección incorrecta." };
   let logo: TiptapNode | undefined;
   if (logoFile) {
@@ -81,11 +93,18 @@ export async function savePart(input: {
     )
       return { error: "Libro no disponible." };
     const image = await prepareTitleLogo(new Uint8Array(await logoFile.arrayBuffer()));
+    if (image && data.data.lettering && image.heightPx > image.widthPx)
+      return { error: "Elige un rótulo horizontal." };
     if (!image)
       return { error: "No se pudo leer el logotipo. Revisa el formato o reduce sus dimensiones." };
     logo = {
       type: "image",
-      attrs: { ...image, alt: LOGO_ALT, alignment: "center", widthPercent: logoWidth ?? 24 },
+      attrs: {
+        ...image,
+        alt: data.data.lettering ? LETTERING_ALT : LOGO_ALT,
+        alignment: "center",
+        widthPercent: logoWidth ?? 24,
+      },
     };
   }
   try {

@@ -1,4 +1,5 @@
 import "server-only";
+import { editorialSections } from "./title-page";
 import { cache } from "react";
 import { AppError } from "@/lib/errors";
 import {
@@ -648,8 +649,9 @@ export function sectionsForMatter<T extends { id: string; type: string }>(
   sections: readonly T[],
   matter: BookMatter | null,
 ): T[] {
-  if (!matter) return [...sections];
-  return sections.filter((section) => {
+  const normalized = editorialSections(sections);
+  if (!matter) return normalized;
+  return normalized.filter((section) => {
     if (
       matter.tocMode !== "MANUAL" &&
       matter.tocMode !== "DISABLED" &&

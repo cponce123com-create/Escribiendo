@@ -41,6 +41,7 @@ import {
 import { assertTocReliable, stabilizeComposition } from "@/lib/editorial/toc-stabilization";
 import type { SessionContext } from "@/lib/auth/session";
 import type { ExportSection } from "./manuscript";
+import { editorialSections } from "../editorial/title-page";
 import { sectionToBlocks } from "./manuscript";
 import { loadExportImages } from "./images";
 import { isImportedJpeg } from "../layout/image";
@@ -162,7 +163,9 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
 
   const info = FORMAT_INFO[input.format];
   const footnoteCounter = { next: 1 };
-  const sectionBlocks = input.sections.map((section) => sectionToBlocks(section, footnoteCounter));
+  const sectionBlocks = editorialSections(input.sections).map((section) =>
+    sectionToBlocks(section, footnoteCounter),
+  );
   const wordCount = sectionBlocks.reduce(
     (total, blocks) =>
       total + blocks.reduce((sum, block) => sum + (block.text.match(/\S+/gu)?.length ?? 0), 0),
