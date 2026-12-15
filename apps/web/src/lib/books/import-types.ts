@@ -13,6 +13,7 @@ export const IMPORT_SECTION_TYPES = {
   COPYRIGHT: "Página legal original",
   TABLE_OF_CONTENTS: "Índice original",
   TITLE_PAGE: "Portada interior",
+  HALF_TITLE: "Portadilla editorial",
   CUSTOM: "Texto sin clasificar",
 } as const;
 export type ImportSectionType = keyof typeof IMPORT_SECTION_TYPES;

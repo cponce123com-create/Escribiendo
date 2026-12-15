@@ -14,9 +14,18 @@ import { assertCanPerform } from "@/lib/books/permissions";
 import { recomputeBookTotals } from "@/lib/books/statistics";
 import { prisma } from "@/lib/db";
 import { prepareTitleLogo } from "@escribiendo/export-engine";
+import { titleDesign, type TitleDesign } from "./cover-design";
 import { LOGO_ALT, MAX_LOGO_BYTES, logoFormats, titlePageContent } from "./title-page";
 import { settingsRecord } from "./template-settings";
-import { isPart, type WritablePart, partLabels, partTypes, partParagraphs } from "./simple-parts";
+import {
+  preliminaryKeys,
+  preliminaryRank,
+  isPart,
+  type WritablePart,
+  partLabels,
+  partTypes,
+  partParagraphs,
+} from "./simple-parts";
 
 export async function savePart(input: {
   bookId: string;
@@ -26,7 +35,9 @@ export async function savePart(input: {
   id: string | null;
   lines: string[];
   logoFile?: File | null;
+  remember?: boolean;
   logoWidth?: number;
+  design?: TitleDesign;
 }) {
   const context = await assertServerActionOrigin();
   const session = await requireSession();
@@ -38,13 +49,15 @@ export async function savePart(input: {
       version: z.number().int().nonnegative(),
       id: z.string().uuid().nullable(),
       logoFile: z.instanceof(File).nullable().optional(),
+      remember: z.boolean().optional(),
+      design: titleDesign.optional(),
       logoWidth: z.number().int().min(10).max(100).optional(),
       lines: z.array(z.string().max(10000)).max(500),
     })
     .safeParse(input);
   if (
     !data.success ||
-    (data.data.part !== "title" && !data.data.lines.join("").trim()) ||
+    (!["title", "half"].includes(data.data.part) && !data.data.lines.join("").trim()) ||
     data.data.lines.join("").length > 50000
   )
     return { error: "Revisa el contenido y su extensión." };
@@ -89,35 +102,45 @@ export async function savePart(input: {
         });
         if ((old?.id ?? null) !== id || (old?.version ?? 0) !== version)
           throw new Error("CONFLICT");
-        const nodes = old ? parseTiptapDocument(old.content).content : [];
+        const previous = old ? parseTiptapDocument(old.content) : null;
+        const nodes = previous?.content ?? [];
+        const cover = part === "title" || part === "half";
         const document = parseTiptapDocument({
           type: "doc",
-          content:
-            part === "title"
-              ? titlePageContent(nodes, lines, logoFile === null ? null : logo, logoWidth)
-              : partParagraphs(lines, nodes),
+          ...(cover && data.data.design
+            ? { attrs: { ...previous?.attrs, coverDesign: data.data.design } }
+            : previous?.attrs
+              ? { attrs: previous.attrs }
+              : {}),
+          content: cover
+            ? titlePageContent(nodes, lines, logoFile === null ? null : logo, logoWidth)
+            : partParagraphs(lines, nodes),
         });
         if (
-          part === "title" &&
+          cover &&
           !document.content.some((node) => node.type !== "paragraph" || node.content?.length)
         )
           throw new Error("EMPTY");
         const content = document as unknown as Prisma.InputJsonValue;
         const wordCount = countWordsInDocument(document);
         const next = { content, wordCount, version: version + 1 };
-        if (!old && part === "title") {
-          await tx.bookSection.updateMany({
+        let position = 0;
+        if (!old) {
+          const roots = await tx.bookSection.findMany({
             where: { bookId, parentId: null, deletedAt: null },
-            data: { sortOrder: { increment: 1 } },
+            select: { type: true, sortOrder: true },
+            orderBy: { sortOrder: "asc" },
           });
+          const boundary = preliminaryKeys.some((k) => k === part)
+            ? roots.find((r) => preliminaryRank(r.type) > preliminaryRank(type))
+            : undefined;
+          position = boundary?.sortOrder ?? (roots.at(-1)?.sortOrder ?? -1) + 1;
+          if (boundary)
+            await tx.bookSection.updateMany({
+              where: { bookId, parentId: null, deletedAt: null, sortOrder: { gte: position } },
+              data: { sortOrder: { increment: 1 } },
+            });
         }
-        const last =
-          old || part === "title"
-            ? null
-            : await tx.bookSection.aggregate({
-                where: { bookId, parentId: null, deletedAt: null },
-                _max: { sortOrder: true },
-              });
         const section = old
           ? await tx.bookSection.update({
               where: { id: old.id, version },
@@ -129,11 +152,11 @@ export async function savePart(input: {
                 bookId,
                 type,
                 title: partLabels[part],
-                sortOrder: part === "title" ? 0 : (last?._max.sortOrder ?? -1) + 1,
+                sortOrder: position,
                 includeInExport: include,
                 ...next,
-                showTitle: ["thanks", "notes", "bio", "books"].includes(part),
-                showInToc: false,
+                showTitle: ["prologue", "thanks", "notes", "bio", "books"].includes(part),
+                showInToc: part === "prologue",
                 pageBreakBefore: true,
               },
               select: { id: true, title: true },
@@ -186,6 +209,23 @@ export async function savePart(input: {
                 data: edition ? { editionId: edition.id } : {},
               },
             });
+        }
+        if (part === "title" && data.data.remember && data.data.design) {
+          const key = { workspaceId, userId: session.user.id };
+          const seal = document.content.find(
+            (n) => n.type === "image" && n.attrs?.alt === LOGO_ALT,
+          );
+          const coverDefaults = JSON.stringify({
+            design: { ...data.data.design, artTitle: undefined },
+            imprint: lines[2] ?? "",
+            logo: seal?.attrs?.src,
+            width: seal?.attrs?.widthPercent,
+          });
+          await tx.editorialPreference.upsert({
+            where: { workspaceId_userId: key },
+            create: { ...key, coverDefaults },
+            update: { coverDefaults },
+          });
         }
         await recomputeBookTotals(tx, bookId);
         return { id: section.id, version: next.version };

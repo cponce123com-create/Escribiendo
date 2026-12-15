@@ -1,3 +1,7 @@
+import { getBookEdition, getDefaultLayoutProfile } from "@/lib/layout/profiles";
+import { prisma } from "@/lib/db";
+import { coverStyle, coverDefaults } from "@/lib/editorial/cover-design";
+import { isImportedJpeg } from "@/lib/layout/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { parseTiptapDocument } from "@escribiendo/book-schema";
@@ -41,6 +45,21 @@ export async function PartWorkspace({
   if ((id || selected) && !section) notFound();
   const book = section?.book ?? (await getBook(session, bookId));
   if (!book) notFound();
+  const cover = part === "title" || part === "half";
+  const [profile, preferences] = await Promise.all([
+    cover
+      ? getBookEdition(session, bookId).then((e) => e?.profile ?? getDefaultLayoutProfile(session))
+      : null,
+    !section && (cover || part === "legal")
+      ? prisma.editorialPreference.findUnique({
+          where: {
+            workspaceId_userId: { workspaceId: session.workspace.id, userId: session.user.id },
+          },
+          select: { imprint: true, coverDefaults: true },
+        })
+      : null,
+  ]);
+  const defaults = coverDefaults(preferences?.coverDefaults);
   const nodes = section ? parseTiptapDocument(section.content).content : [];
   const lines = nodes.map((n) => n.content?.map((t) => t.text).join("") ?? "");
   const role = session.workspace.role;
@@ -113,8 +132,22 @@ export async function PartWorkspace({
                 </>
               )}
             </div>
-          ) : part === "title" ? (
+          ) : part === "title" || part === "half" ? (
             <TitleEditor
+              legacyHalf={part === "title" && label === "Portadilla editorial"}
+              margins={{
+                top: profile?.marginTopMm ?? 20,
+                bottom: profile?.marginBottomMm ?? 20,
+                inner: (profile?.marginInnerMm ?? 18) + (profile?.gutterMm ?? 0),
+                outer: profile?.marginOuterMm ?? 14,
+              }}
+              part={part}
+              design={defaults?.design ?? coverStyle(section?.content)}
+              pageWidth={profile?.pageWidthMm ?? 150}
+              pageHeight={profile?.pageHeightMm ?? 210}
+              defaultSeal={part === "title" && isImportedJpeg(defaults?.logo) ? defaults.logo : ""}
+              defaultWidth={defaults?.width ?? 24}
+              imprint={defaults?.imprint ?? ""}
               ownerKey={session.workspace.id + ":" + session.user.id}
               key={loaded?.id ?? id ?? part}
               bookId={bookId}
@@ -128,6 +161,7 @@ export async function PartWorkspace({
             />
           ) : simpleParagraphs(nodes) ? (
             <PartEditor
+              profile={preferences?.imprint ?? null}
               key={loaded?.id ?? id ?? part}
               ownerKey={session.workspace.id + ":" + session.user.id}
               included={
@@ -151,7 +185,11 @@ export async function PartWorkspace({
             </div>
           )}
           <footer className="part-links">
-            {complete && <Link href={complete}>Editor completo</Link>}
+            {complete &&
+              (!cover ||
+                !simpleParagraphs(
+                  nodes.filter((n) => n.type !== "image" || n.attrs?.alt !== "Logotipo editorial"),
+                )) && <Link href={complete}>Editor completo</Link>}
             {advanced && <Link href={advanced}>Opciones avanzadas</Link>}
             <Link href={root + "/export"}>Exportar</Link>
           </footer>

@@ -129,3 +129,54 @@ test("la primera portada creada desde la ficha precede al capítulo y conserva l
   await expect(sections.first()).toContainText("Portada interior");
   await expect(sections.nth(1)).toContainText("El viaje");
 });
+
+test("los cinco preliminares aparecen al crear y se guardan en orden aunque se completen al revés", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const title = "La ciudad y el mar " + randomUUID().slice(0, 8);
+  await page.goto("/books/new");
+  await page.getByLabel("Título", { exact: true }).fill(title);
+  await page.getByLabel("Autoría").fill("Ana Torres");
+  await page.getByRole("button", { name: "Crear libro" }).click();
+  const parts = [
+    "Portada interior",
+    "Página legal",
+    "Portadilla editorial",
+    "Dedicatoria",
+    "Prólogo",
+  ];
+  const first = page.getByRole("navigation", { name: "Preliminares" });
+  await expect(first.getByRole("link")).toHaveText(parts);
+  await first.getByText("Portadilla editorial").click();
+  const nav = page.locator("#studio-manuscript-navigation");
+  await expect(page.getByLabel("Autor o seudónimo")).toHaveCount(0);
+  await page.getByLabel("Editorial · Ciudad y año").fill("Sur · Lima 2026");
+  await page.getByText("Tipografía del título").click();
+  await page.getByLabel("Tamaño del título").selectOption("28");
+  await page.getByLabel("Estilo del título").selectOption("bold");
+  await page.getByRole("button", { name: "Guardar portadilla" }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  await nav.getByText("Página legal", { exact: true }).click();
+  for (const [name, v] of [
+    ["Edición", "2.ª edición"],
+    ["Mes", "febrero"],
+    ["Año", "2026"],
+  ] as const)
+    await page.getByRole("combobox", { name, exact: true }).selectOption(v);
+  await page.getByRole("button", { name: "Guardar y usar esta página" }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  await nav.getByRole("link", { name: "Portadilla editorial", exact: true }).click();
+  await page.getByText("Tipografía del título").click();
+  await expect(page.getByLabel("Tamaño del título")).toHaveValue("28");
+  await expect(page.locator(".title-paper small")).toHaveText("Sur · Lima 2026");
+  await nav.getByText("Página legal", { exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Año", exact: true })).toHaveValue("2026");
+  await expect(page.getByRole("combobox", { name: "Mes", exact: true })).toHaveValue("febrero");
+  await expect(page.getByRole("combobox", { name: "Edición", exact: true })).toHaveValue(
+    "2.ª edición",
+  );
+  await expect(nav.locator(".studio-section-group").first()).toContainText(
+    /Portada interior.*Página legal.*Portadilla editorial.*Dedicatoria.*Prólogo/su,
+  );
+});

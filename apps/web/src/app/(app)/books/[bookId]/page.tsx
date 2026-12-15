@@ -1,3 +1,4 @@
+import { preliminaryKeys, partLabels } from "@/lib/editorial/simple-parts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -226,6 +227,20 @@ export default async function BookPage({ params }: BookPageProps) {
       </section>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <section className="panel p-6" aria-labelledby="structure-title">
+          {sections.length === 0 && (
+            <nav aria-label="Preliminares" className="mb-5 flex flex-wrap gap-2">
+              {preliminaryKeys.map((k) => (
+                <Link
+                  prefetch={false}
+                  key={k}
+                  className="btn btn-secondary"
+                  href={`/books/${book.id}/partes?tipo=${k}`}
+                >
+                  {partLabels[k]}
+                </Link>
+              ))}
+            </nav>
+          )}
           <h2
             id="structure-title"
             tabIndex={-1}

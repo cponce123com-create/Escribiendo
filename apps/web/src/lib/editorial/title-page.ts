@@ -30,7 +30,7 @@ export function titlePageModel(nodes: TiptapNode[], title = "", author = "") {
                       ? "Título"
                       : /^editorial\s/iu.test(textOf(node))
                         ? "Sello editorial"
-                        : "Texto " + (i + 1),
+                        : "Crédito adicional " + (i + 1),
                 value: textOf(node),
               },
             ]

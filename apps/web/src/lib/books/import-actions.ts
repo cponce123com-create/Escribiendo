@@ -291,6 +291,7 @@ export async function importBookAction(
           ...(imported.format === "pdf" &&
           [
             "TITLE_PAGE",
+            "HALF_TITLE",
             "DEDICATION",
             "ABOUT_AUTHOR",
             "EPILOGUE",
@@ -301,9 +302,14 @@ export async function importBookAction(
             : {}),
           showInToc:
             section.showInToc ??
-            !["COPYRIGHT", "TABLE_OF_CONTENTS", "TITLE_PAGE", "DEDICATION", "EPIGRAPH"].includes(
-              section.type,
-            ),
+            ![
+              "COPYRIGHT",
+              "TABLE_OF_CONTENTS",
+              "TITLE_PAGE",
+              "HALF_TITLE",
+              "DEDICATION",
+              "EPIGRAPH",
+            ].includes(section.type),
           title: section.title,
           content: section.content,
           wordCount: section.wordCount,

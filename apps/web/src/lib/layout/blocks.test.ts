@@ -727,3 +727,58 @@ it("un sello no convierte el título escrito en una portada ilustrada", () => {
   expect(blocks[1]?.bottomAnchor).toBe(true);
   expect(blocks[1]?.image?.widthPercent).toBe(24);
 });
+
+describe("Portadas con estructura fija", () => {
+  const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+  const coverDesign = { family: "sans-serif", size: 28, weight: "boldItalic", uppercase: true };
+  const section = {
+    ...seccion({
+      ...documentoBase(),
+      content: [paragraph("La lluvia"), paragraph("Sur · Lima 2026")],
+    }),
+    type: "HALF_TITLE",
+    isChapter: false,
+    showTitle: false,
+    pageBreakBefore: true,
+  };
+  function documentoBase() {
+    return { type: "doc", attrs: { coverDesign } };
+  }
+  it("ancla el sello al pie sin extender el estilo del título", () => {
+    const [title, seal] = bookToBlocks([section]);
+    expect(title?.styleOverride).toMatchObject({
+      fontFamily: "sans-serif",
+      fontSizePt: 28,
+      uppercase: true,
+    });
+    expect(title?.runs?.[0]?.marks).toMatchObject({ bold: true, italic: true });
+    expect(seal).toMatchObject({
+      text: "Sur · Lima 2026",
+      bottomAnchor: true,
+      alignment: "center",
+    });
+    expect(seal?.styleOverride?.fontSizePt).toBe(10);
+  });
+  it("permite elegir texto y restaurar la ilustración original", () => {
+    const content = {
+      ...documentoBase(),
+      content: [
+        { type: "image", attrs: { src: "https://example.org/art.jpg", alt: "Ilustración" } },
+        paragraph("Ana"),
+      ],
+    };
+    const replaced = {
+      ...content,
+      attrs: { coverDesign: { ...coverDesign, artTitle: "La tormenta" } },
+    };
+    expect(bookToBlocks([{ ...section, content: replaced }]).map((b) => b.text)).toEqual([
+      "La tormenta",
+      "Ana",
+    ]);
+    expect(bookToBlocks([{ ...section, content }])[0]?.kind).toBe("image");
+  });
+  it("reduce el tamaño de un título largo", () => {
+    const content = { ...documentoBase(), content: [paragraph("Caminos del sur ".repeat(10))] };
+    expect(bookToBlocks([{ ...section, content }])[0]?.styleOverride?.fontSizePt).toBe(14);
+  });
+});

@@ -26,7 +26,7 @@ export const legalFieldsSchema = z
 export const LEGAL_FIELD_LABELS: Record<string, string> = {
   rightsHolder: "Titular de derechos",
   copyrightYear: "Año de copyright",
-  publicationDate: "Fecha de publicación (AAAA-MM-DD, AAAA-MM o AAAA)",
+  publicationDate: "Año de publicación",
   publicationCity: "Ciudad",
   publicationCountry: "País (código PE para Perú)",
   publisherName: "Editorial",

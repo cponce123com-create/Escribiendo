@@ -2,7 +2,9 @@ import type { TiptapNode } from "@escribiendo/book-schema";
 export const partLabels = {
   title: "Portada interior",
   legal: "Página legal",
+  half: "Portadilla editorial",
   dedication: "Dedicatoria",
+  prologue: "Prólogo",
   epigraph: "Epígrafe",
   toc: "Índice",
   thanks: "Agradecimientos",
@@ -10,11 +12,14 @@ export const partLabels = {
   bio: "Sobre el autor",
   books: "Otros libros",
 } as const;
+export const preliminaryKeys = ["title", "legal", "half", "dedication", "prologue"] as const;
 export type Part = keyof typeof partLabels;
 export const partTypes = {
   title: "TITLE_PAGE",
   legal: "COPYRIGHT",
+  half: "HALF_TITLE",
   dedication: "DEDICATION",
+  prologue: "PROLOGUE",
   epigraph: "EPIGRAPH",
   toc: "TABLE_OF_CONTENTS",
   thanks: "ACKNOWLEDGMENTS",
@@ -84,7 +89,14 @@ export function readCredits(lines: string[]) {
   if (free.length === 2) {
     take(3);
     take(4);
-  } else if (free.length === 1) take(/edici[oó]n/iu.test(free[0]!) ? 4 : 3);
+  } else if (free.length === 1)
+    take(
+      /edici[oó]n|^(?:(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?: de)?(?: |$))?(?:\d{4})?$/iu.test(
+        free[0]!,
+      )
+        ? 4
+        : 3,
+    );
   take(5);
   take(6);
   take(7);
@@ -121,4 +133,9 @@ export function partParagraphs(lines: string[], nodes: TiptapNode[]) {
       content: text ? [{ type: "text", text, ...(marks?.length ? { marks } : {}) }] : [],
     };
   });
+}
+
+export function preliminaryRank(type: string) {
+  const rank = preliminaryKeys.findIndex((k) => partTypes[k] === type);
+  return rank < 0 ? preliminaryKeys.length : rank;
 }

@@ -35,6 +35,8 @@ test("recupera preliminares tras Atrás, Adelante y recarga sin resucitar descar
   await open("Página legal");
   const publisher = page.getByLabel("Editorial", { exact: true });
   await expect(publisher).toBeVisible();
+  const originalPublisher = await publisher.inputValue();
+  expect(originalPublisher).not.toBe("Editora del Sur");
   await open("Portada interior");
   await expect(field).toHaveValue("Sello Uno");
   await field.fill("Sello Dos");
@@ -71,7 +73,7 @@ test("recupera preliminares tras Atrás, Adelante y recarga sin resucitar descar
   await expect(dedication).toHaveValue("Para mi familia");
   await expect(include).not.toBeChecked();
   await page.goBack();
-  await expect(publisher).toHaveValue("");
+  await expect(publisher).toHaveValue(originalPublisher);
   await open("Dedicatoria");
   await expect(dedication).toHaveValue("Para mi familia");
 });

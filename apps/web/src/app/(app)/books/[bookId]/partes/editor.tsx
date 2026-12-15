@@ -1,4 +1,5 @@
 "use client";
+import { EditionFields } from "@/components/layout/edition-fields";
 import { writePreference, readPreference } from "@/lib/layout/preferences";
 import { usePartGuard } from "./use-part-guard";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import {
 import { savePart } from "@/lib/editorial/part-action";
 
 export function PartEditor({
+  profile,
   ownerKey,
   included,
   bookId,
@@ -25,6 +27,7 @@ export function PartEditor({
   usesTemplate,
 }: {
   bookId: string;
+  profile: string | null;
   part: WritablePart;
   included: boolean;
   ownerKey: string;
@@ -36,13 +39,34 @@ export function PartEditor({
   editable: boolean;
   usesTemplate: boolean;
 }) {
+  const imprintDefaults = (() => {
+    try {
+      const a = JSON.parse(profile ?? "null");
+      return Array.isArray(a) && a.length === 5 && a.every((x) => typeof x === "string")
+        ? (a as string[])
+        : null;
+    } catch {
+      return null;
+    }
+  })();
   const credits =
     part === "legal"
       ? lines.some((l) => l.trim())
         ? readCredits(lines)
         : {
-            notice: "© Reservados todos los derechos.",
-            values: [title, author, "", "", "", "", "", ""],
+            notice:
+              imprintDefaults?.[4] ??
+              "© Reservados todos los derechos.\n\nEsta obra está protegida por la legislación peruana sobre derechos de autor. Queda prohibida la reproducción, distribución, comunicación pública o transformación, total o parcial, de esta obra, por cualquier medio o procedimiento, sin la autorización previa y por escrito del titular de los derechos.\n\nEl incumplimiento de estas disposiciones podrá ser sancionado conforme a la ley.",
+            values: [
+              title,
+              author,
+              imprintDefaults?.[0] ?? "",
+              imprintDefaults?.[1] ?? "",
+              "",
+              "",
+              imprintDefaults?.[2] ?? "",
+              imprintDefaults?.[3] ?? "",
+            ],
           }
       : null;
   const [dirty, setDirty] = useState(false);
@@ -163,17 +187,27 @@ export function PartEditor({
         )}
         {credits && (
           <div className="part-credit-fields">
-            {creditFields.map((label, i) => (
-              <label className="text-sm font-medium" key={label}>
-                {label}
-                <input
-                  className={field}
-                  value={values[i]}
-                  required={i < 2}
-                  onChange={(e) => setValues(values.map((v, j) => (i === j ? e.target.value : v)))}
+            {creditFields.map((label, i) =>
+              i === 4 ? (
+                <EditionFields
+                  key={label}
+                  value={values[i] ?? ""}
+                  onChange={(value) => setValues(values.map((v, j) => (i === j ? value : v)))}
                 />
-              </label>
-            ))}
+              ) : (
+                <label className="text-sm font-medium" key={label}>
+                  {label}
+                  <input
+                    className={field}
+                    value={values[i]}
+                    required={i < 2}
+                    onChange={(e) =>
+                      setValues(values.map((v, j) => (i === j ? e.target.value : v)))
+                    }
+                  />
+                </label>
+              ),
+            )}
           </div>
         )}
         <label className="block text-sm font-medium">
