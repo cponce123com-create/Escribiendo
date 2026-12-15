@@ -287,7 +287,15 @@ export function sectionToBlocks(
           lineHeight >= 1.2 &&
           lineHeight <= 1.5
         )
-          block.styleOverride = { ...block.styleOverride, lineHeight };
+          // Interlineados amplios del PDF de origen no deben multiplicarse
+          // sin límite al componer la narrativa con otra familia y cuerpo.
+          block.styleOverride = {
+            ...block.styleOverride,
+            lineHeight:
+              section.isChapter || ["PROLOGUE", "EPILOGUE"].includes(section.type)
+                ? Math.min(1.32, lineHeight)
+                : lineHeight,
+          };
         break;
       }
 

@@ -345,7 +345,8 @@ function FootnoteArea({ page, typography, topMm, leftMm, widthMm }: FootnoteArea
         fontSize: `${fontSizePt}pt`,
         lineHeight: `${lineHeightPt}pt`,
         color: "#000000",
-        WebkitTextStrokeWidth: family === "serif" ? "var(--preview-stroke, 0px)" : undefined,
+        WebkitTextStrokeWidth:
+          fontSizePt > 10 && family === "serif" ? "var(--preview-stroke, 0px)" : undefined,
         fontKerning: "none",
         fontVariantLigatures: "none",
         fontSynthesis: "none",
@@ -420,7 +421,7 @@ function PreviewBlock({
         color: "#000000",
         fontWeight: isHeadingKind(block.kind) ? 700 : undefined,
         WebkitTextStrokeWidth:
-          style.fontFamily === "serif" && !isHeadingKind(block.kind)
+          style.fontSizePt > 10 && style.fontFamily === "serif" && !isHeadingKind(block.kind)
             ? "var(--preview-stroke, 0px)"
             : undefined,
         fontKerning: "none",

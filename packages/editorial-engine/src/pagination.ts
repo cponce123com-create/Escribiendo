@@ -842,17 +842,46 @@ export function paginate(
       ...(measure ? { measure } : {}),
     };
 
-    const wrap = (): LaidOutLine[] =>
+    const wrapAt = (options: typeof breakOptions): LaidOutLine[] =>
       block.runs && block.runs.length > 0
-        ? breakRunsIntoLines(block.runs, breakOptions)
-        : breakIntoLines(block.text, breakOptions).map((line) => ({
+        ? breakRunsIntoLines(block.runs, options)
+        : breakIntoLines(block.text, options).map((line) => ({
             ...line,
             segments: [{ text: line.text }],
           }));
 
+    const balanceTitle =
+      (block.kind === "chapterTitle" || (block.kind === "body" && style.balanced === true)) &&
+      style.alignment === "center" &&
+      !block.tocEntry &&
+      !dropCap &&
+      !indentMm;
+    const wrap = () => {
+      let best = wrapAt(breakOptions);
+      if (
+        !balanceTitle ||
+        best.length < 2 ||
+        best.length > 5 ||
+        best.some((l) => l.overflow || l.hyphenated)
+      )
+        return best;
+      // Buscar el ancho más estrecho que mantenga todos los renglones.
+      const count = best.length;
+      let low = widthMm / 2,
+        high = widthMm;
+      for (let pass = 0; pass < 7; pass++) {
+        const mid = (low + high) / 2;
+        const candidate = wrapAt({ ...breakOptions, lineWidthMm: mid });
+        if (candidate.length === count && candidate.every((l) => !l.overflow && !l.hyphenated)) {
+          high = mid;
+          best = candidate;
+        } else low = mid;
+      }
+      return best;
+    };
     let lines =
       reuseLines && !block.tocEntry
-        ? reuseLines([block.text, block.runs, breakOptions], wrap)
+        ? reuseLines([block.text, block.runs, breakOptions, balanceTitle], wrap)
         : wrap();
     if (block.tocEntry) {
       const entry = block.tocEntry;

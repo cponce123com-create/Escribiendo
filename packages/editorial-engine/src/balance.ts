@@ -18,9 +18,11 @@ export interface Span {
 const vowels = /[aeiouáéíóúü]/iu;
 // Solo divisiones interiores con un núcleo a ambos lados. No intentar
 // resolver hiatos, siglas, enlaces, extranjerismos ni guiones léxicos.
-export function spanishBreaks(word: string) {
-  if (word.length < 6 || word.length > 48 || !/^[a-záéíóúñü]+[.,;:!?»]?$/u.test(word)) return [];
-  const core = word.replace(/[.,;:!?»]$/u, "");
+export function spanishBreaks(word: string): number[] {
+  const prefix = word.match(/^[¿¡«“(—]+/u)?.[0].length ?? 0;
+  if (prefix) return spanishBreaks(word.slice(prefix)).map((cut) => cut + prefix);
+  if (word.length < 6 || word.length > 48 || !/^[a-záéíóúñü]+[.,;:!?»”)]*$/u.test(word)) return [];
+  const core = word.replace(/[.,;:!?»”)]+$/u, "");
   const cuts: number[] = [];
   for (let i = 1; i < core.length - 1; i++) {
     if (!vowels.test(core[i - 1]!) || vowels.test(core[i]!)) continue;

@@ -70,3 +70,9 @@ it("penaliza huecos que se alinean a lo largo de tres renglones con sangría", (
   expect(alignedSpaces([15, 25], 45, 2, second.spaces).rivers).toBe(2);
   expect(alignedSpaces([18, 28], 45, 2, second.spaces).rivers).toBe(0);
 });
+
+it("cuenta los signos de apertura al dividir diálogos y citas", () => {
+  expect(spanishBreaks("—¿montaña?»")).toEqual([5]);
+  expect(spanishBreaks("«carretera».")).toEqual(spanishBreaks("carretera").map((n) => n + 1));
+  expect(spanishBreaks("—¿Arequipa?")).toEqual([]);
+});

@@ -862,6 +862,7 @@ function pageContent(
 
       // Relleno y trazo en una sola operación de texto. q/Q aísla el estado del resto de la página.
       const thicken =
+        run.sizePt > 10 &&
         serifStrokeEm > 0 &&
         serifStrokeEm <= 0.02 &&
         (run.family ?? "serif") === "serif" &&
