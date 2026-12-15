@@ -201,3 +201,32 @@ it("agrupa cursivas separadas por espacios de PDF y mantiene el resto sin marcas
     { type: "text", text: " final." },
   ]);
 });
+
+it("permite conservar el salto antes de una acotación de diálogo", () => {
+  const pages = [
+    {
+      height: 800,
+      items: [
+        line("—¿Sabes dónde están las llaves?", 650),
+        line("—preguntó Ana.", 637),
+        line("—Aquí.", 624),
+      ],
+    },
+  ];
+  const { blocks, dialogues } = pdfImportBlocks(pages);
+  expect(blocks.map((b) => b.text)).toEqual([
+    "—¿Sabes dónde están las llaves? —preguntó Ana.",
+    "—Aquí.",
+  ]);
+  expect(dialogues).toHaveLength(1);
+  expect(pdfImportBlocks(pages, new Set([dialogues[0]!.id])).blocks).toHaveLength(3);
+});
+it.each([
+  line("—respondió Ana.", 637, 55),
+  line("—respondió Ana.", 620),
+  line("—Respondió Ana.", 637),
+  line("—dijote.", 637),
+])("respeta nuevos párrafos y otras voces (%o)", (next) => {
+  const pages = [{ height: 800, items: [line("—¿Sabes dónde están las llaves?", 650), next] }];
+  expect(pdfImportBlocks(pages).dialogues).toEqual([]);
+});

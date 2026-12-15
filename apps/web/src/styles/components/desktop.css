@@ -122,7 +122,7 @@
 .edition-controls fieldset {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "chapters" "sample" "settings";
+  grid-template-areas: "settings" "chapters" "sample";
   gap: 1rem;
   align-items: start;
 }

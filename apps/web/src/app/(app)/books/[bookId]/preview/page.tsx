@@ -82,74 +82,89 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
     ) : null;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <header className="space-y-2">
-        <p className="eyebrow">
-          <Link className="underline" href={`/books/${book.id}`}>
+    <div className="mx-auto max-w-5xl space-y-2">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <Link className="block truncate text-xs underline" href={`/books/${book.id}`}>
             {book.title}
           </Link>
-        </p>
-        <h1 className="font-serif text-[clamp(1.8rem,3.5vw,2.6rem)] leading-[1.05] text-ink">
-          Vista previa paginada
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          {pageCount} {pageCount === 1 ? "página" : "páginas"}
-          {preview.cover ? " (portada incluida)" : ""}
-          {template ? ` con la plantilla «${template.name}»` : ` con el perfil «${profile.name}»`} (
-          {profile.pageWidthMm} × {profile.pageHeightMm} mm) y {formatNumber(preview.wordCount)}{" "}
-          palabras en {preview.sectionCount} {preview.sectionCount === 1 ? "sección" : "secciones"}.
-        </p>
-        <p className="text-xs text-ink-muted">
-          {preview.realMetrics
-            ? "Composición con métricas reales de la fuente del PDF."
-            : "Vista aproximada. Las fuentes del PDF no están disponibles."}{" "}
-          <Link className="underline" href={`/books/${book.id}/edicion`}>
-            Inicial capitular {preview.dropCaps ? "activada" : "desactivada"}
+          <h1 className="font-serif text-[clamp(1.35rem,2.4vw,1.85rem)] leading-tight text-ink">
+            Vista previa paginada
+          </h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            aria-label="Ajustar maquetación"
+            className="btn btn-secondary"
+            href={`/books/${book.id}/layout`}
+          >
+            Maquetación
           </Link>
-        </p>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <Link className="btn btn-secondary" href={`/books/${book.id}/layout`}>
-            Ajustar maquetación
-          </Link>
-          <Link className="btn btn-primary" href={`/books/${book.id}/export`}>
-            Siguiente: exportar →
+          <Link
+            aria-label="Siguiente: exportar"
+            className="btn btn-primary"
+            href={`/books/${book.id}/export`}
+          >
+            Exportar →
           </Link>
         </div>
       </header>
 
       <BookFlowNav bookId={book.id} current="preview" />
 
-      <section className="panel px-4 py-3" aria-label="diagnóstico de composición">
-        <DiagnosticsPanel diagnostics={diagnostics} />
-      </section>
-
-      {preview.outline.length > 0 ? (
-        <section className="panel px-4 py-3" aria-label="índice">
-          <details>
-            <summary className="cursor-pointer font-semibold text-sm">
-              Índice · {preview.outline.length} secciones
-            </summary>
-            <ol className="mt-5 space-y-2 text-sm text-ink-soft">
-              {preview.outline.map((item) => (
-                <li key={`${item.pageIndex}-${item.title}`} className="flex gap-4">
-                  <span className="w-10 shrink-0 text-right font-mono text-xs text-ink-muted">
-                    {item.pageIndex + 1}
-                  </span>
-                  <Link
-                    prefetch={false}
-                    className="underline"
-                    href={`${previewGroup(item.pageIndex + 1) === current ? "" : "?grupo=" + previewGroup(item.pageIndex + 1)}#hoja-${item.pageIndex + 1}`}
-                  >
-                    {item.title}
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </details>
+      <div className="panel flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2 text-sm">
+        <p className="w-full text-xs text-ink-soft">
+          {pageCount} {pageCount === 1 ? "página" : "páginas"}
+          {template
+            ? ` con la plantilla «${template.name}»`
+            : ` con el perfil «${profile.name}»`} · {profile.pageWidthMm} × {profile.pageHeightMm}{" "}
+          mm ·{" "}
+          {preview.realMetrics
+            ? "métricas reales de la fuente"
+            : "Vista aproximada. Fuentes del PDF no disponibles."}
+        </p>
+        <section aria-label="diagnóstico de composición">
+          <DiagnosticsPanel diagnostics={diagnostics} />
         </section>
-      ) : null}
 
-      {controls}
+        {preview.outline.length > 0 ? (
+          <section aria-label="índice">
+            <details>
+              <summary className="cursor-pointer font-semibold text-sm">
+                Índice · {preview.outline.length} secciones
+              </summary>
+              <ol className="mt-5 space-y-2 text-sm text-ink-soft">
+                {preview.outline.map((item) => (
+                  <li key={`${item.pageIndex}-${item.title}`} className="flex gap-4">
+                    <span className="w-10 shrink-0 text-right font-mono text-xs text-ink-muted">
+                      {item.pageIndex + 1}
+                    </span>
+                    <Link
+                      prefetch={false}
+                      className="underline"
+                      href={`${previewGroup(item.pageIndex + 1) === current ? "" : "?grupo=" + previewGroup(item.pageIndex + 1)}#hoja-${item.pageIndex + 1}`}
+                    >
+                      {item.title}
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </section>
+        ) : null}
+
+        <details>
+          <summary className="cursor-pointer">Detalles</summary>
+          <p>
+            {formatNumber(preview.wordCount)} palabras · {preview.sectionCount} secciones
+            {preview.cover ? " · Portada incluida" : ""}
+          </p>
+          <Link className="underline" href={`/books/${book.id}/edicion`}>
+            Inicial capitular {preview.dropCaps ? "activada" : "desactivada"}
+          </Link>
+        </details>
+        <div className="ml-auto">{controls}</div>
+      </div>
       <div className={template?.config.serifFace === "garamond" ? "preview-garamond" : undefined}>
         <PreviewScale
           start={start}

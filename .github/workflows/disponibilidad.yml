@@ -1,0 +1,40 @@
+name: Disponibilidad de Escribiendo
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Verificación"]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: disponibilidad-produccion
+  cancel-in-progress: true
+
+jobs:
+  disponibilidad:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      WEB_URL: ${{ vars.ESCRIBIENDO_WEB_URL || 'https://escribiendo-6ypc.onrender.com' }}
+    steps:
+      - name: Comprobar aplicación, base de datos y esquema
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="${WEB_URL%/}/api/health/ready"
+          for intento in {1..6}; do
+            if code=$(curl --proto '=https' -sS --max-time 30 -o estado.json -w '%{http_code}' "$url") &&
+              [[ "$code" == 200 ]] &&
+              jq -e '.status == "ready" and .checks.application == "ok" and .checks.database == "ok" and .checks.schema == "ok"' estado.json >/dev/null; then
+              echo 'Aplicación, base de datos y esquema disponibles.'
+              exit 0
+            fi
+            echo "Intento $intento sin disponibilidad confirmada."
+            if (( intento < 6 )); then sleep 30; fi
+          done
+          echo '::error::Revisar disponibilidad de Escribiendo y migraciones en Render.'
+          exit 1

@@ -834,7 +834,12 @@ export function EditionSelector({
                 ))}
             </select>
           )}
-          <div className="max-h-[67vh] overflow-auto py-5">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Vista de la maqueta"
+            className="max-h-[67vh] overflow-auto py-5 focus-visible:outline-2 focus-visible:outline-accent"
+          >
             {/* La política de producción bloquea los atributos de estilo del
                 HTML inicial. Montar la geometría en el cliente, como en el lector. */}
             {ready ? (

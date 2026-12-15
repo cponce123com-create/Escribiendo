@@ -365,3 +365,15 @@ al arrancar si está ausente o es corta. La clave de ejemplo del workflow E2E
 solo sirve para datos desechables y no debe copiarse a producción. Rotar la
 clave invalida los enlaces de descarga anteriores; las exportaciones se pueden
 volver a descargar con una firma nueva. No hace falta migración.
+
+### Aviso de disponibilidad
+
+El flujo **Disponibilidad de Escribiendo** consulta `/api/health/ready` tras una
+verificación exitosa de un push a `main`. También se puede ejecutar manualmente
+desde Actions. Para cambiar el origen HTTPS, configura la variable de repositorio
+`ESCRIBIENDO_WEB_URL`. Tras seis intentos fallidos, Actions marca el flujo como
+fallido. Activa las notificaciones de fallos de Actions para recibir el aviso.
+
+La prueba comprueba la versión que atiende tráfico en ese momento. Confirma el
+commit desplegado en Render por separado. El chequeo de vida de Render sigue
+en `/api/health` para evitar reinicios por la suspensión temporal de Neon.

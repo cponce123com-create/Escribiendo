@@ -1,3 +1,4 @@
+import type { PdfDialogue } from "./import-types";
 import type { TiptapNode } from "@escribiendo/book-schema";
 import type { readInteriorGraphics } from "./pdf-cover";
 import { isImportHeading, type ImportTextBlock } from "./import-detection";
@@ -100,12 +101,17 @@ function pageLines(page: PdfImportPage, index: number): Line[] {
   }
   return lines;
 }
-export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
+export function pdfImportBlocks(
+  pages: readonly PdfImportPage[],
+  separateDialogues: ReadonlySet<string> = new Set(),
+): {
+  dialogues: PdfDialogue[];
   blocks: ImportTextBlock[];
   removed: number;
   joined: number;
   columns: number;
 } {
+  const dialogues: PdfDialogue[] = [];
   const all = pages.map(pageLines);
   const repeated = new Map<string, Set<number>>();
   const margin = (line: Line) => line.y > line.pageHeight * 0.91 || line.y < line.pageHeight * 0.08;
@@ -290,7 +296,7 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
         });
       }
     }
-    for (const line of lines) {
+    for (const [row, line] of lines.entries()) {
       placeImages(line.y);
       const value = line.text.trim().replace(/(\d)-\s+(?=\d)/gu, "$1-");
       if (!value) continue;
@@ -345,6 +351,30 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
         /\p{L}[-\u00ad]$/u.test(text) &&
         /^\p{Ll}/u.test(value) &&
         !indented;
+      // Una acotación puede caer justo al inicio del renglón siguiente.
+      let attribution = false;
+      if (
+        previous &&
+        samePage &&
+        index !== legalPage &&
+        !titlePage &&
+        !line.column &&
+        !indented &&
+        Math.abs(line.x - left) <= median * 0.35 &&
+        previous.right >= right - median * 1.25 &&
+        Math.abs(previous.height - line.height) <= median * 0.15 &&
+        gap >= median * 0.8 &&
+        gap <= median * 1.6 &&
+        /^—\S/u.test(text) &&
+        /^—(?:(?:me|te|se|nos|le|les|lo|la)\s+)?(?:(?:había|habían|ha|han)\s+)?(?:dijo|dicho|preguntó|respondió|añadió|explicó|admitió|comentó|ofreció|susurró|murmuró|replicó|contestó|exclamó)(?=[\s—.,;:!?…]|$)/u.test(
+          value,
+        ) &&
+        dialogues.length < 500
+      ) {
+        const id = index + 1 + ":" + row;
+        dialogues.push({ id, page: index + 1, before: text.slice(-80), after: value.slice(0, 90) });
+        attribution = !separateDialogues.has(id);
+      }
       const paragraphBreak =
         previous &&
         !split &&
@@ -352,7 +382,7 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
           (samePage &&
             (gap > median * 1.65 ||
               (previous.right < right - median * 2 && /[.!?…»”]$/u.test(text)))) ||
-          /^—/u.test(value) ||
+          (!attribution && /^—/u.test(value)) ||
           titlePage ||
           (index === legalPage && !wrapped) ||
           (samePage &&
@@ -392,6 +422,7 @@ export function pdfImportBlocks(pages: readonly PdfImportPage[]): {
     blocks,
     removed,
     joined,
+    dialogues,
     columns: all.filter((lines) => lines.some((l) => l.column)).length,
   };
 }

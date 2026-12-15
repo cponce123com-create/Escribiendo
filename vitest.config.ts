@@ -10,7 +10,11 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["apps/**/*.test.ts", "packages/**/*.test.ts", "scripts/**/*.test.ts"],
+    include: [
+      "apps/**/*.test.{ts,tsx}",
+      "packages/**/*.test.{ts,tsx}",
+      "scripts/**/*.test.{ts,tsx}",
+    ],
     exclude: ["**/node_modules/**", "**/.next/**", "tests/e2e/**"],
     testTimeout: 15_000,
     hookTimeout: 15_000,
@@ -20,7 +24,7 @@ export default defineConfig({
       reporter: ["text", "json-summary", "html"],
       reportsDirectory: "coverage",
       include: ["apps/web/src/lib/**/*.ts", "packages/*/src/**/*.ts"],
-      exclude: ["**/*.test.ts", "**/*.d.ts", "**/__snapshots__/**"],
+      exclude: ["**/*.test.{ts,tsx}", "**/*.d.ts", "**/__snapshots__/**"],
       thresholds: {
         lines: 60,
         functions: 60,

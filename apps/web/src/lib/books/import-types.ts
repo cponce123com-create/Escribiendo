@@ -23,7 +23,14 @@ export interface ImportSectionChoice {
   include: boolean;
   showInToc?: boolean;
 }
+export interface PdfDialogue {
+  id: string;
+  page: number;
+  before: string;
+  after: string;
+}
 export interface PdfReview {
+  dialogues?: PdfDialogue[];
   geometry: string;
   fonts: string[];
   samples: Array<{ page: number; src: string; section: number }>;
