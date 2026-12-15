@@ -25,6 +25,7 @@ import {
 
 type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
   garamond?: boolean;
+  serifStrokeEm?: number;
   body: TypographyConfig["body"];
   heading: TypographyConfig["heading1"];
 };
@@ -623,7 +624,11 @@ export function EditionSelector({
                           fontFamily: t.garamond ? "Cormorant Garamond" : t.heading.fontFamily,
                           textAlign: t.heading.alignment,
                           fontSize: t.heading.fontSizePt * 0.7,
-                          fontWeight: t.heading.fontFamily === "sans-serif" ? 600 : 400,
+                          fontWeight: t.serifStrokeEm
+                            ? 700
+                            : t.heading.fontFamily === "sans-serif"
+                              ? 600
+                              : 400,
                         }}
                       >
                         {sample?.title ?? "Capítulo I"}
@@ -635,6 +640,9 @@ export function EditionSelector({
                           lineHeight: t.body.lineHeight,
                           textAlign: t.body.alignment,
                           fontSize: t.body.fontSizePt * 0.87,
+                          WebkitTextStrokeWidth: t.serifStrokeEm
+                            ? t.serifStrokeEm + "em"
+                            : undefined,
                         }}
                       >
                         {sample?.text.slice(0, 175) ??
@@ -881,6 +889,8 @@ function SampleSheet({
           className="edition-sheet relative shrink-0 min-w-0 overflow-hidden bg-[#fffdf7] text-[#25231e] [container-type:inline-size]"
           style={{
             width: spread ? "50%" : "100%",
+            color: template.serifStrokeEm ? "#000" : undefined,
+            backgroundColor: template.serifStrokeEm ? "#fff" : undefined,
             aspectRatio: w + "/" + h,
             boxShadow: spread ? "inset " + (i ? 1 : -1) + "px 0 8px #39251018" : undefined,
           }}
@@ -922,6 +932,10 @@ function SampleSheet({
                 lang="es"
                 style={{
                   fontFamily: font(body.fontFamily),
+                  WebkitTextStrokeWidth:
+                    template.serifStrokeEm && body.fontFamily === "serif"
+                      ? template.serifStrokeEm + "em"
+                      : undefined,
                   fontSize: pt(body.fontSizePt),
                   lineHeight: body.lineHeight,
                   textAlign: choice.balanced ? "justify" : body.alignment,

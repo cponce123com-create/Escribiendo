@@ -416,7 +416,9 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
         input.format === "PDF_PRINT"
           ? pdfPages.map((page) => ({ ...page, cropMarks: true }))
           : pdfPages,
-      ...(pdfFonts ? { fonts: pdfFonts.programs } : {}),
+      ...(pdfFonts
+        ? { fonts: pdfFonts.programs, serifStrokeEm: input.runningHeadTemplate?.serifStrokeEm ?? 0 }
+        : {}),
     });
 
     bytes = pdf.bytes;

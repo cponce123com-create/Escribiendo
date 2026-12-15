@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { ChapterOrnament } from "./ornament";
 import type { LayoutProfileSummary } from "@/lib/layout/profiles";
 import type { PreviewCover, PreviewPage } from "@/lib/layout/preview";
@@ -32,6 +33,7 @@ const FAMILIAS: Record<string, string> = {
 
 interface PaginatedPreviewProps {
   pages: PreviewPage[];
+  serifStrokeEm?: number;
   profile: LayoutProfileSummary;
   typography: TypographyConfig;
   /** Portada que abre el archivo, si el libro tiene una. */
@@ -42,6 +44,7 @@ interface PaginatedPreviewProps {
 
 export function PaginatedPreview({
   pages,
+  serifStrokeEm,
   profile,
   typography,
   cover = null,
@@ -55,7 +58,14 @@ export function PaginatedPreview({
   const pageOffset = coverOffset ?? (cover ? 1 : 0);
 
   return (
-    <div className="space-y-10">
+    // PreviewScale monta las hojas después de medir el ancho en el cliente.
+    // El contenedor del servidor no admite estilos en línea por la CSP.
+    <div
+      className="space-y-10"
+      style={
+        serifStrokeEm ? ({ "--preview-stroke": serifStrokeEm + "em" } as CSSProperties) : undefined
+      }
+    >
       {cover ? (
         <figure id="hoja-1" className="space-y-2">
           <CoverSheet cover={cover} pageWidth={pageWidth} pageHeight={pageHeight} />
@@ -334,6 +344,7 @@ function FootnoteArea({ page, typography, topMm, leftMm, widthMm }: FootnoteArea
         fontSize: `${fontSizePt}pt`,
         lineHeight: `${lineHeightPt}pt`,
         color: "#000000",
+        WebkitTextStrokeWidth: family === "serif" ? "var(--preview-stroke, 0px)" : undefined,
         fontKerning: "none",
         fontVariantLigatures: "none",
         fontSynthesis: "none",
@@ -407,6 +418,10 @@ function PreviewBlock({
         paddingBottom: `${block.spaceAfterMm * PX_PER_MM}px`,
         color: "#000000",
         fontWeight: isHeadingKind(block.kind) ? 700 : undefined,
+        WebkitTextStrokeWidth:
+          style.fontFamily === "serif" && !isHeadingKind(block.kind)
+            ? "var(--preview-stroke, 0px)"
+            : undefined,
         fontKerning: "none",
         fontVariantLigatures: "none",
         fontSynthesis: "none",
@@ -563,6 +578,7 @@ function PreviewBlock({
                       }
                       style={{
                         fontWeight: marks.bold ? 700 : undefined,
+                        WebkitTextStrokeWidth: marks.bold || marks.code ? 0 : undefined,
                         fontStyle: marks.italic ? "italic" : undefined,
                         textDecoration: decorations.length > 0 ? decorations.join(" ") : undefined,
                         position: marks.superscript || marks.subscript ? "relative" : undefined,

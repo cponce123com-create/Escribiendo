@@ -116,6 +116,7 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
               chapterStyle={chapterFromSettings(edition?.settings)}
               templates={templates.map(({ id, name, page, description, config }) => ({
                 garamond: config.serifFace === "garamond",
+                serifStrokeEm: config.serifStrokeEm ?? 0,
                 body: config.typography.body,
                 heading: config.typography.heading1,
                 id,

@@ -133,7 +133,7 @@ export async function POST(request: Request) {
       }),
       prisma.storyCharacter.findMany({
         where: { workspaceId: session.workspace.id, bookId: task.bookId, deletedAt: null },
-        select: { name: true },
+        select: { name: true, aliases: true },
       }),
     ]);
     if (!book) {
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
     const candidates = analyzeNarrative([{ id: section.id, title: section.title, text }]);
     const filtered = filterCharacterCandidates(candidates, {
       bookTitle: book.title,
-      existingCharacterNames: existing.map((item) => item.name),
+      existingCharacterNames: existing.flatMap(({ name, aliases }) => [name, ...(aliases ?? [])]),
       sectionText: text,
     });
     const created = await persistVerifiedCharacters(

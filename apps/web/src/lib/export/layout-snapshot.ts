@@ -121,6 +121,7 @@ export function readExportLayoutSnapshot(options: unknown): ExportLayoutSnapshot
         ornament: true,
         sceneMark: true,
         serifFace: true,
+        serifStrokeEm: true,
         folioPosition: true,
         showPageNumbers: true,
         pageNumbering: true,

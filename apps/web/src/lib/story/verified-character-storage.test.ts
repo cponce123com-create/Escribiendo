@@ -47,7 +47,7 @@ it("mantiene separadas identidades con tildes y ñ en la clave persistida", asyn
   expect(new Set(keys).size).toBe(2);
   expect(
     mocks.upsert.mock.calls.every(
-      ([data]) => data.create.nameVerification.algorithm === "personal-names-2.0",
+      ([data]) => data.create.nameVerification.algorithm === "personal-names-2.1",
     ),
   ).toBe(true);
 });

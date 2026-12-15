@@ -135,6 +135,8 @@ export interface PdfDocument {
    * usa el documento; las que falten caen a las fuentes estándar.
    */
   fonts?: PdfFontProgram[];
+  /** Trazo añadido solo a la redonda y cursiva serif incrustadas. */
+  serifStrokeEm?: number;
 }
 
 const FONTS: Record<PdfFont, string> = {
@@ -579,6 +581,7 @@ export function buildPdf(document: PdfDocument): PdfResult {
       perdidos,
       prepared,
       embeddedFonts,
+      document.serifStrokeEm ?? 0,
     );
     const xObjects =
       prepared.size > 0
@@ -754,6 +757,7 @@ function pageContent(
   perdidos: Set<string>,
   prepared: ReadonlyMap<PdfImage, PreparedImage>,
   embeddedFonts: ReadonlyMap<string, EmbeddedFont>,
+  serifStrokeEm: number,
 ): string {
   const parts: string[] = [];
 
@@ -856,10 +860,19 @@ function pageContent(
         perdidos.add(perdido);
       }
 
+      // Relleno y trazo en una sola operación de texto. q/Q aísla el estado del resto de la página.
+      const thicken =
+        serifStrokeEm > 0 &&
+        serifStrokeEm <= 0.02 &&
+        (run.family ?? "serif") === "serif" &&
+        (run.font === "regular" || run.font === "italic");
+      const ink = thicken
+        ? `q 0 g 0 G 1 j ${(run.sizePt * serifStrokeEm).toFixed(4)} w BT 2 Tr`
+        : "BT";
       parts.push(
-        `BT /${embedded.resourceName} ${run.sizePt.toFixed(2)} Tf ${characterSpacing}${rise}` +
+        `${ink} /${embedded.resourceName} ${run.sizePt.toFixed(2)} Tf ${characterSpacing}${rise}` +
           `1 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)} Tm ` +
-          `${embeddedTextOperator(embedded, preparado.cids, run.wordSpacing, run.sizePt, run.widthMm !== undefined)} ET`,
+          `${embeddedTextOperator(embedded, preparado.cids, run.wordSpacing, run.sizePt, run.widthMm !== undefined)} ET${thicken ? " Q" : ""}`,
       );
     } else {
       const fontIndex = FONT_KEYS.indexOf(run.font) + 1;
