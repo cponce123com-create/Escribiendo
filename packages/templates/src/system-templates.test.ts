@@ -64,6 +64,7 @@ describe("geometría predeterminada de las plantillas", () => {
     });
     expect(template.config.folioPosition).toBe("bottomCenter");
     expect(template.config.serifFace).toBe("garamond");
+    expect(template.config.serifStrokeEm).toBe(0.008);
 
     const pages = paginate(
       [

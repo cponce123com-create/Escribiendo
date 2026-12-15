@@ -65,6 +65,9 @@ const NAME_STOPWORDS = setOf(`
   el la los las un una unos unas lo al del
   y e o u pero sino aunque mientras cuando porque como si que quien quienes donde
   a ante bajo con contra desde durante en entre hacia hasta para por segun sin sobre tras
+  de se me te nos os le les mama papa tio tia abuela abuelo
+  debajo encima enfrente dentro fuera lejos cerca detrás delante
+  incluso apenas tampoco todavia justo luego solamente
   yo tu él ella nosotros nosotras ellos ellas usted ustedes mi mis tuyo tuya su sus
   nuestro nuestra nuestros nuestras este esta estos estas ese esa esos esas aquel aquella
   esto eso aquello nada nadie algo alguien todo toda todos todas otro otra otros otras

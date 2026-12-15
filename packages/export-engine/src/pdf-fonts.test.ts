@@ -68,6 +68,24 @@ function asText(resultado: PdfResult): string {
 }
 
 describe("fuentes TrueType en el PDF", () => {
+  it("refuerza únicamente el texto serif normal y mantiene las coordenadas", () => {
+    const page = DOCUMENT.pages[0]!;
+    const run = page.runs[0]!;
+    const doc = {
+      ...DOCUMENT,
+      pages: [{ ...page, runs: [run, { ...run, font: "bold" as const, baselineMm: 60 }] }],
+      fonts: [PROGRAM, { ...PROGRAM, style: "bold" as const, data: SERIF_BOLD_DATA }],
+    };
+    const original = pdfContent(buildPdf(doc).bytes);
+    const darker = pdfContent(buildPdf({ ...doc, serifStrokeEm: 0.008 }).bytes);
+    expect(darker.match(/2 Tr/gu)).toHaveLength(1);
+    expect(darker).toContain("0 g 0 G 1 j 0.0880 w BT 2 Tr");
+    const operators = (pdf: string) =>
+      pdf.split("\n").filter((line) => line.includes(" Tf ") && line.includes(" Tm "));
+    expect(
+      operators(darker.replace("q 0 g 0 G 1 j 0.0880 w BT 2 Tr", "BT").replace(" ET Q", " ET")),
+    ).toEqual(operators(original));
+  });
   it("lee la tabla de nombres y los anchos reales", () => {
     const font = parseTrueTypeFont(FONT_DATA);
 

@@ -1,7 +1,7 @@
 /** Léxico orientativo local: no pretende enumerar todos los nombres del mundo. */
 const words = (value: string) => new Set(value.split(/\s+/u).filter(Boolean));
 export const GIVEN_NAMES = words(
-  `ada adan adriana agustin aida alberto alejandro alex alexander alfonso alfredo alicia alonso alvaro amanda ana andrea andres angel angela antonia antonio ariana ariel armando arturo beatriz belen benjamin blanca bruno camila carla carlos carmen carolina catalina cecilia cesar christian claudia clara cristian cristina daniel daniela dario david debora diego dolores dora eduardo elena elias elisa elizabeth emilia emilio enrique ernesto esperanza esteban eva fabian fatima federico felipe fernanda fernando francisca francisco gabriel gabriela gisela gloria gonzalo graciela guillermo gustavo hector helena hernan hugo ignacio ines irene iris isaac isabel ivan jaime javier jesus joaquin jorge jose josefa josefina juan juana julia julian julio karen karina kevin laura leandro leo leon leonardo leticia lili liliana lorena lucas lucia luciana luis luisa luz manuel manuela marcela marcelo marcos margarita maria mariana mario marta martin mateo matias mauricio mercedes miguel monica natalia nicolas noelia noe norma octavio olga oscar pablo paola patricia paul paula paz pedro pilar rafael ramiro raquel ramon raul rebeca renato ricardo roberto rocio rodrigo rosa rosario ruben ruth salvador samuel sandra santiago sara sebastian sergio silvia simon sofia sol soledad susana teresa tomas valentina valeria vanessa veronica vicente victoria victor vilma walter wilson ximena yolanda zoe li ian ivo`,
+  `ada adan adriana agustin aida alberto alejandro alex alexander alfonso alfredo alicia alonso alvaro amanda amelia amparo ana andrea andres angel angela antonella antonia antonio ariana ariel armando arturo beatriz belen benjamin blanca bruno bryan camila carla carlos carmen carolina catalina cecilia cesar cesia christian clara claudia cristian cristina daniel daniela dario david debora diego dolores dora eduardo elena elian elias elisa elizabeth emilia emiliano emilio emma enrique ernesto esperanza esteban ester eusebio eva fabian facundo fatima federico felipe fernanda fernando fiorella francisca francisco gabriel gabriela gael gian gianna gisela gloria gonzalo graciela guadalupe guillermo gustavo hector helen helena hernan hugo ian ignacio ines irene iris isaac isabel isabella ivan ivo jack jaime james javier jenny jesus joaquin john jorge jose josefa josefina joseph josue juan juana julia julian julio karen karina katia kayla kenji kevin kiara killa laura leandro leo leon leonardo leticia li liam lili liliana lorena lucas lucero lucia luciana luis luisa luz manuel manuela marcela marcelo marcos margarita maria mariana marina mario marta martin mateo matias mauricio mercedes michael miguel mila monica natalia nataly nicolas noe noelia norma octavio olga olivia omar oscar pablo paola patricia paul paula paz pedro pilar rafael ramiro ramon raquel raul rebeca renato ricardo roberto rocio rodrigo romina rosa rosario ruben ruth salvador samuel sandra santiago sara sebastian sergio silvia simon sofia sol soledad susana teresa thiago thomas tomas valentina valeria vanessa veronica vicente victor victoria vilma walter wilson ximena yolanda zoe`,
 );
 export const SURNAMES = words(
   `aguilar alarcon alvarez arias arroyo ayala benitez blanco bravo caballero cabrera calderon campos cardenas carrasco castillo castro chavez cho cabezas cordova cornejo cortez cruz delgado diaz dominguez espinoza estrada fernandez flores fuentes garcia gil gomez gonzales gonzalez guerrero guzman hernandez herrera huaman huaraca inga inoue jimenez juarez leon lopez luna maldonado marin marquez martinez medina mejia mendez mendoza molina montes morales moreno munoz navarro nunez ochoa olano olivera ortega ortiz osorio pacheco padilla palma paredes pardo paz pena peralta perez pineda pizarro ponce prado quispe quiroz ramirez ramos reyes rios rivera rojas romero ruiz salazar salas salinas sanchez sandoval santana santiago santos silva simeon soto suarez torres valdez valencia vargas vega velasco vera vilchez villanueva zambrano zhang wang smith jones brown o'connor`,
@@ -79,7 +79,7 @@ export function isGivenName(value: string): boolean {
   const parts = lexicalName(value).split(/[-]/u);
   return parts.every((part) => GIVEN_NAMES.has(part));
 }
-export const CHARACTER_NAME_VERIFICATION_VERSION = "personal-names-2.0";
+export const CHARACTER_NAME_VERIFICATION_VERSION = "personal-names-2.1";
 export interface CharacterNameVerification extends PersonalNameParts {
   variants?: string[];
   secondaryEvidence?: {
@@ -100,7 +100,7 @@ export function readNameVerification(value: unknown): CharacterNameVerification 
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
   if (
-    v.algorithm !== CHARACTER_NAME_VERIFICATION_VERSION ||
+    (v.algorithm !== CHARACTER_NAME_VERIFICATION_VERSION && v.algorithm !== "personal-names-2.0") ||
     typeof v.givenNames !== "string" ||
     typeof v.surnames !== "string" ||
     (v.surnameStatus !== "probable" && v.surnameStatus !== "not-determined") ||

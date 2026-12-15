@@ -68,6 +68,8 @@ export const editorialTemplateConfigSchema = z
     ornament: z.enum(["none", "diamond", "star", "leaves"]).optional(),
     sceneMark: z.enum(["* * *", "— · —", "· · ·", "— — —"]).optional(),
     serifFace: z.enum(["garamond", "liberation"]).optional(),
+    /** Refuerzo del trazo en fracciones del cuerpo, sin alterar las métricas de la fuente. */
+    serifStrokeEm: z.number().min(0).max(0.02).optional(),
     runningHead: z
       .object({
         verso: z.string().max(200).default(""),
@@ -193,6 +195,7 @@ const NOVELA: EditorialTemplateConfig = {
 /** Maqueta de lectura inspirada en el formato 150 × 210 mm de Auvernia. */
 const NOVELA_AUVERNIA: EditorialTemplateConfig = {
   serifFace: "garamond",
+  serifStrokeEm: 0.008,
   typography: {
     ...DEFAULT_TYPOGRAPHY_CONFIG,
     body: {

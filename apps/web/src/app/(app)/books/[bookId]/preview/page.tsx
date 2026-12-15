@@ -210,6 +210,7 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
             coverOffset={offset}
             profile={profile}
             typography={preview.typography}
+            serifStrokeEm={template?.config.serifStrokeEm}
             cover={start === 0 ? preview.cover : null}
           />
         </PreviewScale>

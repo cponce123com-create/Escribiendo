@@ -450,4 +450,22 @@ test.describe("Maquetación", () => {
     await page.reload();
     await expect(page.getByLabel("Tamaño de página")).toHaveValue(value);
   });
+
+  test("Novela moderna conserva el trazo negro al recargar la vista previa", async ({ page }) => {
+    await openLayout(page);
+    await page.getByLabel("Estilo editorial").selectOption({ label: "Novela (versión moderna)" });
+    await page.getByLabel("Tamaño de página").selectOption("template");
+    await page.getByRole("button", { name: "Guardar y previsualizar" }).click();
+    await expect(page.getByRole("heading", { name: "Vista previa paginada" })).toBeVisible();
+    // También debe funcionar al abrir la URL directamente con la CSP de producción.
+    await page.reload();
+    const body = page.locator('[data-block-kind="body"]').first();
+    await expect(body).toHaveCSS("color", "rgb(0, 0, 0)");
+    await expect(body).toHaveCSS("font-family", /Cormorant Garamond/);
+    const stroke = await body.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return parseFloat(style.webkitTextStrokeWidth) / parseFloat(style.fontSize);
+    });
+    expect(stroke).toBeCloseTo(0.008, 3);
+  });
 });

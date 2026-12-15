@@ -26,6 +26,8 @@ interface VerifiedOccurrence {
   occurrence: NameOccurrence;
   identity: string;
   strong: boolean;
+  needsContext: boolean;
+  establishesIdentity: boolean;
   reason: string;
 }
 function inspect(occurrence: NameOccurrence): VerifiedOccurrence | null {
@@ -57,22 +59,37 @@ function inspect(occurrence: NameOccurrence): VerifiedOccurrence | null {
     after = occurrence.sentenceText.slice(end);
   const beforeWords = lexicalName(before).match(/[\p{L}]+/gu) ?? [],
     afterWords = lexicalName(after).match(/[\p{L}]+/gu) ?? [];
+  // «—Espera —dijo Ana» atribuye la voz a Ana, no a la última palabra del diálogo.
   const speechBefore =
     /(?:dijo|dice|decía|preguntó|pregunta|respondió|respondía|contestó|susurró|gritó|murmuró|replicó|exclamó|añadió)\s+(?:(?:el|la|don|doña|señor|señora)\s+)?$/iu.test(
       before,
     );
   const speechAfter =
-    /^\s*[,—–-]?\s*(?:dijo|dice|decía|preguntó|pregunta|respondió|respondía|contestó|susurró|gritó|murmuró|replicó|exclamó|añadió)(?![\p{L}])/iu.test(
+    /^\s*(?:dijo|dice|decía|preguntó|pregunta|respondió|respondía|contestó|susurró|gritó|murmuró|replicó|exclamó|añadió)(?![\p{L}])/iu.test(
       after,
     );
   const titled =
     PERSON_TITLES.has(beforeWords.at(-1) ?? "") &&
     !["san", "santa"].includes(beforeWords.at(-1) ?? "");
   const named =
-    /(?:se llamaba|se llama|me llamo|su nombre era|su nombre es|llamado|llamada)\s*$/iu.test(
+    /(?:se llamaba|se llama|se va a llamar|me llamo|su nombre era|su nombre es|llamado|llamada|apodado|apodada|le decían)\s*$/iu.test(
       before,
     );
-  const strong = speechBefore || speechAfter || titled || named;
+  const kin =
+    /(?:^|\s)(?:mi|tu|su|nuestro|nuestra)\s+(?:tío|tía|hermano|hermana|primo|prima|abuelo|abuela|hijo|hija)\s+$/iu.test(
+      before,
+    );
+  if (
+    named &&
+    /(?:ciudad|pueblo|distrito|provincia|barrio|empresa|colegio|universidad|calle|avenida|lugar|cueva|río|plaza)\s+(?:se llama(?:ba)?|llamad[oa])\s*$/iu.test(
+      before,
+    )
+  )
+    return null;
+  const strong = speechBefore || speechAfter || titled || named || kin;
+  // El tratamiento de santo forma parte de un topónimo con cualquier preposición.
+  if (["san", "santa"].includes(beforeWords.at(-1) ?? "") && !speechBefore && !speechAfter)
+    return null;
   if (
     /(?:empresa|banco|universidad|hospital|ministerio|municipalidad|editorial|organización|organizacion|colegio)\s+(?:de\s+)?$/iu.test(
       before,
@@ -101,23 +118,32 @@ function inspect(occurrence: NameOccurrence): VerifiedOccurrence | null {
     surnameOnly = lexical.length === 1 && SURNAMES.has(first);
   const action = afterWords.slice(0, 2).some((word) => ACTION_VERBS.has(word));
   const knownSurname = lexical.some((part, index) => index > 0 && SURNAMES.has(part));
-  if (!strong && !knownGiven && !(surnameOnly && action) && !(knownSurname && action)) return null;
-  if (AMBIGUOUS_GIVEN.has(first) && !knownSurname && !strong) return null;
+  // Conservar provisionalmente el nombre exacto. Solo se contará si otras frases
+  // aportan pruebas personales independientes, incluso en capítulos posteriores.
+  const needsContext =
+    !strong &&
+    ((!knownGiven && !(surnameOnly && action) && !(knownSurname && action)) ||
+      (AMBIGUOUS_GIVEN.has(first) && !knownSurname));
   if (!strong && !/[\p{L}\p{N}]/u.test(after + before)) return null;
-  if (lexical.some((part) => NON_PERSON_WORDS.has(part) && !GIVEN_NAMES.has(part))) return null;
   return {
     occurrence,
     identity: personalIdentity(name),
     strong,
-    reason: named
-      ? "Declaración explícita de nombre"
-      : speechBefore || speechAfter
-        ? "Atribución de habla adyacente"
-        : titled
-          ? "Tratamiento de persona"
-          : namedParts.surnames
-            ? "Nombre y posible apellido en contexto narrativo"
-            : "Nombre del léxico personal en contexto narrativo",
+    needsContext,
+    establishesIdentity: named || kin || (strong && (isGivenName(name) || titled)),
+    reason: needsContext
+      ? "Mención de una identidad confirmada en otros pasajes"
+      : kin
+        ? "Vínculo familiar explícito"
+        : named
+          ? "Declaración explícita de nombre"
+          : speechBefore || speechAfter
+            ? "Atribución de habla adyacente"
+            : titled
+              ? "Tratamiento de persona"
+              : namedParts.surnames
+                ? "Nombre y posible apellido en contexto narrativo"
+                : "Nombre del léxico personal en contexto narrativo",
   };
 }
 
@@ -140,7 +166,10 @@ export function verifyCharacterNamesResult(sections: readonly NarrativeSection[]
     );
     characters += text.length;
     if (text.length < section.text.length) limitsHit.add("caracteres");
-    if (!text) break;
+    if (!text.trim()) {
+      if (characters >= CHARACTER_NAME_LIMITS.totalCharacters) break;
+      continue;
+    }
     const sentences = splitSentences(text);
     forward.push(
       ...extractNameOccurrences(
@@ -180,11 +209,41 @@ export function verifyCharacterNamesResult(sections: readonly NarrativeSection[]
     list.push(verified);
     reverse.set(verified.identity, list);
   }
+  // Ni la frecuencia sola ni las mayúsculas crean una ficha. Una declaración
+  // explícita, dos atribuciones o un nombre conocido con trato personal sí
+  // permiten contrastar las menciones narrativas de esa misma forma.
+  const confirmed = new Set<string>();
+  for (const [key, list] of reverse) {
+    const anchors = list.filter((item) => item.strong);
+    if (anchors.length >= 2 || anchors.some((item) => item.establishesIdentity)) confirmed.add(key);
+    // Un apellido que figura solo puede no estar en el léxico. Se contrasta
+    // con una forma completa observada y se resuelve su ambigüedad más abajo.
+    const first = list[0]!.occurrence;
+    if (first.text.includes(" ") && list.some((item) => !item.needsContext)) {
+      const parts = personalNameParts(first.text);
+      if (parts.givenNames && parts.surnames && !isGivenName(parts.surnames)) {
+        confirmed.add(personalIdentity(parts.surnames));
+      }
+    }
+  }
+  for (const [key, list] of reverse) {
+    if (confirmed.has(key)) continue;
+    const form = personalNameParts(list[0]!.occurrence.text);
+    const fullName =
+      form.givenNames &&
+      form.surnames &&
+      confirmed.has(personalIdentity(form.givenNames)) &&
+      form.surnames.split(" ").some((word) => SURNAMES.has(lexicalName(word)));
+    if (fullName) continue;
+    const valid = list.filter((item) => !item.needsContext);
+    if (valid.length) reverse.set(key, valid);
+    else reverse.delete(key);
+  }
   // Los nombres largos crean un índice de variantes; solo una identidad completa puede poseerlas.
   const owners = new Map<string, Set<string>>();
   for (const [identity, occurrences] of reverse) {
     const parts = personalNameParts(occurrences[0]!.occurrence.text);
-    if (!parts.surnames) continue;
+    if (!parts.surnames || !parts.givenNames) continue;
     const variants = [
       parts.givenNames,
       parts.givenNames.split(" ")[0]!,
@@ -194,7 +253,7 @@ export function verifyCharacterNamesResult(sections: readonly NarrativeSection[]
     ];
     for (const variant of variants) {
       const key = personalIdentity(variant);
-      if (key === identity) continue;
+      if (!key || key === identity) continue;
       const roots = owners.get(key) ?? new Set<string>();
       roots.add(identity);
       owners.set(key, roots);
@@ -213,7 +272,9 @@ export function verifyCharacterNamesResult(sections: readonly NarrativeSection[]
       continue;
     }
     const root = [...roots][0]!;
-    resolved.get(root)!.push(...mentions);
+    const target = resolved.get(root);
+    if (!target) continue;
+    target.push(...mentions);
     resolved.delete(variant);
     aliases.set(root, [...(aliases.get(root) ?? []), mentions[0]!.occurrence.text]);
   }

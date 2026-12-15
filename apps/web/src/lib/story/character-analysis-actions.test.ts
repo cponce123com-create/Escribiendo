@@ -76,3 +76,11 @@ it("un capítulo vaciado sigue invalidando propuestas antiguas sin borrarlas", a
   expect(mocks.persist.mock.calls[0]?.[2]).toHaveLength(1);
   expect(mocks.persist.mock.calls[0]?.[3]).toEqual([]);
 });
+
+it("respeta los alias ya registrados al volver a analizar el libro", async () => {
+  mocks.characters.mockResolvedValue([
+    { name: "Andrés Salazar Díaz", aliases: ["Andrés Salazar"] },
+  ]);
+  const result = await analyzeBookCharacters(bookId);
+  expect(result).toMatchObject({ ok: true, candidates: [] });
+});

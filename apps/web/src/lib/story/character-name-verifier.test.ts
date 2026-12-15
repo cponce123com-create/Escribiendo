@@ -112,3 +112,56 @@ it("reconoce un nombre regional no listado por el apellido y el contexto humano"
 it("no propone personajes a partir de encabezados nominales repetidos", () => {
   expect(analyze("Juan Carlos.\n\nJuan Carlos.")).toEqual([]);
 });
+
+describe("contexto narrativo entre capítulos", () => {
+  it("distingue la voz de los personajes de la última palabra del diálogo", () => {
+    const names = analyze(
+      "—Esperen —dijo Carla. —Esperen —respondió Carla. Me preguntó qué hora era. Me dijo la hora. Se dijo que volvería. Se preguntó por qué. Le preguntó dos veces. Le dijo adiós.",
+    ).map((person) => person.name);
+    expect(names).toEqual(["Carla"]);
+  });
+  it("descarta nombres de lugares, pronombres y adverbios contiguos incluso al importar", () => {
+    const found = analyze(
+      "Los mapas de San Mateo estaban allí. —Vamos a San Mateo —dijo Pedro. Para Laura Debajo había una nota. Laura leyó el papel. —Sí —dijo Pedro. El pueblo se llama Niv. El pueblo se llama Niv.",
+    );
+    expect(found.map((p) => p.name).sort()).toEqual(["Laura", "Pedro"]);
+    expect(found.find((p) => p.name === "Laura")?.mentions).toBe(2);
+  });
+  it("recupera las menciones de un nombre infrecuente sin contar una ciudad ni un homónimo común", () => {
+    const chapters = [
+      { title: "I", text: "Nuvi miró la calle. Rosa respiró hondo. La Rosa se marchitó." },
+      { title: "II", text: "" },
+      {
+        title: "III",
+        text: "—Sí —dijo Nuvi. —Ven —pidió el niño. —Anda —respondió Nuvi. —Ven —dijo Rosa.",
+      },
+    ];
+    for (const input of [chapters, [...chapters].reverse()]) {
+      const people = verifyCharacterNames(input);
+      expect(people.map((p) => [p.name, p.mentions])).toEqual([
+        ["Nuvi", 3],
+        ["Rosa", 2],
+      ]);
+    }
+  });
+  it("agrupa un apellido nuevo si la forma completa lo identifica sin ambigüedad", () => {
+    const [person] = analyze(
+      "La remitente era Ana Galdón. Galdón conocía la historia. Vio a Galdón pasar.",
+    );
+    expect(person).toMatchObject({ name: "Ana Galdón", mentions: 3, aliases: ["Galdón"] });
+  });
+  it("evita asignar un apellido desconocido compartido a una sola identidad", () => {
+    const people = analyze(
+      "Ana Galdón llegó. Ana Galdón salió. Luis Galdón llegó. Luis Galdón habló. Galdón abrió. Galdón cerró.",
+    );
+    expect(people.map((p) => [p.name, p.mentions])).toEqual([
+      ["Ana Galdón", 2],
+      ["Luis Galdón", 2],
+    ]);
+  });
+  it("no atribuye un parlamento a un nombre que termina en una pregunta del interlocutor", () => {
+    expect(
+      analyze("—¿Conoces a Tiri? —dijo Ana. —No he visto a Tiri —dijo Ana.").map((x) => x.name),
+    ).toEqual(["Ana"]);
+  });
+});

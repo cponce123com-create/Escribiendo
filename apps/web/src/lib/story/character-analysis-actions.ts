@@ -45,7 +45,7 @@ export async function analyzeBookCharacters(bookId: string) {
       }),
       prisma.storyCharacter.findMany({
         where: { workspaceId: start.session.workspace.id, bookId, deletedAt: null },
-        select: { name: true },
+        select: { name: true, aliases: true },
       }),
     ]);
     const eligible = editorialOrder(metadata, false).filter(
@@ -96,7 +96,7 @@ export async function analyzeBookCharacters(bookId: string) {
     const candidates = filterCharacterCandidates(report.candidates, {
       sectionText: narrative.map((section) => section.text).join("\n"),
       bookTitle: book.title,
-      existingCharacterNames: existing.map((character) => character.name),
+      existingCharacterNames: existing.flatMap(({ name, aliases }) => [name, ...(aliases ?? [])]),
     });
     const saved = sources.length
       ? await persistVerifiedCharacters(start.session, bookId, sources, candidates)
