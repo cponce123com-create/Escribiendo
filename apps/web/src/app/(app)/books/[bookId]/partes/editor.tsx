@@ -87,8 +87,24 @@ export function PartEditor({
   }
   const [saved, setSaved] = useState({ id, version });
   const [pending, setPending] = useState(false);
-  usePartGuard(dirty);
   const [message, setMessage] = useState("");
+  const { clear, warning } = usePartGuard({
+    ownerKey,
+    bookId,
+    part,
+    ...saved,
+    editable,
+    dirty,
+    pending,
+    data: { values, include, draft },
+    restore(copy) {
+      setValues(copy.values);
+      setInclude(copy.include);
+      setDraft(copy.draft ?? "");
+      setDirty(true);
+      setMessage("Borrador recuperado. Cambios sin guardar.");
+    },
+  });
   const content = credits ? creditLines(draft, values) : draft.split(/\r?\n/u);
   const field =
     "block mt-2 w-full rounded-lg border border-current/20 bg-transparent px-3 py-2 font-normal focus:ring-2 focus:ring-teal-600";
@@ -106,6 +122,7 @@ export function PartEditor({
           const result = await savePart({ bookId, part, ...saved, include, lines: content });
           if ("error" in result) setMessage(result.error);
           else {
+            clear();
             setDirty(false);
             setSaved(result);
             setMessage("Guardado");
@@ -117,6 +134,7 @@ export function PartEditor({
         }
       }}
     >
+      {warning && <p role="alert">{warning}</p>}
       {usesTemplate && (
         <p className="part-hint">
           Al guardar, esta página sustituirá a la plantilla legal en la exportación.

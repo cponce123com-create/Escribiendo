@@ -257,8 +257,9 @@ export async function listTemplates(session: SessionContext): Promise<TemplateSu
 export async function getTemplate(
   session: SessionContext,
   templateId: string,
+  db: Prisma.TransactionClient = prisma,
 ): Promise<TemplateSummary | null> {
-  const template = await prisma.editorialTemplate.findFirst({
+  const template = await db.editorialTemplate.findFirst({
     where: {
       id: templateId,
       deletedAt: null,
@@ -274,8 +275,9 @@ export async function getTemplate(
 export async function getBookEdition(
   session: SessionContext,
   bookId: string,
+  db: Prisma.TransactionClient = prisma,
 ): Promise<EditionSummary | null> {
-  const edition = await prisma.bookEdition.findFirst({
+  const edition = await db.bookEdition.findFirst({
     where: { bookId, book: { workspaceId: session.workspace.id, deletedAt: null } },
     orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
     select: {

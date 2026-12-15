@@ -1,14 +1,15 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Vista local de archivos blob y JPEG incrustados, sin peticiones al optimizador. */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { TiptapNode } from "@escribiendo/book-schema";
 import { LOGO_ALT, logoFormats, MAX_LOGO_BYTES, titlePageModel } from "@/lib/editorial/title-page";
 import { simpleParagraphs } from "@/lib/editorial/simple-parts";
 import { editorialImageFromNode } from "@/lib/layout/image";
 import { savePart } from "@/lib/editorial/part-action";
-import { usePartGuard } from "./use-part-guard";
+import { readDraftLogo, usePartGuard } from "./use-part-guard";
 
 export function TitleEditor({
+  ownerKey,
   nodes,
   title,
   author,
@@ -18,6 +19,7 @@ export function TitleEditor({
   id,
   bookId,
 }: {
+  ownerKey: string;
   nodes: TiptapNode[];
   title: string;
   author: string;
@@ -34,17 +36,31 @@ export function TitleEditor({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
-  usePartGuard(dirty || pending);
   const logoInput = useRef<HTMLInputElement>(null);
   const initialLogo = model.logo ? editorialImageFromNode(model.logo) : null;
   const [logo, setLogo] = useState<{ src: string; file?: File | null }>({
     src: initialLogo?.src ?? "",
   });
   const [width, setWidth] = useState(initialLogo?.widthPercent ?? 24);
-  useEffect(() => {
-    if (!logo.src.startsWith("blob:")) return;
-    return () => URL.revokeObjectURL(logo.src);
-  }, [logo.src]);
+  const { clear, warning } = usePartGuard({
+    ownerKey,
+    bookId,
+    part: "title",
+    ...saved,
+    editable,
+    dirty,
+    pending,
+    data: { values, include, width, logo: logo.file ? logo.src : logo.file },
+    restore(copy) {
+      if (copy.logo) setLogo({ src: copy.logo, file: readDraftLogo(copy.logo) });
+      else if (copy.logo === null) setLogo({ src: "", file: null });
+      setValues(copy.values);
+      setInclude(copy.include);
+      if (copy.width) setWidth(copy.width);
+      setDirty(true);
+      setMessage("Borrador recuperado. Cambios sin guardar.");
+    },
+  });
   function change() {
     setDirty(true);
     setMessage("Cambios sin guardar");
@@ -54,25 +70,26 @@ export function TitleEditor({
       setMessage("Usa PNG, JPG o WebP de hasta 4 MB.");
       return;
     }
-    const url = URL.createObjectURL(file);
+    const reader = new FileReader();
     const image = new Image();
     setPending(true);
     image.onload = () => {
       setPending(false);
       if (image.naturalWidth * image.naturalHeight > 16000000) {
-        URL.revokeObjectURL(url);
         setMessage("Reduce el logotipo a 16 megapíxeles como máximo.");
         return;
       }
-      setLogo({ src: url, file });
+      setLogo({ src: image.src, file });
       change();
     };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
+    image.onerror = reader.onerror = () => {
       setPending(false);
       setMessage("No se pudo leer el logotipo.");
     };
-    image.src = url;
+    reader.onload = () => {
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
   }
   let line = 0;
   return (
@@ -94,6 +111,7 @@ export function TitleEditor({
           });
           if ("error" in result) setMessage(result.error);
           else {
+            clear();
             setSaved(result);
             setLogo({ src: logo.src });
             setDirty(false);
@@ -217,6 +235,7 @@ export function TitleEditor({
             </button>
           )}
         </fieldset>
+        {warning && <p role="alert">{warning}</p>}
         <p role="status">{message}</p>
       </div>
       <figure className="title-sample" aria-label="Muestra de portada interior">

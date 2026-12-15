@@ -1,11 +1,5 @@
-import { appliedTrim } from "@/lib/layout/trim";
 import { layoutChapters, listDesigns, readPreference } from "@/lib/layout/preferences";
-import {
-  studioOptions,
-  ornamentFromSettings,
-  sceneFromSettings,
-  chapterFromSettings,
-} from "@/lib/layout/studio";
+import { editionDesign } from "@/lib/layout/edition-merge";
 import { EditionTocForm } from "@/components/layout/edition-toc-form";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -107,13 +101,10 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
               sample={sample}
               chapters={chapters}
               designs={designs}
-              options={studioOptions(edition?.settings)}
+              initial={editionDesign(edition, templates[0]?.id ?? "")}
               bookId={book.id}
               userId={session.user.id}
               accountFavorite={favorite ?? null}
-              ornament={ornamentFromSettings(edition?.settings)}
-              sceneMark={sceneFromSettings(edition?.settings)}
-              chapterStyle={chapterFromSettings(edition?.settings)}
               templates={templates.map(({ id, name, page, description, config }) => ({
                 garamond: config.serifFace === "garamond",
                 serifStrokeEm: config.serifStrokeEm ?? 0,
@@ -126,8 +117,6 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
               }))}
               profiles={profiles.map(({ typography: _typography, ...rest }) => rest)}
               profileId={currentProfile?.id}
-              appliedSize={appliedTrim(edition?.settings, edition?.template?.page, currentProfile)}
-              selectedTemplateId={edition?.template?.id ?? null}
             />
           ) : (
             <p className="text-sm leading-relaxed text-ink-muted">

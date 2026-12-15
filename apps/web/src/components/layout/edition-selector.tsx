@@ -1,7 +1,7 @@
 "use client";
 
 import { saveDesign, selectSample, writePreference } from "@/lib/layout/preferences";
-import { useActionState, useState, useSyncExternalStore } from "react";
+import { startTransition, useActionState, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { TypographyConfig } from "@escribiendo/editorial-engine";
@@ -10,14 +10,19 @@ import { updateEditionAction } from "@/lib/layout/actions";
 import { initialActionState } from "@/lib/action-state";
 import { ChapterOrnament } from "./ornament";
 import type { LayoutProfileSummary, TemplateSummary } from "@/lib/layout/profiles";
+import {
+  mergeDesign,
+  designSchema,
+  designLabels,
+  describeValue,
+  type Design,
+} from "@/lib/layout/edition-merge";
 import { trimLabels, trimPage } from "@/lib/layout/trim";
 import {
   overridesSchema,
   chapterHeading,
   sceneSchema,
   ornamentSchema,
-  type Ornament,
-  type SceneMark,
   chapterSchema,
   chapterLabels,
   type ChapterStyle,
@@ -31,8 +36,7 @@ type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
 };
 interface Props {
   accountFavorite: string | null;
-  ornament: Ornament;
-  options: Pick<Choice, "balanced" | "overrides">;
+  initial: Design;
   chapters: { id: string; title: string }[];
   designs: Awaited<ReturnType<typeof saveDesign>>;
   sample?: { id: string; title: string; text: string } | null;
@@ -40,21 +44,16 @@ interface Props {
   userId: string;
   templates: Style[];
   profiles: Omit<LayoutProfileSummary, "typography">[];
-  appliedSize?: string;
   profileId?: string;
-  selectedTemplateId: string | null;
-  sceneMark: SceneMark;
-  chapterStyle: ChapterStyle;
 }
-interface Choice {
-  balanced: boolean;
-  overrides: Record<string, ChapterStyle>;
-  ornament: Ornament;
-  style: string;
-  size: string;
-  scene: SceneMark;
-  chapter: ChapterStyle;
-  copy: boolean;
+type Choice = Design & { copy: boolean };
+type Draft = { choice: Choice; base: Design };
+function readBase(raw: string | null) {
+  try {
+    return designSchema.safeParse(JSON.parse(raw ?? "null")?.base).data;
+  } catch {
+    return undefined;
+  }
 }
 const mm = (n: number) => n.toLocaleString("es-PE", { maximumFractionDigits: 2 });
 
@@ -105,18 +104,13 @@ export function EditionSelector({
   sample: firstSample,
   chapters,
   designs,
-  options,
+  initial,
   bookId,
   userId,
   templates,
   profiles,
   profileId,
-  appliedSize,
-  selectedTemplateId,
-  sceneMark,
   accountFavorite,
-  ornament,
-  chapterStyle,
 }: Props) {
   const router = useRouter();
   const [sample, setSample] = useState(firstSample);
@@ -184,16 +178,7 @@ export function EditionSelector({
       setSyncing(false);
     }
   }
-  const initial: Choice = {
-    ...options,
-    style: selectedTemplateId ?? templates[0]?.id ?? "",
-    size: appliedSize ?? profileId ?? "template",
-    scene: sceneMark,
-    ornament,
-    chapter: chapterStyle,
-    copy: false,
-  };
-  const [edited, setDraft] = useState<Choice | null | undefined>(undefined);
+  const [edited, setDraft] = useState<Draft | null | undefined>(undefined);
   const [local, setLocal] = useState(true);
   const ready = useSyncExternalStore(
     subscribeDraft,
@@ -205,18 +190,28 @@ export function EditionSelector({
     () => readDraft(key),
     () => null,
   );
-  const draft = edited === undefined ? restoreDraft(raw, templates, profiles) : edited;
-  const choice = draft ?? initial;
+  const draft = edited === undefined ? restoreDraft(raw, templates, profiles) : edited?.choice;
+  const base = (draft && (edited === undefined ? readBase(raw) : edited?.base)) ?? initial;
+  const { design, conflicts } = mergeDesign(base, draft ?? initial, initial);
+  const choice: Choice = { ...design, copy: draft?.copy ?? false };
+  const labels = new Map([...templates, ...profiles].map((item) => [item.id, item.name]));
+  function resolve(prefer: "mine" | "current") {
+    if (!draft) return;
+    setPast([]);
+    setFuture([]);
+    const resolved = mergeDesign(base, draft, initial, prefer).design;
+    commit({ ...resolved, copy: prefer === "mine" && draft.copy }, initial);
+  }
   const { style, size, chapter, copy } = choice;
   function change(patch: Partial<Choice>) {
     setPast([...past.slice(-39), choice]);
     setFuture([]);
     commit({ ...choice, ...patch });
   }
-  function commit(next: Choice) {
-    setDraft(next);
+  function commit(next: Choice, from = initial) {
+    setDraft({ choice: next, base: from });
     try {
-      localStorage.setItem(key, JSON.stringify(next));
+      localStorage.setItem(key, JSON.stringify({ ...next, base: from }));
       setLocal(true);
     } catch {
       setLocal(false);
@@ -271,7 +266,7 @@ export function EditionSelector({
   const saved = profiles.find((p) => p.id === size);
   const source =
     saved ??
-    (size === appliedSize && style === selectedTemplateId
+    (size === initial.size && style === initial.style
       ? profiles.find((p) => p.id === profileId)
       : undefined);
   const page = saved ?? trimPage(template.page, size) ?? template.page;
@@ -293,10 +288,51 @@ export function EditionSelector({
   const pair = mode !== "page";
   const body = template.body;
   return (
-    <form id="layout-edition" action={action} className="edition-controls space-y-4">
+    <form
+      id="layout-edition"
+      className="edition-controls space-y-4"
+      onSubmit={(event) => {
+        // El reinicio automático de la acción devolvía los selectores a la primera opción
+        // aunque la muestra y el servidor ya reflejaran el nuevo diseño.
+        event.preventDefault();
+        if (pending || !ready || syncing || conflicts.length) return;
+        const data = new FormData(
+          event.currentTarget,
+          (event.nativeEvent as SubmitEvent).submitter,
+        );
+        startTransition(() => action(data));
+      }}
+    >
+      <input type="hidden" name="designBase" value={JSON.stringify(base)} />
       <input type="hidden" name="bookId" value={bookId} />
       <input type="hidden" name="chapterOverrides" value={JSON.stringify(choice.overrides)} />
-      <fieldset disabled={!ready || pending || syncing} className="min-w-0 space-y-4">
+      {conflicts.length > 0 && (
+        <section role="alert" className="panel mb-3 space-y-2 p-4 text-sm">
+          <strong>Otra sesión modificó el mismo ajuste</strong>
+          <ul>
+            {conflicts.map(({ field, id, mine, current }) => (
+              <li key={id ?? field}>
+                <b>{chapters.find((c) => c.id === id)?.title ?? designLabels[field]}</b>
+                <div>Tu borrador · {describeValue(field, mine, labels)}</div>
+                <div>Guardado · {describeValue(field, current, labels)}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-secondary" type="button" onClick={() => resolve("current")}>
+              Usar lo guardado
+            </button>
+            <button className="btn btn-secondary" type="button" onClick={() => resolve("mine")}>
+              Mantener mis cambios
+            </button>
+          </div>
+          <p>Revisa el resultado y aplica la plantilla para guardar.</p>
+        </section>
+      )}
+      <fieldset
+        disabled={!ready || pending || syncing || conflicts.length > 0}
+        className="min-w-0 space-y-4"
+      >
         <div className="edition-settings min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="eyebrow">Diseño</strong>
@@ -425,7 +461,9 @@ export function EditionSelector({
               </button>
             </div>
           )}
-          {(!draft || state.status === "error") && <FormMessage state={state} />}
+          {(!draft || state.status === "error") && !state.fieldErrors?.designBase && (
+            <FormMessage state={state} />
+          )}
           <div className="flex flex-wrap gap-3 text-sm">
             <button type="button" className="underline" onClick={() => remember(choice)}>
               Guardar favorita

@@ -115,6 +115,7 @@ export async function PartWorkspace({
             </div>
           ) : part === "title" ? (
             <TitleEditor
+              ownerKey={session.workspace.id + ":" + session.user.id}
               key={loaded?.id ?? id ?? part}
               bookId={bookId}
               id={section?.id ?? null}

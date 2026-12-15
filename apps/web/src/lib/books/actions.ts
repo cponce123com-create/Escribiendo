@@ -3,7 +3,7 @@ import { remainingAutosaveDelay } from "@/lib/editor/autosave";
 import { compareEditorialSections } from "./reading-order";
 import { withSerializableRetry } from "./serializable";
 import { recomputeBookTotals } from "./statistics";
-import { createHash } from "node:crypto";
+import { characterContentHash } from "@/lib/story/character-content";
 import { isDeepStrictEqual } from "node:util";
 
 import { revalidatePath } from "next/cache";
@@ -780,7 +780,7 @@ export async function saveSectionAction(
 
   let analysisTaskId: string | null = null;
   try {
-    const contentHash = createHash("sha256").update(JSON.stringify(document), "utf8").digest("hex");
+    const contentHash = characterContentHash(document);
     const queued = await prisma.characterAnalysisTask.upsert({
       where: { sectionId_contentHash: { sectionId: section.id, contentHash } },
       create: {
@@ -789,7 +789,8 @@ export async function saveSectionAction(
         sectionId: section.id,
         contentHash,
       },
-      update: {},
+      // Deshacer puede devolver el capítulo a un contenido ya procesado en otro contexto.
+      update: { status: "PENDING", completedAt: null, attempts: 0 },
       select: { id: true },
     });
     analysisTaskId = queued.id;

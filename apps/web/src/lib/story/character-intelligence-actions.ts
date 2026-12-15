@@ -1,7 +1,7 @@
 "use server";
 import { MAX_ANALYSIS_ATTEMPTS } from "./analysis-task-policy";
 import { personalIdentity, readNameVerification } from "./personal-name";
-import { createHash } from "node:crypto";
+import { characterContentHash, matchesCharacterContent } from "./character-content";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
@@ -450,9 +450,7 @@ export async function queueBookCharacterAnalysis(bookId: string) {
     });
     const taskIds: string[] = [];
     for (const section of sections) {
-      const contentHash = createHash("sha256")
-        .update(JSON.stringify(section.content), "utf8")
-        .digest("hex");
+      const contentHash = characterContentHash(section.content);
       const task = await prisma.characterAnalysisTask.upsert({
         where: { sectionId_contentHash: { sectionId: section.id, contentHash } },
         create: {
@@ -461,7 +459,7 @@ export async function queueBookCharacterAnalysis(bookId: string) {
           sectionId: section.id,
           contentHash,
         },
-        update: { status: "PENDING", completedAt: null },
+        update: { status: "PENDING", completedAt: null, attempts: 0 },
         select: { id: true },
       });
       taskIds.push(task.id);
@@ -533,11 +531,7 @@ export async function reviewCharacterSuggestion(
     },
     select: { content: true },
   });
-  if (
-    !source ||
-    createHash("sha256").update(JSON.stringify(source.content)).digest("hex") !==
-      suggestion.contentHash
-  )
+  if (!source || !matchesCharacterContent(source.content, suggestion.contentHash))
     return errorState("El texto cambió después de la verificación. Vuelve a analizarlo.");
   let characterId = formValue(fd, "characterId");
   let target = null as {
