@@ -4,6 +4,7 @@ import { measureTextMm, type MeasureOptions } from "./measure";
  * Signos que no pueden ser la inicial capitular: comillas, paréntesis,
  * corchetes, rayas, puntos suspensivos y los signos de apertura del español.
  */
+const segmenter = new Intl.Segmenter("es", { granularity: "grapheme" });
 const OPENING_MARKS = new Set([
   "«",
   "»",
@@ -62,8 +63,6 @@ export interface DropCapMetrics {
  * que nunca abren un párrafo con mayúscula inicial.
  */
 export function dropCapGrapheme(text: string): string | null {
-  const segmenter = new Intl.Segmenter("es", { granularity: "grapheme" });
-
   for (const { segment } of segmenter.segment(text.trimStart())) {
     if (segment.trim().length === 0) {
       continue;
@@ -99,7 +98,6 @@ export function extractDropCapGrapheme<T extends { text: string }>(
   segments: readonly T[],
   character: string,
 ): DropCapExtraction<T> {
-  const segmenter = new Intl.Segmenter("es", { granularity: "grapheme" });
   const result: T[] = [];
   let removed = false;
 
@@ -109,8 +107,14 @@ export function extractDropCapGrapheme<T extends { text: string }>(
       continue;
     }
 
-    const parts = [...segmenter.segment(segment.text)];
-    const index = parts.findIndex((part) => part.segment === character);
+    const parts = segmenter.segment(segment.text);
+    let index = -1;
+    for (const part of parts) {
+      if (part.segment === character) {
+        index = part.index;
+        break;
+      }
+    }
 
     if (index < 0) {
       result.push(segment);
@@ -118,14 +122,8 @@ export function extractDropCapGrapheme<T extends { text: string }>(
     }
 
     removed = true;
-    const before = parts
-      .slice(0, index)
-      .map((part) => part.segment)
-      .join("");
-    const after = parts
-      .slice(index + 1)
-      .map((part) => part.segment)
-      .join("");
+    const before = segment.text.slice(0, index);
+    const after = segment.text.slice(index + character.length);
 
     const remaining = `${before}${after}`;
 

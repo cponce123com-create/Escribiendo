@@ -5,7 +5,11 @@ import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { readInteriorGraphics, readPdfCover, type ImportedCover } from "./pdf-cover";
 import type { TiptapDocument, TiptapNode, TiptapMark } from "@escribiendo/book-schema";
 import { esEnlaceSeguro } from "@escribiendo/shared";
-import { detectImportSections, type ImportTextBlock } from "./import-detection";
+import {
+  joinedHeadingWarnings,
+  detectImportSections,
+  type ImportTextBlock,
+} from "./import-detection";
 import type { ImportSectionType } from "./import-types";
 import { wordImportBlocks } from "./import-word";
 import {
@@ -971,6 +975,7 @@ function finalizeImport(parsed: ParsedBookImport): ParsedBookImport {
     ...parsed,
     warnings: [
       ...(parsed.warnings ?? []),
+      ...joinedHeadingWarnings(parsed.sections),
       ...(parsed.sections.some((section) => section.simplified)
         ? [
             "Un bloque excepcionalmente grande se dividió en texto simple para conservar su contenido dentro de los límites del editor.",

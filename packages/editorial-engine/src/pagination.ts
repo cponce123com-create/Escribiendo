@@ -641,7 +641,7 @@ export function paginate(
   };
 
   let fullFrame: PageFrame | undefined;
-  for (const block of blocks) {
+  for (const [blockIndex, block] of blocks.entries()) {
     if (fullFrame && !block.columnWidthMm) {
       if (currentBlocks.length) flushPage();
       frame = fullFrame;
@@ -723,7 +723,7 @@ export function paginate(
       : chapterStyle;
     const spaceBeforeMm =
       toMm(style.spaceBeforePt) + (block.ornament && block.ornament !== "none" ? 10 : 0);
-    const spaceAfterMm = toMm(style.spaceAfterPt);
+    let spaceAfterMm = toMm(style.spaceAfterPt);
     const lineHeight = lineHeightMm(style);
 
     registerMarginNotes(block, usedHeightMm + spaceBeforeMm);
@@ -947,6 +947,16 @@ export function paginate(
       }
     }
 
+    // Reservar la altura de la capitular aunque el párrafo sea un diálogo breve.
+    if (dropCap && lines.length > 0 && lines.length < dropCap.lines)
+      spaceAfterMm = Math.max(spaceAfterMm, (dropCap.lines - lines.length) * lineHeight);
+    const nextBlock = blocks[blockIndex + 1];
+    const closesSection =
+      block.kind === "body" &&
+      !!block.sectionId &&
+      (!nextBlock ||
+        ((nextBlock.startsChapter || nextBlock.breaksBefore) &&
+          nextBlock.sectionId !== block.sectionId));
     let pending = lines;
     let isFirstChunk = true;
 
@@ -1072,7 +1082,8 @@ export function paginate(
       }
 
       // El bloque no cabe entero: hay que partirlo.
-      if (capacity < minAtBottom && usedHeightMm > 0) {
+      const minimum = isFirstChunk && dropCap ? Math.max(minAtBottom, dropCap.lines) : minAtBottom;
+      if (capacity < minimum && usedHeightMm > 0) {
         // Huérfana: quedan menos líneas de las mínimas al pie de la página.
         diagnostics.push({
           code: "ORPHAN",
@@ -1103,6 +1114,12 @@ export function paginate(
         });
       }
 
+      // Evitar que corregir una viuda cree una huérfana en la página anterior.
+      if (take < minimum && usedHeightMm > 0) {
+        flushPage();
+        continue;
+      }
+      if (closesSection && pending.length - take === 2 && take > minimum) take--;
       registerFootnotes(pending.slice(0, take));
 
       placeBlock(
