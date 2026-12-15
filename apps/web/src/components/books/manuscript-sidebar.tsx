@@ -3,13 +3,19 @@
 import { sectionNavigationHref, manuscriptLabel } from "@/lib/editorial/navigation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { deleteSectionAction, moveSectionAction } from "@/lib/books/actions";
 import type { ActionState } from "@/lib/action-state";
 import { initialActionState } from "@/lib/action-state";
 import { flattenSectionTree, type SectionNode } from "@/lib/books/section-tree";
 import { hierarchyTargets } from "@/lib/books/hierarchy-targets";
-import { partKeys, partLabels, partTypes } from "@/lib/editorial/simple-parts";
+import {
+  preliminaryKeys,
+  preliminaryRank,
+  partKeys,
+  partLabels,
+  partTypes,
+} from "@/lib/editorial/simple-parts";
 import { sectionGroup, groupSections } from "@/lib/books/studio";
 import { Dialog } from "@/components/forms/dialog";
 import { NewSectionForm } from "./new-section-form";
@@ -48,6 +54,32 @@ export function ManuscriptSidebar({
   const openMenuRef = useRef<HTMLDivElement | null>(null);
   const treeRef = useRef<HTMLDivElement | null>(null);
   const flat = flattenSectionTree(nodes);
+  const missing = preliminaryKeys.filter(
+    (k) =>
+      (canCreate || k === "legal") &&
+      !flat.some((r) => r.type === partTypes[k]) &&
+      !(k === "half" && flat.filter((r) => r.type === "TITLE_PAGE").length > 1),
+  );
+  const front = nodes.filter((n) => sectionGroup(n.type) === "Preliminares");
+  function placeholders(before?: string) {
+    return missing
+      .filter(
+        (k) =>
+          front.find((n) => preliminaryRank(n.type) > preliminaryRank(partTypes[k]))?.id === before,
+      )
+      .map((k) => (
+        <li key={k}>
+          <Link
+            className="studio-matter-link block"
+            aria-current={activeSectionId === partTypes[k] ? "page" : undefined}
+            prefetch={false}
+            href={`/books/${bookId}/partes?tipo=${k}`}
+          >
+            {partLabels[k]}
+          </Link>
+        </li>
+      ));
+  }
   const chapters = flat.filter((node) => node.type === "CHAPTER");
   /**
    * El índice tiene su propio scroll. Al abrir un capítulo hay que llevarlo a
@@ -128,172 +160,182 @@ export function ManuscriptSidebar({
       {list.map((node, groupIndex) => {
         const siblings = depth === 0 ? nodes : list;
         const index = siblings.findIndex((item) => item.id === node.id);
+        const movable = canMove && node.type !== "TITLE_PAGE" && node.type !== "HALF_TITLE";
         const targets = hierarchyTargets(node, nodes);
         const label = manuscriptLabel(node, flat);
         const chapterIndex = chapters.findIndex((item) => item.id === node.id);
         return (
-          <li key={node.id}>
-            <div
-              className={`studio-section-row ${node.id === activeSectionId ? "is-current" : ""}`}
-              style={{ paddingLeft: depth * 12 }}
-              onDragOver={(event) => {
-                if (canMove && draggedId && draggedId !== node.id) event.preventDefault();
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                const source = siblings.find((item) => item.id === draggedId);
-                setDraggedId(null);
-                if (source && source.id !== node.id) move(source, index);
-              }}
-            >
-              {canMove ? (
-                <button
-                  type="button"
-                  className="studio-drag"
-                  draggable
-                  disabled={pending}
-                  aria-label={`Mover ${label}`}
-                  title="Arrastrar para reordenar"
-                  onDragStart={(event) => {
-                    event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", node.id);
-                    setDraggedId(node.id);
-                  }}
-                  onDragEnd={() => setDraggedId(null)}
-                >
-                  ⠿
-                </button>
-              ) : null}
-              <Link
-                prefetch={
-                  node.type === "COPYRIGHT" || node.type === "TABLE_OF_CONTENTS" ? false : undefined
-                }
-                href={sectionNavigationHref(bookId, node)}
-                aria-current={node.id === activeSectionId ? "page" : undefined}
-                title={label}
+          <Fragment key={node.id}>
+            {depth === 0 && sectionGroup(node.type) === "Preliminares" && placeholders(node.id)}
+            <li>
+              <div
+                className={`studio-section-row ${node.id === activeSectionId ? "is-current" : ""}`}
+                style={{ paddingLeft: depth * 12 }}
+                onDragOver={(event) => {
+                  if (canMove && draggedId && draggedId !== node.id) event.preventDefault();
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const source = siblings.find((item) => item.id === draggedId);
+                  setDraggedId(null);
+                  if (source && source.id !== node.id) move(source, index);
+                }}
               >
-                {chapterIndex >= 0 ? (
-                  <span className="studio-chapter-number" aria-hidden="true">
-                    {chapterIndex + 1}
-                  </span>
-                ) : (
-                  <StudioIcon name="note" />
-                )}
-                <span>{label}</span>
-              </Link>
-              {canMove || canDelete ? (
-                <div
-                  className="studio-section-menu"
-                  ref={openMenuId === node.id ? openMenuRef : null}
-                >
+                {movable ? (
                   <button
                     type="button"
-                    className="studio-section-menu-trigger"
-                    aria-label={`Opciones de ${label}`}
-                    title="Opciones de la sección"
-                    aria-haspopup="true"
-                    aria-expanded={openMenuId === node.id}
-                    aria-controls={`studio-section-menu-${node.id}`}
-                    onClick={() =>
-                      setOpenMenuId((current) => (current === node.id ? null : node.id))
-                    }
+                    className="studio-drag"
+                    draggable
+                    disabled={pending}
+                    aria-label={`Mover ${label}`}
+                    title="Arrastrar para reordenar"
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", node.id);
+                      setDraggedId(node.id);
+                    }}
+                    onDragEnd={() => setDraggedId(null)}
                   >
-                    ⋮
+                    ⠿
                   </button>
-                  {openMenuId === node.id ? (
-                    <div
-                      id={`studio-section-menu-${node.id}`}
-                      role="group"
+                ) : null}
+                <Link
+                  prefetch={
+                    node.type === "COPYRIGHT" || node.type === "TABLE_OF_CONTENTS"
+                      ? false
+                      : undefined
+                  }
+                  href={sectionNavigationHref(bookId, node)}
+                  aria-current={node.id === activeSectionId ? "page" : undefined}
+                  title={label}
+                >
+                  {chapterIndex >= 0 ? (
+                    <span className="studio-chapter-number" aria-hidden="true">
+                      {chapterIndex + 1}
+                    </span>
+                  ) : (
+                    <StudioIcon name="note" />
+                  )}
+                  <span>{label}</span>
+                </Link>
+                {movable || canDelete ? (
+                  <div
+                    className="studio-section-menu"
+                    ref={openMenuId === node.id ? openMenuRef : null}
+                  >
+                    <button
+                      type="button"
+                      className="studio-section-menu-trigger"
                       aria-label={`Opciones de ${label}`}
+                      title="Opciones de la sección"
+                      aria-haspopup="true"
+                      aria-expanded={openMenuId === node.id}
+                      aria-controls={`studio-section-menu-${node.id}`}
+                      onClick={() =>
+                        setOpenMenuId((current) => (current === node.id ? null : node.id))
+                      }
                     >
-                      {canMove ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={pending || deletePending || groupIndex === 0}
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              move(
-                                node,
-                                siblings.findIndex((item) => item.id === list[groupIndex - 1]?.id),
-                              );
-                            }}
-                            aria-label={`Subir ${label}`}
-                          >
-                            ↑ Subir
-                          </button>
-                          <button
-                            type="button"
-                            disabled={pending || deletePending || groupIndex === list.length - 1}
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              move(
-                                node,
-                                siblings.findIndex((item) => item.id === list[groupIndex + 1]?.id),
-                              );
-                            }}
-                            aria-label={`Bajar ${label}`}
-                          >
-                            ↓ Bajar
-                          </button>
-                        </>
-                      ) : null}
-                      {canMove ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={pending || deletePending || !targets.indent}
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              if (targets.indent)
-                                move(node, targets.indent.position, targets.indent.parentId);
-                            }}
-                          >
-                            Sangrar
-                          </button>
-                          <button
-                            type="button"
-                            disabled={pending || deletePending || !targets.outdent}
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              if (targets.outdent)
-                                move(node, targets.outdent.position, targets.outdent.parentId);
-                            }}
-                          >
-                            Sacar de
-                          </button>
-                        </>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="studio-section-menu-danger"
-                        aria-label={
-                          canDelete
-                            ? `Eliminar parte «${label}»`
-                            : `Eliminar «${label}»: solo propietarios o administradores`
-                        }
-                        disabled={!canDelete || deletePending}
-                        onClick={() => {
-                          setOpenMenuId(null);
-                          setMessage(initialActionState);
-                          setDeletingNode(node);
-                        }}
+                      ⋮
+                    </button>
+                    {openMenuId === node.id ? (
+                      <div
+                        id={`studio-section-menu-${node.id}`}
+                        role="group"
+                        aria-label={`Opciones de ${label}`}
                       >
-                        <StudioIcon name="trash" />
-                        Eliminar parte
-                      </button>
-                      {!canDelete ? (
-                        <p className="studio-section-delete-help">
-                          Eliminar partes: solo propietarios o administradores.
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-            {node.children.length ? renderNodes(node.children, depth + 1) : null}
-          </li>
+                        {movable ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={pending || deletePending || groupIndex === 0}
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                move(
+                                  node,
+                                  siblings.findIndex(
+                                    (item) => item.id === list[groupIndex - 1]?.id,
+                                  ),
+                                );
+                              }}
+                              aria-label={`Subir ${label}`}
+                            >
+                              ↑ Subir
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pending || deletePending || groupIndex === list.length - 1}
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                move(
+                                  node,
+                                  siblings.findIndex(
+                                    (item) => item.id === list[groupIndex + 1]?.id,
+                                  ),
+                                );
+                              }}
+                              aria-label={`Bajar ${label}`}
+                            >
+                              ↓ Bajar
+                            </button>
+                          </>
+                        ) : null}
+                        {movable ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={pending || deletePending || !targets.indent}
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                if (targets.indent)
+                                  move(node, targets.indent.position, targets.indent.parentId);
+                              }}
+                            >
+                              Sangrar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pending || deletePending || !targets.outdent}
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                if (targets.outdent)
+                                  move(node, targets.outdent.position, targets.outdent.parentId);
+                              }}
+                            >
+                              Sacar de
+                            </button>
+                          </>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="studio-section-menu-danger"
+                          aria-label={
+                            canDelete
+                              ? `Eliminar parte «${label}»`
+                              : `Eliminar «${label}»: solo propietarios o administradores`
+                          }
+                          disabled={!canDelete || deletePending}
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setMessage(initialActionState);
+                            setDeletingNode(node);
+                          }}
+                        >
+                          <StudioIcon name="trash" />
+                          Eliminar parte
+                        </button>
+                        {!canDelete ? (
+                          <p className="studio-section-delete-help">
+                            Eliminar partes: solo propietarios o administradores.
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+              {node.children.length ? renderNodes(node.children, depth + 1) : null}
+            </li>
+          </Fragment>
         );
       })}
     </ul>
@@ -350,14 +392,24 @@ export function ManuscriptSidebar({
                   </span>
                   <strong>{group.label}</strong>
                   <span className="studio-group-count">
-                    {flattenSectionTree(group.nodes).length}
+                    {flattenSectionTree(group.nodes).length +
+                      (group.label === "Preliminares" ? missing.length : 0)}
                   </span>
                 </summary>
+                {group.nodes.length ? (
+                  renderNodes(group.nodes, 0)
+                ) : group.label === "Cuerpo de la obra" ? (
+                  <p className="studio-group-empty">Sin secciones</p>
+                ) : null}
+                {group.label === "Preliminares" && (
+                  <ul className="studio-section-list">{placeholders()}</ul>
+                )}{" "}
                 {group.label !== "Cuerpo de la obra" && (
                   <div className="studio-matter-shortcuts">
                     {partKeys
                       .filter(
                         (k) =>
+                          !preliminaryKeys.some((key) => key === k) &&
                           sectionGroup(partTypes[k]) === group.label &&
                           !flat.some((n) => n.type === partTypes[k]) &&
                           (canCreate || k === "toc" || k === "legal"),
@@ -375,11 +427,6 @@ export function ManuscriptSidebar({
                       ))}
                   </div>
                 )}
-                {group.nodes.length ? (
-                  renderNodes(group.nodes, 0)
-                ) : group.label === "Cuerpo de la obra" ? (
-                  <p className="studio-group-empty">Sin secciones</p>
-                ) : null}
               </details>
             ))}
           </div>

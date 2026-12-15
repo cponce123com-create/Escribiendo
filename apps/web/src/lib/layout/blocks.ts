@@ -1,3 +1,4 @@
+import { coverStyle, coverSize } from "@/lib/editorial/cover-design";
 import { chapterHeading, type ChapterStyle } from "./studio";
 import {
   CHAPTER_LIKE_SECTION_TYPES,
@@ -251,7 +252,21 @@ export function sectionToBlocks(
     section.type.toUpperCase() === "DEDICATION" ? { hardBreak: "newline" } : {};
 
   if (crossReferences) inlineOptions.crossReferences = crossReferences;
-  for (const node of document.content ?? []) {
+  const coverTitle =
+    section.type === "TITLE_PAGE" || section.type === "HALF_TITLE"
+      ? coverStyle(document).artTitle
+      : undefined;
+  const art = coverTitle
+    ? document.content.filter((n) => n.type === "image" && n.attrs?.alt !== "Logotipo editorial")
+    : [];
+  const body =
+    coverTitle && art.length === 1
+      ? [
+          { type: "paragraph", content: [{ type: "text", text: coverTitle }] },
+          ...document.content.filter((n) => n !== art[0]),
+        ]
+      : document.content;
+  for (const node of body) {
     switch (node.type) {
       case "heading":
         pushRuns(headingKind(node), inlineRuns(node, counter, inlineOptions));
@@ -426,7 +441,7 @@ export function bookToBlocks(
   // del índice. El índice sigue usando la composición y los folios reales.
   const indexMatter = frontMatter.find((m) => m.id === "matter-toc");
   const toc =
-    options.preservePdfSpacing && indexMatter
+    (options.preservePdfSpacing || (indexMatter?.blocks.length ?? 0) >= 20) && indexMatter
       ? {
           ...indexMatter,
           blocks: indexMatter.blocks.map((block, i) =>
@@ -437,9 +452,9 @@ export function bookToBlocks(
                     ...block,
                     styleOverride: {
                       ...block.styleOverride,
-                      fontSizePt: 11.2,
-                      lineHeight: 1.2,
-                      spaceAfterPt: 7,
+                      fontSizePt: indexMatter.blocks.length >= 20 ? 10 : 11.2,
+                      lineHeight: indexMatter.blocks.length >= 20 ? 1.12 : 1.2,
+                      spaceAfterPt: indexMatter.blocks.length >= 20 ? 2 : 7,
                     },
                   }
               : {
@@ -490,8 +505,10 @@ export function bookToBlocks(
       (repeatsSectionTitle(sectionBlocks, section.title) ||
         (visibleTitle !== null && repeatsSectionTitle(sectionBlocks, visibleTitle)));
     const contentBlocks = repeatsTitle ? sectionBlocks.slice(1) : sectionBlocks;
+    const cover = section.type === "TITLE_PAGE" || section.type === "HALF_TITLE";
+    const design = cover ? coverStyle(section.content) : null;
     const illustratedTitle =
-      section.type === "TITLE_PAGE" &&
+      cover &&
       contentBlocks.some((b) => b.kind === "image" && b.image?.alt !== "Logotipo editorial");
     const titleBlock: LayoutBlock | null = showsTitle
       ? {
@@ -563,7 +580,7 @@ export function bookToBlocks(
         breaksBefore:
           !titleBlock && index === 0 && (followsMatter || section.pageBreakBefore === true),
         ...(section.type === "TITLE_PAGE" && sectionIndex === 0 ? { hideFolio: true } : {}),
-        ...(section.type === "TITLE_PAGE" &&
+        ...(cover &&
         block.kind === "image" &&
         block.image?.alt === "Logotipo editorial" &&
         !illustratedTitle
@@ -594,14 +611,46 @@ export function bookToBlocks(
                   lineHeight: 1.2,
                 },
               }
-            : section.type === "TITLE_PAGE" && block.kind === "body"
+            : design && block.kind === "body"
               ? {
                   alignment: "center" as const,
+                  ...(section.type === "HALF_TITLE" &&
+                  index > 0 &&
+                  index === contentBlocks.length - 1
+                    ? { bottomAnchor: true }
+                    : {}),
+                  ...(index === 0 && design.weight !== "original" && block.runs
+                    ? {
+                        runs: block.runs.map((r) => ({
+                          ...r,
+                          marks: {
+                            ...r.marks,
+                            bold: design.weight.includes("bold"),
+                            italic: design.weight.toLowerCase().includes("italic"),
+                          },
+                        })),
+                      }
+                    : {}),
                   styleOverride: {
                     ...block.styleOverride,
                     firstLineIndentMm: 0,
-                    spaceBeforePt: index === 0 ? 80 : index === 1 ? 16 : 32,
-                    fontSizePt: index === 0 ? 20 : index === 1 ? 13 : 10,
+                    spaceBeforePt:
+                      index === 0
+                        ? section.type === "HALF_TITLE"
+                          ? 80
+                          : 50
+                        : index === 1
+                          ? 16
+                          : 32,
+                    fontSizePt:
+                      index === 0
+                        ? coverSize(block.text, design.size)
+                        : section.type === "HALF_TITLE" || index > 1
+                          ? 10
+                          : 13,
+                    ...(index === 0
+                      ? { fontFamily: design.family, uppercase: design.uppercase, balanced: true }
+                      : {}),
                     lineHeight: 1.25,
                   },
                 }

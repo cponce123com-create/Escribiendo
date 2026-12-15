@@ -813,6 +813,16 @@ async function parsePdf(
       }
     }
 
+    // Distinguir la segunda portada solo cuando la página legal separa las dos.
+    const second = sections[2];
+    if (
+      sections[0]?.type === "TITLE_PAGE" &&
+      sections[1]?.type === "COPYRIGHT" &&
+      second?.type === "TITLE_PAGE"
+    ) {
+      second.type = "HALF_TITLE";
+      second.title = "Portadilla editorial";
+    }
     const clean = validateSections(sections);
     const samples: PdfReview["samples"] = [];
     if (options.review) {

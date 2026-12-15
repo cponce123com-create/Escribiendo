@@ -52,7 +52,7 @@ export const BOOK_STATUS_LABELS: Record<string, string> = {
 };
 
 export const SECTION_TYPE_LABELS: Record<string, string> = {
-  HALF_TITLE: "Medio título",
+  HALF_TITLE: "Portadilla editorial",
   TITLE_PAGE: "Portada interior",
   COPYRIGHT: "Página legal",
   DEDICATION: "Dedicatoria",

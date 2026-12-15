@@ -19,6 +19,7 @@ export function sectionNavigationHref(
 }
 
 export function partForSection(type: string) {
+  if (type === "PROLOGUE") return undefined;
   return partKeys.find((k) => partTypes[k] === type);
 }
 
@@ -28,6 +29,15 @@ export function manuscriptLabel(
   rows: readonly { id: string; type: string; title: string }[],
 ) {
   if (row.type !== "TITLE_PAGE") return row.title;
+  if (
+    rows[0]?.type === "TITLE_PAGE" &&
+    rows[1]?.type === "COPYRIGHT" &&
+    rows[2]?.type === "TITLE_PAGE" &&
+    rows.filter((r) => r.type === "TITLE_PAGE").length === 2
+  ) {
+    if (row.id === rows[2]?.id) return "Portadilla editorial";
+    if (row.id === rows[0]?.id) return row.title;
+  }
   const same = rows.filter((r) => r.type === row.type && r.title === row.title);
   return same.length > 1
     ? row.title + " · " + (same.findIndex((r) => r.id === row.id) + 1)

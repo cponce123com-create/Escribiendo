@@ -1,4 +1,5 @@
 "use client";
+import { Options, editions, years } from "./edition-fields";
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import type { MatterPreview } from "@/lib/layout/preview";
 import Link from "next/link";
@@ -258,22 +259,37 @@ export function LegalTemplateGallery({
               {Object.entries(LEGAL_FIELD_LABELS).map(([key, label]) => (
                 <label key={key} id={`legal-${key}`} className="block text-sm">
                   {label}
-                  <input
-                    className="field-input"
-                    type={key === "copyrightYear" || key === "printRun" ? "number" : "text"}
-                    value={fields[key] ?? ""}
-                    onChange={(event) =>
-                      setFields((previous) => ({
-                        ...previous,
-                        [key]:
-                          key === "copyrightYear" || key === "printRun"
-                            ? event.target.value
-                              ? Number(event.target.value)
-                              : null
-                            : event.target.value,
-                      }))
-                    }
-                  />
+                  {key === "editionLabel" ||
+                  key === "copyrightYear" ||
+                  key === "publicationDate" ? (
+                    <Options
+                      items={key === "editionLabel" ? editions : years}
+                      value={String(fields[key] ?? "")}
+                      onChange={(v) =>
+                        setFields((prev) => ({
+                          ...prev,
+                          [key]: key === "copyrightYear" ? (v ? Number(v) : null) : v,
+                        }))
+                      }
+                    />
+                  ) : (
+                    <input
+                      className="field-input"
+                      type={key === "printRun" ? "number" : "text"}
+                      value={fields[key] ?? ""}
+                      onChange={(event) =>
+                        setFields((previous) => ({
+                          ...previous,
+                          [key]:
+                            key === "printRun"
+                              ? event.target.value
+                                ? Number(event.target.value)
+                                : null
+                              : event.target.value,
+                        }))
+                      }
+                    />
+                  )}
                 </label>
               ))}
             </details>

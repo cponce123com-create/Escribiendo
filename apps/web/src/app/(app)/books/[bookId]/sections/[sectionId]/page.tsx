@@ -98,7 +98,10 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
   const part = partForSection(section.type);
   const guided =
     part &&
-    (part === "title" || part === "toc" || simpleParagraphs(safeContent(section.content).content));
+    (part === "title" ||
+      part === "half" ||
+      part === "toc" ||
+      simpleParagraphs(safeContent(section.content).content));
   if (guided && editLegacy !== "1" && !find && !findingStart) {
     return <PartWorkspace session={session} bookId={bookId} part={part} section={section} />;
   }

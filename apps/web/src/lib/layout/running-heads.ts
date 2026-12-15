@@ -108,24 +108,25 @@ export function resolvePageDecorations(
     const folioLabel = page.folioLabel ?? formatPageNumber(page.folio, numbering);
     const config = template?.marginBoxes ?? derivedConfig(template, page, showNumbers);
 
-    const marginBoxes = page.hideFolio
-      ? []
-      : resolveMarginBoxes(
-          config,
-          {
-            bookTitle: options.bookTitle,
-            author: options.author ?? "",
-            chapterTitle,
-            sectionTitle: chapterTitle,
-            folioLabel,
-            pageCount,
-          },
-          {
-            side: page.side,
-            first: options.firstPage ? page === options.firstPage : index === 0,
-            blank: page.blank,
-          },
-        );
+    const marginBoxes =
+      page.hideFolio || (!page.blocks.length && !page.marginNotes?.length)
+        ? []
+        : resolveMarginBoxes(
+            config,
+            {
+              bookTitle: options.bookTitle,
+              author: options.author ?? "",
+              chapterTitle,
+              sectionTitle: chapterTitle,
+              folioLabel,
+              pageCount,
+            },
+            {
+              side: page.side,
+              first: options.firstPage ? page === options.firstPage : index === 0,
+              blank: page.blank,
+            },
+          );
 
     return {
       ...page,

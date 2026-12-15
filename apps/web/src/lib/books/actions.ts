@@ -1031,13 +1031,15 @@ async function moveSectionWithinBook(
       async (transaction) => {
         const current = await transaction.bookSection.findFirst({
           where: { id: section.id, bookId: section.bookId, deletedAt: null },
-          select: { id: true, bookId: true },
+          select: { id: true, bookId: true, type: true },
         });
 
         if (!current) {
           throw new SectionMoveError("La sección ya no está disponible en este libro.");
         }
 
+        if (current.type === "TITLE_PAGE" || current.type === "HALF_TITLE")
+          throw new SectionMoveError("La portada tiene una posición fija.");
         if (parentId) {
           const parent = await transaction.bookSection.findFirst({
             where: { id: parentId, bookId: current.bookId, deletedAt: null },

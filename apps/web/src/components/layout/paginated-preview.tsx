@@ -192,6 +192,7 @@ function PageSheet({
         fontVariantLigatures: "none",
         fontSynthesis: "none",
       }}
+      role="group"
       aria-label={`Página ${displayIndex}`}
     >
       {(page.marginBoxes ?? []).map((box) => {

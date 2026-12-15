@@ -1,3 +1,4 @@
+import { titleDesign } from "@/lib/editorial/cover-design";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { logoFormats, MAX_LOGO_BYTES } from "@/lib/editorial/title-page";
@@ -5,6 +6,7 @@ import { logoFormats, MAX_LOGO_BYTES } from "@/lib/editorial/title-page";
 const snapshot = z.object({
   values: z.array(z.string()),
   include: z.boolean(),
+  design: titleDesign.optional(),
   draft: z.string().optional(),
   width: z.number().min(10).max(100).optional(),
   logo: z.string().nullable().optional(),

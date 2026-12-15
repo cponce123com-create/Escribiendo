@@ -269,3 +269,21 @@
     max-height: 14vh;
   }
 }
+
+.title-paper-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  align-items: center;
+  overflow-wrap: anywhere;
+  color: #000;
+}
+.title-paper-content img {
+  height: auto;
+  object-fit: contain;
+}
+.title-paper-content strong {
+  line-height: 1.25;
+  text-wrap: balance;
+}
