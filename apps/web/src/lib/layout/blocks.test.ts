@@ -783,3 +783,19 @@ describe("Portadas con estructura fija", () => {
     expect(bookToBlocks([{ ...section, content }])[0]?.styleOverride?.fontSizePt).toBe(14);
   });
 });
+
+it("limita el interlineado importado en la narrativa y conserva la dedicatoria", () => {
+  const chapter = seccion(
+    documento({
+      type: "paragraph",
+      attrs: { pdfLineHeight: 1.5 },
+      content: [{ type: "text", text: "Algo cambió." }],
+    }),
+  );
+  expect(sectionToBlocks(chapter, undefined, true)[0]?.styleOverride?.lineHeight).toBe(1.32);
+  expect(
+    sectionToBlocks({ ...chapter, type: "DEDICATION", isChapter: false }, undefined, true)[0]
+      ?.styleOverride?.lineHeight,
+  ).toBe(1.5);
+  expect(sectionToBlocks(chapter)[0]?.styleOverride?.lineHeight).toBeUndefined();
+});

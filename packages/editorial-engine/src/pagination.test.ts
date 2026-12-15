@@ -809,3 +809,16 @@ describe("notas al margen", () => {
     expect(conNota.pages[0]?.usedHeightMm).toBe(sinNota.pages[0]?.usedHeightMm);
   });
 });
+
+it("equilibra el título centrado sin cambiar texto ni cantidad de líneas", () => {
+  const text = "Luna azul casa bajo";
+  const compose = (alignment: "center" | "left") =>
+    paginate(
+      [bloque("t", text, { kind: "chapterTitle" })],
+      GEOMETRY,
+      { ...TIPOGRAFIA, heading1: { ...ESTILO, alignment } },
+      (s) => s.length * 15,
+    ).pages[0]!.blocks[0]!.lines.map((l) => l.text);
+  expect(compose("left")).toEqual(["Luna azul casa", "bajo"]);
+  expect(compose("center")).toEqual(["Luna azul", "casa bajo"]);
+});
