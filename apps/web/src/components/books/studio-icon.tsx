@@ -1,6 +1,9 @@
 import type { SVGProps } from "react";
 
 const paths = {
+  heart: "M12 21 3.8 12.8C-2 6 7 0 12 6.4 17 0 26 6 20.2 12.8Z",
+  copyright: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 9a4.3 4.3 0 1 0 0 6",
+  quote: "M5 13H9V20H2V13Q2 6 9 4M17 13H21V20H14V13Q14 6 21 4",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   list: "M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01",
   timeline: "M5 4v16M5 7h6M5 16h6M11 4h9v6h-9zM11 13h9v6h-9z",

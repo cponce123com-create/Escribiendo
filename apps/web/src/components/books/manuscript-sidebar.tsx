@@ -21,6 +21,27 @@ import { Dialog } from "@/components/forms/dialog";
 import { NewSectionForm } from "./new-section-form";
 import { StudioIcon } from "./studio-icon";
 
+function SectionMark({ kind }: { kind: string }) {
+  const icon =
+    kind === "TITLE_PAGE" || kind === "HALF_TITLE"
+      ? "book"
+      : kind === "TABLE_OF_CONTENTS"
+        ? "list"
+        : kind === "PART"
+          ? "grid"
+          : kind === "DEDICATION"
+            ? "heart"
+            : kind === "COPYRIGHT"
+              ? "copyright"
+              : kind === "EPIGRAPH"
+                ? "quote"
+                : "note";
+  return (
+    <span className="section-mark" aria-hidden="true">
+      <StudioIcon name={icon} />
+    </span>
+  );
+}
 interface ManuscriptSidebarProps {
   bookId: string;
   nodes: SectionNode[];
@@ -70,12 +91,14 @@ export function ManuscriptSidebar({
       .map((k) => (
         <li key={k}>
           <Link
+            data-kind={partTypes[k]}
             className="studio-matter-link block"
             aria-current={activeSectionId === partTypes[k] ? "page" : undefined}
             prefetch={false}
             href={`/books/${bookId}/partes?tipo=${k}`}
           >
-            {partLabels[k]}
+            <SectionMark kind={partTypes[k]} />
+            <span>{partLabels[k]}</span>
           </Link>
         </li>
       ));
@@ -169,6 +192,7 @@ export function ManuscriptSidebar({
             {depth === 0 && sectionGroup(node.type) === "Preliminares" && placeholders(node.id)}
             <li>
               <div
+                data-kind={node.type}
                 className={`studio-section-row ${node.id === activeSectionId ? "is-current" : ""}`}
                 style={{ paddingLeft: depth * 12 }}
                 onDragOver={(event) => {
@@ -214,7 +238,7 @@ export function ManuscriptSidebar({
                       {chapterIndex + 1}
                     </span>
                   ) : (
-                    <StudioIcon name="note" />
+                    <SectionMark kind={node.type} />
                   )}
                   <span>{label}</span>
                 </Link>
@@ -377,7 +401,7 @@ export function ManuscriptSidebar({
         <>
           <nav className="studio-sidebar-shortcuts" aria-label="Herramientas del libro">
             <Link href={`/characters?book=${bookId}`}>
-              <StudioIcon name="note" /> Personajes del libro
+              <StudioIcon name="people" /> Personajes del libro
             </Link>
             <Link href={`/books/${bookId}/laboratorio`} prefetch={false}>
               <StudioIcon name="search" /> Laboratorio editorial
@@ -417,12 +441,14 @@ export function ManuscriptSidebar({
                       .map((k) => (
                         <Link
                           key={k}
+                          data-kind={partTypes[k]}
                           className="studio-matter-link"
                           aria-current={activeSectionId === partTypes[k] ? "page" : undefined}
                           prefetch={false}
                           href={`/books/${bookId}/partes?tipo=${k}`}
                         >
-                          {partLabels[k]}
+                          <SectionMark kind={partTypes[k]} />
+                          <span>{partLabels[k]}</span>
                         </Link>
                       ))}
                   </div>

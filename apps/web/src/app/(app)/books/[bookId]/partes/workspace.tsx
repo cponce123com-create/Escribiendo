@@ -1,3 +1,4 @@
+import { dedicationSettingsFrom, settingsRecord } from "@/lib/editorial/template-settings";
 import { getBookEdition, getDefaultLayoutProfile } from "@/lib/layout/profiles";
 import { prisma } from "@/lib/db";
 import { coverStyle, coverDefaults } from "@/lib/editorial/cover-design";
@@ -46,10 +47,8 @@ export async function PartWorkspace({
   const book = section?.book ?? (await getBook(session, bookId));
   if (!book) notFound();
   const cover = part === "title" || part === "half";
-  const [profile, preferences] = await Promise.all([
-    cover
-      ? getBookEdition(session, bookId).then((e) => e?.profile ?? getDefaultLayoutProfile(session))
-      : null,
+  const [edition, preferences] = await Promise.all([
+    cover || part === "legal" || part === "dedication" ? getBookEdition(session, bookId) : null,
     !section && (cover || part === "legal")
       ? prisma.editorialPreference.findUnique({
           where: {
@@ -59,6 +58,11 @@ export async function PartWorkspace({
         })
       : null,
   ]);
+  const profile =
+    edition?.profile ??
+    (cover || part === "legal" || part === "dedication"
+      ? await getDefaultLayoutProfile(session)
+      : null);
   const defaults = coverDefaults(preferences?.coverDefaults);
   const nodes = section ? parseTiptapDocument(section.content).content : [];
   const lines = nodes.map((n) => n.content?.map((t) => t.text).join("") ?? "");
@@ -161,6 +165,27 @@ export async function PartWorkspace({
             />
           ) : simpleParagraphs(nodes) ? (
             <PartEditor
+              paper={
+                part === "legal" || part === "dedication"
+                  ? {
+                      width: profile?.pageWidthMm ?? 150,
+                      height: profile?.pageHeightMm ?? 210,
+                      inner: (profile?.marginInnerMm ?? 18) + (profile?.gutterMm ?? 0),
+                      outer: profile?.marginOuterMm ?? 14,
+                      top: profile?.marginTopMm ?? 20,
+                      bottom: profile?.marginBottomMm ?? 20,
+                      garamond: edition?.template?.config.serifFace === "garamond",
+                      size: edition?.template?.config.typography.body.fontSizePt ?? 11,
+                      dedication: dedicationSettingsFrom(
+                        settingsRecord(edition?.settings).dedication,
+                      ),
+                      caption:
+                        section?.showTitle && /^dedicatoria\s*:$/iu.test(section.title.trim())
+                          ? section.title
+                          : "",
+                    }
+                  : null
+              }
               profile={preferences?.imprint ?? null}
               key={loaded?.id ?? id ?? part}
               ownerKey={session.workspace.id + ":" + session.user.id}

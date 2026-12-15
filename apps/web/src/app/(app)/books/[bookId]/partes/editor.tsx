@@ -1,4 +1,5 @@
 "use client";
+import { PartPreview, type Paper } from "./part-preview";
 import { EditionFields } from "@/components/layout/edition-fields";
 import { writePreference, readPreference } from "@/lib/layout/preferences";
 import { usePartGuard } from "./use-part-guard";
@@ -13,6 +14,7 @@ import {
 import { savePart } from "@/lib/editorial/part-action";
 
 export function PartEditor({
+  paper,
   profile,
   ownerKey,
   included,
@@ -27,6 +29,7 @@ export function PartEditor({
   usesTemplate,
 }: {
   bookId: string;
+  paper: Paper | null;
   profile: string | null;
   part: WritablePart;
   included: boolean;
@@ -134,7 +137,7 @@ export function PartEditor({
     "block mt-2 w-full rounded-lg border border-current/20 bg-transparent px-3 py-2 font-normal focus:ring-2 focus:ring-teal-600";
   return (
     <form
-      className="part-sheet space-y-6"
+      className={paper ? "title-editor matter-editor" : "part-sheet"}
       onChange={() => {
         setDirty(true);
         setMessage("Cambios sin guardar");
@@ -158,108 +161,109 @@ export function PartEditor({
         }
       }}
     >
-      {warning && <p role="alert">{warning}</p>}
-      {usesTemplate && (
-        <p className="part-hint">
-          Al guardar, esta página sustituirá a la plantilla legal en la exportación.
-        </p>
-      )}
-      <fieldset disabled={!editable || pending} className="space-y-5">
-        {credits && (
-          <details>
-            <summary className="cursor-pointer text-sm font-medium">Perfil editorial</summary>
-            <p className="my-3 text-sm">
-              Guarda editorial, dirección, correo, lugar de impresión y aviso en tu cuenta para este
-              espacio. El depósito legal y la edición son propios de cada libro.
-            </p>
-            <div className="flex flex-wrap gap-4 text-sm underline">
-              <button type="button" onClick={() => imprint("save")}>
-                Guardar perfil
-              </button>
-              <button type="button" onClick={() => imprint("apply")}>
-                Aplicar perfil
-              </button>
-              <button type="button" onClick={() => imprint("clear")}>
-                Eliminar perfil
-              </button>
-            </div>
-          </details>
+      <div className="matter-fields space-y-5">
+        {warning && <p role="alert">{warning}</p>}
+        {usesTemplate && (
+          <p className="part-hint">
+            Al guardar, esta página sustituirá a la plantilla legal en la exportación.
+          </p>
         )}
-        {credits && (
-          <div className="part-credit-fields">
-            {creditFields.map((label, i) =>
-              i === 4 ? (
-                <EditionFields
-                  key={label}
-                  value={values[i] ?? ""}
-                  onChange={(value) => setValues(values.map((v, j) => (i === j ? value : v)))}
-                />
-              ) : (
-                <label className="text-sm font-medium" key={label}>
-                  {label}
-                  <input
-                    className={field}
-                    value={values[i]}
-                    required={i < 2}
-                    onChange={(e) =>
-                      setValues(values.map((v, j) => (i === j ? e.target.value : v)))
-                    }
+        <fieldset disabled={!editable || pending} className="space-y-5">
+          {credits && (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">Perfil editorial</summary>
+              <p className="my-3 text-sm">
+                Guarda editorial, dirección, correo, lugar de impresión y aviso en tu cuenta para
+                este espacio. El depósito legal y la edición son propios de cada libro.
+              </p>
+              <div className="flex flex-wrap gap-4 text-sm underline">
+                <button type="button" onClick={() => imprint("save")}>
+                  Guardar perfil
+                </button>
+                <button type="button" onClick={() => imprint("apply")}>
+                  Aplicar perfil
+                </button>
+                <button type="button" onClick={() => imprint("clear")}>
+                  Eliminar perfil
+                </button>
+              </div>
+            </details>
+          )}
+          {credits && (
+            <div className="part-credit-fields">
+              {creditFields.map((label, i) =>
+                i === 4 ? (
+                  <EditionFields
+                    key={label}
+                    value={values[i] ?? ""}
+                    onChange={(value) => setValues(values.map((v, j) => (i === j ? value : v)))}
                   />
-                </label>
-              ),
-            )}
-          </div>
-        )}
-        <label className="block text-sm font-medium">
-          {part === "dedication"
-            ? "Tu dedicatoria"
-            : credits
-              ? "Aviso de derechos"
-              : part === "legal"
-                ? "Texto original de la página legal"
-                : partLabels[part]}
-          <textarea
-            required
-            rows={part === "dedication" ? 12 : 7}
-            className={
-              field +
-              (part === "dedication"
-                ? " font-serif text-center italic text-xl leading-loose"
-                : " leading-relaxed")
-            }
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-        </label>
-        {credits && (
-          <details>
-            <summary className="cursor-pointer text-sm">Revisar créditos</summary>
-            <div className="my-4 whitespace-pre-wrap break-words bg-white text-black shadow-sm p-8 font-serif">
-              {content.join("\n\n")}
+                ) : (
+                  <label className="text-sm font-medium" key={label}>
+                    {label}
+                    <input
+                      className={field}
+                      value={values[i]}
+                      required={i < 2}
+                      onChange={(e) =>
+                        setValues(values.map((v, j) => (i === j ? e.target.value : v)))
+                      }
+                    />
+                  </label>
+                ),
+              )}
             </div>
-          </details>
-        )}
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} />
-          Incluir en la exportación
-        </label>
-        {editable && (
-          <button className="btn btn-primary" type="submit">
-            {pending
-              ? "Guardando…"
-              : part === "legal"
-                ? include
-                  ? "Guardar y usar esta página"
-                  : "Guardar sin exportar"
-                : part === "dedication"
-                  ? "Guardar dedicatoria"
-                  : "Guardar cambios"}
-          </button>
-        )}
-      </fieldset>
-      <p role="status" className="text-sm">
-        {message}
-      </p>
+          )}
+          <label className="block text-sm font-medium">
+            {part === "dedication"
+              ? "Tu dedicatoria"
+              : credits
+                ? "Aviso de derechos"
+                : part === "legal"
+                  ? "Texto original de la página legal"
+                  : partLabels[part]}
+            <textarea
+              required
+              rows={part === "dedication" ? 8 : 6}
+              className={
+                field +
+                (part === "dedication"
+                  ? " font-serif text-center italic text-xl leading-loose"
+                  : " leading-relaxed")
+              }
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={include}
+              onChange={(e) => setInclude(e.target.checked)}
+            />
+            Incluir en la exportación
+          </label>
+          {editable && (
+            <button className="btn btn-primary" type="submit">
+              {pending
+                ? "Guardando…"
+                : part === "legal"
+                  ? include
+                    ? "Guardar y usar esta página"
+                    : "Guardar sin exportar"
+                  : part === "dedication"
+                    ? "Guardar dedicatoria"
+                    : "Guardar cambios"}
+            </button>
+          )}
+        </fieldset>
+        <p role="status" className="text-sm">
+          {message}
+        </p>
+      </div>
+      {paper && (
+        <PartPreview paper={paper} lines={content} legal={part === "legal"} include={include} />
+      )}
     </form>
   );
 }

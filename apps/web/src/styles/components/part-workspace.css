@@ -287,3 +287,165 @@
   line-height: 1.25;
   text-wrap: balance;
 }
+
+.part-workbench .matter-editor {
+  overflow: visible;
+}
+.matter-fields,
+.matter-fields fieldset,
+.matter-fields label,
+.matter-sample {
+  min-width: 0;
+}
+.matter-editor .matter-fields {
+  padding: clamp(1rem, 2.5cqi, 1.75rem);
+}
+.matter-fields textarea {
+  resize: vertical;
+}
+.matter-fields input:not([type="checkbox"]),
+.matter-fields select,
+.matter-fields textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.matter-fields [role="status"]:empty {
+  display: none;
+}
+.matter-sample {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  border-radius: 0 0 1rem 1rem;
+}
+.matter-sticky {
+  position: sticky;
+  top: 0;
+  padding: clamp(1rem, 2.5cqi, 1.75rem);
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}
+.matter-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.matter-toolbar svg {
+  width: 1rem;
+  height: 1rem;
+}
+.matter-paper {
+  position: relative;
+  container-type: inline-size;
+  background: #fffefa;
+  color: #151514;
+  width: 100%;
+  box-shadow:
+    0 1px 3px #16252122,
+    0 10px 25px #16252114;
+  overflow: hidden;
+}
+.matter-sticky .matter-paper {
+  max-width: min(24rem, 45dvh);
+}
+.matter-print {
+  position: absolute;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+}
+.matter-print p {
+  color: inherit;
+  margin: 0;
+  font: inherit;
+}
+.matter-print hr {
+  width: 28%;
+  margin: 1em auto;
+  border-color: currentColor;
+}
+.matter-empty {
+  font:
+    italic 3.5cqw Georgia,
+    serif;
+  text-align: center;
+  margin-top: 32%;
+  color: #66756e;
+}
+@container (min-width:44rem) {
+  .matter-sample {
+    border-radius: 0 1rem 1rem 0;
+    border-inline-start: 1px solid var(--line);
+  }
+  .matter-editor {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+@container (max-width:53rem) {
+  .matter-editor .part-credit-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.studio-manuscript-nav [data-kind] {
+  --tone: #51847c;
+  --mark: color-mix(in srgb, var(--tone) 65%, var(--ink));
+}
+.studio-manuscript-nav :is([data-kind="TITLE_PAGE"], [data-kind="HALF_TITLE"]) {
+  --tone: #8863d3;
+}
+.studio-manuscript-nav [data-kind="COPYRIGHT"] {
+  --tone: #bb741b;
+}
+.studio-manuscript-nav [data-kind="DEDICATION"] {
+  --tone: #ce5278;
+}
+.studio-manuscript-nav [data-kind="TABLE_OF_CONTENTS"] {
+  --tone: #2485a6;
+}
+.studio-manuscript-nav [data-kind="PART"] {
+  --tone: #c45632;
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  font-weight: 650;
+  margin-block: 4px;
+}
+.studio-manuscript-nav :is([data-kind="CHAPTER"], [data-kind="SUBCHAPTER"]) {
+  --tone: #3579c4;
+}
+.studio-manuscript-nav .studio-matter-link[data-kind] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+}
+.studio-manuscript-nav [data-kind] :is(.section-mark, .studio-chapter-number) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  width: auto;
+  height: 22px;
+  padding-inline: 3px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--mark);
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface-raised));
+}
+.studio-manuscript-nav .section-mark svg {
+  width: 15px;
+  height: 15px;
+}
+.editorial-studio .studio-manuscript-nav [data-kind]:is(.is-current, [aria-current="page"]) {
+  color: var(--ink);
+  font-weight: 650;
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface-raised));
+  box-shadow: inset 3px 0 var(--tone);
+}
+.matter-sample [role="dialog"] {
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}

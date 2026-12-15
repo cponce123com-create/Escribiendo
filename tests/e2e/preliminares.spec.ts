@@ -180,3 +180,43 @@ test("los cinco preliminares aparecen al crear y se guardan en orden aunque se c
     /Portada interior.*Página legal.*Portadilla editorial.*Dedicatoria.*Prólogo/su,
   );
 });
+
+test("preliminares con vista en vivo, ampliación y categorías de color", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const title = "El cielo del valle " + randomUUID().slice(0, 6);
+  await page.goto("/books/new");
+  await page.getByLabel("Título", { exact: true }).fill(title);
+  await page.getByLabel("Autoría").fill("Ana Torres");
+  await page.getByRole("button", { name: "Crear libro" }).click();
+  await page.getByRole("navigation", { name: "Preliminares" }).getByText("Página legal").click();
+  const nav = page.locator("#studio-manuscript-navigation");
+  const proof = page.locator(".matter-sticky .matter-paper");
+  await page.getByLabel("Editorial", { exact: true }).fill("Ediciones del Valle");
+  await page.getByLabel("Depósito Legal N°").fill("2026-00258");
+  await page.getByRole("combobox", { name: "Año", exact: true }).selectOption("2026");
+  await expect(proof).toContainText("Ediciones del Valle");
+  await expect(proof).toContainText("2026-00258");
+  const colors = await nav
+    .locator(".section-mark")
+    .evaluateAll((list) => list.map((el) => getComputedStyle(el).backgroundColor));
+  expect(new Set(colors).size).toBeGreaterThanOrEqual(4);
+  await page.screenshot({ path: info.outputPath("legal.png") });
+  await page.getByRole("button", { name: "Ampliar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText(title);
+  await expect(page.getByRole("button", { name: "Cerrar diálogo" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Guardar y usar esta página" }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  await nav.getByRole("link", { name: "Dedicatoria", exact: true }).click();
+  await page.getByLabel("Tu dedicatoria").fill("Para mi familia,\npor creer en mí.");
+  await expect(proof).toContainText("por creer en mí.");
+  await page.getByLabel("Incluir en la exportación").uncheck();
+  await expect(page.locator(".matter-sample")).toContainText("Fuera de la exportación");
+  await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+  await page.screenshot({ path: info.outputPath("dedicatoria.png") });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect(proof).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
+  await page.screenshot({ path: info.outputPath("movil.png"), fullPage: true });
+});
