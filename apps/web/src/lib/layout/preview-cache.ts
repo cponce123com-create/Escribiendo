@@ -1,3 +1,4 @@
+import type { SectionResult } from "./blocks";
 import { createHash } from "node:crypto";
 import type { LaidOutLine } from "@escribiendo/editorial-engine";
 import type { StabilizedComposition } from "../editorial/toc-stabilization";
@@ -43,6 +44,7 @@ export class PreviewCache<T> {
     return value;
   }
 }
+const sections = new PreviewCache<SectionResult>(5 * 1024 * 1024, 180);
 const paragraphs = new PreviewCache<LaidOutLine[]>(6 * 1024 * 1024, 15000);
 const books = new PreviewCache<{ stabilized: StabilizedComposition; wordCount: number }>(
   12 * 1024 * 1024,
@@ -50,6 +52,25 @@ const books = new PreviewCache<{ stabilized: StabilizedComposition; wordCount: n
 );
 export function previewCache(scope: string) {
   return {
+    sectionsFor: (references: {
+      pageMap: ReadonlyMap<string, number>;
+      titles: ReadonlyMap<string, string | null>;
+    }) => {
+      const revision = createHash("sha256")
+        .update(JSON.stringify([Array.from(references.pageMap), Array.from(references.titles)]))
+        .digest("hex");
+      return (input: unknown, compute: () => SectionResult) => {
+        const serialized = JSON.stringify(input);
+        return sections.get(
+          scope,
+          [
+            createHash("sha256").update(serialized).digest("hex"),
+            serialized.includes('"crossReference"') ? revision : null,
+          ],
+          compute,
+        );
+      };
+    },
     lines: (input: unknown, compute: () => LaidOutLine[]) => paragraphs.get(scope, input, compute),
     book: (
       input: unknown,

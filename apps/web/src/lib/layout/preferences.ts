@@ -3,10 +3,11 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { assertServerActionOrigin } from "@/lib/security/request-context";
-import { chapterSchema, sceneSchema, ornamentSchema } from "./studio";
+import { readingSchema, chapterSchema, sceneSchema, ornamentSchema } from "./studio";
 
 import { chapterSample } from "@/lib/books/queries";
 const design = z.object({
+  reading: readingSchema.optional(),
   balanced: z.boolean().optional(),
   style: z.string().max(128),
   size: z.string().max(128),

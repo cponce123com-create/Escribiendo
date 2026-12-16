@@ -81,6 +81,8 @@ export const editorialTemplateConfigSchema = z
     sceneMark: z.enum(["* * *", "— · —", "· · ·", "— — —", "— * —", "•   •   •"]).optional(),
     serifFace: z.enum(["garamond", "liberation"]).optional(),
     /** Refuerzo del trazo en fracciones del cuerpo, sin alterar las métricas de la fuente. */
+    explicitLeading: z.boolean().optional(),
+    preservePdfSpacing: z.boolean().optional(),
     serifStrokeEm: z.number().min(0).max(0.02).optional(),
     runningHead: z
       .object({

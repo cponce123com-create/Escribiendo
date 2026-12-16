@@ -1171,12 +1171,53 @@ export function paginate(
     flushPage(true);
   }
 
+  // Igualar bases solo en pliegos de narrativa casi llenos. No cambiar
+  // cortes de línea, folios, posiciones de notas ni páginas de apertura.
+  if (typography.body.balanced) balanceSpreads(pages);
   return {
     pages,
     diagnostics,
     textWidthMm: baseSize.widthMm,
     textHeightMm: baseSize.heightMm,
   };
+}
+
+export function balanceSpreads(pages: LaidOutPage[]) {
+  const eligible = (p: LaidOutPage) =>
+    !p.footnotes.length &&
+    !p.marginNotes?.length &&
+    p.blocks.length >= 3 &&
+    p.usedHeightMm >= p.totalHeightMm * 0.88 &&
+    p.blocks.every(
+      (b) =>
+        b.kind === "body" &&
+        !b.startsChapter &&
+        !b.sceneBreak &&
+        !b.dropCapCharacter &&
+        b.style.balanced &&
+        b.spaceAfterMm === 0 &&
+        b.spaceBeforeMm === 0,
+    );
+  for (let i = 0; i + 1 < pages.length; i++) {
+    const a = pages[i]!,
+      b = pages[i + 1]!;
+    if (
+      a.side !== "verso" ||
+      b.side !== "recto" ||
+      a.totalHeightMm !== b.totalHeightMm ||
+      a.frame?.marginTopMm !== b.frame?.marginTopMm ||
+      !eligible(a) ||
+      !eligible(b)
+    )
+      continue;
+    const [short, long] = a.usedHeightMm < b.usedHeightMm ? [a, b] : [b, a];
+    const gap = long.usedHeightMm - short.usedHeightMm;
+    if (gap < 0.01 || gap > 5 || long.usedHeightMm > short.totalHeightMm) continue;
+    const add = gap / (short.blocks.length - 1);
+    if (add > 0.45) continue;
+    for (const block of short.blocks.slice(1)) block.spaceBeforeMm += add;
+    short.usedHeightMm = long.usedHeightMm;
+  }
 }
 
 function toLaidOutLine(
