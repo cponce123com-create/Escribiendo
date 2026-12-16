@@ -82,10 +82,16 @@ export interface MatterLayout {
   blocks: readonly LayoutBlock[];
 }
 
+export interface SectionResult {
+  blocks: LayoutBlock[];
+  next: number;
+}
 export interface BookBlocksOptions {
+  reuseSection?: (key: unknown, compute: () => SectionResult) => SectionResult;
   overrides?: Record<string, ChapterStyle> | undefined;
   ornament?: LayoutBlock["ornament"];
   preservePdfSpacing?: boolean;
+  explicitLeading?: boolean;
   /** Compone la inicial capitular del primer párrafo de cada capítulo. */
   dropCaps?: boolean;
   /** Líneas de cuerpo que ocupa la inicial (2 o 3; por defecto, 3). */
@@ -369,7 +375,11 @@ function composeSectionBlocks(
   const blocks = sectionToBlocks(
     section,
     footnotes,
-    options.preservePdfSpacing,
+    options.preservePdfSpacing &&
+      !(
+        options.explicitLeading &&
+        (section.isChapter || ["PROLOGUE", "EPILOGUE", "INTERLUDE"].includes(section.type))
+      ),
     options.crossReferences,
   );
 
@@ -500,7 +510,25 @@ export function bookToBlocks(
     }
     const followsMatter = blocks.length > before && !section.isChapter;
     const master = options.sectionMasters?.[section.type];
-    const sectionBlocks = composeSectionBlocks(section, footnotes, options).map((block) =>
+    const compute = () => ({
+      blocks: composeSectionBlocks(section, footnotes, options),
+      next: footnotes.next,
+    });
+    const result = options.reuseSection
+      ? options.reuseSection(
+          [
+            section,
+            footnotes.next,
+            options.preservePdfSpacing,
+            options.explicitLeading,
+            options.dedication,
+            options.contentHeightMm,
+          ],
+          compute,
+        )
+      : compute();
+    footnotes.next = result.next;
+    const sectionBlocks = result.blocks.map((block) =>
       master ? { ...block, pageMaster: master } : block,
     );
     // Todo capítulo abre capítulo, también el primero: su página de apertura

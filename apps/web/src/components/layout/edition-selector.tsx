@@ -31,6 +31,9 @@ import {
   chapterHeading,
   sceneSchema,
   ornamentSchema,
+  readingSchema,
+  readingStyle,
+  readingLabels,
   chapterSchema,
   chapterLabels,
   type ChapterStyle,
@@ -95,6 +98,7 @@ function restoreDraft(
         profiles.some((p) => p.id === d.size))
     ) {
       return {
+        reading: readingSchema.safeParse(d.reading).data ?? "template",
         balanced: d.balanced === true,
         overrides: overridesSchema.safeParse(d.overrides).data ?? {},
         ornament: ornamentSchema.safeParse(d.ornament).data ?? "none",
@@ -252,6 +256,7 @@ export function EditionSelector({
         current.chapter === draft.chapter &&
         current.scene === draft.scene &&
         current.ornament === draft.ornament &&
+        current.reading === draft.reading &&
         current.balanced === draft.balanced &&
         JSON.stringify(current.overrides) === JSON.stringify(draft.overrides) &&
         current.copy === draft.copy
@@ -295,7 +300,7 @@ export function EditionSelector({
   } = page;
   const custom = sample ? choice.overrides[sample.id] : undefined;
   const activeChapter = custom ?? chapter;
-  const heading = chapterHeading(template.heading, activeChapter);
+  const heading = chapterHeading(template.heading, activeChapter, choice.reading);
   const compareModes =
     modern && !saved ? compositions.filter((item) => item.id !== composition) : [];
   const otherMode = compareModes.find((item) => other === "margin:" + item.id);
@@ -309,7 +314,7 @@ export function EditionSelector({
     : (templates.find((t) => t.id === other && t.id !== style) ??
       templates.find((t) => t.id !== style));
   const pair = mode !== "page";
-  const body = template.body;
+  const body = readingStyle(choice.reading) ?? template.body;
   return (
     <form
       id="layout-edition"
@@ -439,8 +444,9 @@ export function EditionSelector({
             </label>
           </div>
           <input type="hidden" name="trim" value={copy && source ? source.id : size} />
-          {modern && !saved && (
+          {!saved && (
             <CompositionPicker
+              showMargins={modern}
               bookId={bookId}
               design={choice}
               page={page}
@@ -536,6 +542,7 @@ export function EditionSelector({
                 change({
                   size: "template",
                   chapter: "template",
+                  reading: "template",
                   balanced: false,
                   overrides: {},
                   ornament: "none",
@@ -548,6 +555,21 @@ export function EditionSelector({
             </button>
             {favoriteStatus && <span role="status">{favoriteStatus}</span>}
           </div>
+          <label className="field-label">
+            Cuerpo del texto
+            <select
+              name="reading"
+              className="field-input mt-2"
+              value={choice.reading ?? "template"}
+              onChange={(e) => change({ reading: readingSchema.parse(e.target.value) })}
+            >
+              {Object.entries(readingLabels).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="flex gap-2 items-start text-sm">
             <input
               type="checkbox"
@@ -942,7 +964,8 @@ export function EditionSelector({
                           <p className="text-center text-xs font-semibold">{t.name}</p>
                           <p className="mb-2 text-center text-xs">
                             {mm(sheet.pageWidthMm)} × {mm(sheet.pageHeightMm)} mm ·{" "}
-                            {t.body.fontSizePt} pt · Exterior {mm(sheet.marginOuterMm)} mm
+                            {(readingStyle(choice.reading) ?? t.body).fontSizePt} pt · Exterior{" "}
+                            {mm(sheet.marginOuterMm)} mm
                           </p>
                           <SampleSheet
                             page={sheet}
@@ -1026,10 +1049,16 @@ function SampleSheet({
     marginBottomMm: bottom,
     gutterMm: gutter,
   } = page;
-  const body = template.body,
-    heading = chapterHeading(template.heading, chapter);
+  const reading = readingStyle(choice.reading);
+  const stroke = reading?.serifStrokeEm ?? template.serifStrokeEm;
+  const body = reading
+      ? { ...template.body, ...reading, fontFamily: "serif" as const }
+      : template.body,
+    heading = chapterHeading(template.heading, chapter, choice.reading);
   const font = (family: string) =>
-    template.garamond && family === "serif" ? "Cormorant Garamond" : family;
+    (reading ? reading.serifFace === "garamond" : template.garamond) && family === "serif"
+      ? "Cormorant Garamond"
+      : family;
   const pt = (v: number) => ((v * 25.4) / 72 / w) * 100 + "cqw";
   const text =
     sample?.text ??
@@ -1042,7 +1071,7 @@ function SampleSheet({
           className="edition-sheet relative shrink-0 min-w-0 overflow-hidden bg-[#fffdf7] text-[#25231e] [container-type:inline-size]"
           style={{
             width: spread ? "50%" : "100%",
-            color: template.serifStrokeEm ? "#000" : undefined,
+            color: reading || template.serifStrokeEm ? "#000" : undefined,
             backgroundColor: template.serifStrokeEm ? "#fff" : undefined,
             aspectRatio: w + "/" + h,
             boxShadow: spread ? "inset " + (i ? 1 : -1) + "px 0 8px #39251018" : undefined,
@@ -1095,9 +1124,7 @@ function SampleSheet({
                 style={{
                   fontFamily: font(body.fontFamily),
                   WebkitTextStrokeWidth:
-                    template.serifStrokeEm && body.fontFamily === "serif"
-                      ? template.serifStrokeEm + "em"
-                      : undefined,
+                    stroke && body.fontFamily === "serif" ? stroke + "em" : undefined,
                   fontSize: pt(body.fontSizePt),
                   lineHeight: body.lineHeight,
                   textAlign: choice.balanced ? "justify" : body.alignment,

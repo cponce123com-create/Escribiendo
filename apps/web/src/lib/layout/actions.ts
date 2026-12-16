@@ -518,6 +518,7 @@ export async function updateEditionAction(
       chapter: formValue(formData, "chapterStyle"),
       scene: formValue(formData, "sceneMark"),
       ornament: formValue(formData, "ornament"),
+      reading: formValue(formData, "reading") || "template",
       balanced: formValue(formData, "balance") === "yes",
       overrides: JSON.parse(formValue(formData, "chapterOverrides") || "{}"),
     });
@@ -595,6 +596,7 @@ export async function updateEditionAction(
           const data = {
             settings: {
               ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
+              reading: design.reading ?? "template",
               balanced: design.balanced,
               overrides: design.overrides,
               ornament: design.ornament,

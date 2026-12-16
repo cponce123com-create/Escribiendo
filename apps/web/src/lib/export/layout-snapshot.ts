@@ -120,6 +120,8 @@ export function readExportLayoutSnapshot(options: unknown): ExportLayoutSnapshot
         overrides: true,
         ornament: true,
         sceneMark: true,
+        explicitLeading: true,
+        preservePdfSpacing: true,
         serifFace: true,
         serifStrokeEm: true,
         folioPosition: true,
