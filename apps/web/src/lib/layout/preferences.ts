@@ -60,10 +60,9 @@ export async function layoutChapters(bookId: string) {
       bookId,
       book: { workspaceId, deletedAt: null },
       deletedAt: null,
-      includeInExport: true,
-      type: "CHAPTER",
+      OR: [{ type: "TITLE_PAGE" }, { type: { in: ["CHAPTER", "PART"] }, includeInExport: true }],
     },
-    select: { id: true, title: true },
+    select: { id: true, title: true, type: true },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
   });
 }

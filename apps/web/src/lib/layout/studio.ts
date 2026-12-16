@@ -6,12 +6,19 @@ export type Ornament = z.infer<typeof ornamentSchema>;
 export function ornamentFromSettings(settings: unknown): Ornament {
   return z.object({ ornament: ornamentSchema }).safeParse(settings).data?.ornament ?? "none";
 }
-export const sceneSchema = z.enum(["* * *", "— · —", "· · ·", "— — —"]);
+export const sceneSchema = z.enum(["* * *", "— · —", "· · ·", "— — —", "— * —", "•   •   •"]);
 export type SceneMark = z.infer<typeof sceneSchema>;
 export function sceneFromSettings(settings: unknown): SceneMark {
   return z.object({ sceneMark: sceneSchema }).safeParse(settings).data?.sceneMark ?? "* * *";
 }
-export const chapterSchema = z.enum(["template", "classic", "modern", "compact"]);
+export const chapterSchema = z.enum([
+  "template",
+  "classic",
+  "modern",
+  "compact",
+  "literary",
+  "minimal",
+]);
 export type ChapterStyle = z.infer<typeof chapterSchema>;
 export const overridesSchema = z
   .record(z.string().uuid(), chapterSchema)
@@ -27,6 +34,8 @@ export const chapterLabels: Record<ChapterStyle, string> = {
   classic: "Clásico · centrado",
   modern: "Moderno · izquierda",
   compact: "Compacto · izquierda",
+  literary: "Literario · centrado",
+  minimal: "Minimalista · derecha",
 };
 export function chapterFromSettings(settings: unknown): ChapterStyle {
   return (
@@ -40,6 +49,16 @@ export function chapterHeading<
   >,
 >(base: T, style: ChapterStyle) {
   if (style === "template") return base;
+  if (style === "literary" || style === "minimal") {
+    const literary = style === "literary";
+    return {
+      ...base,
+      fontFamily: literary ? ("serif" as const) : ("sans-serif" as const),
+      alignment: literary ? ("center" as const) : ("right" as const),
+      fontSizePt: literary ? 26 : 17,
+      spaceAfterPt: literary ? 36 : 18,
+    };
+  }
   return {
     ...base,
     fontFamily: style === "modern" ? ("sans-serif" as const) : ("serif" as const),

@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffectEvent, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { previewGroup } from "@/lib/layout/studio";
 
 export function PreviewScale({
   widthMm,
+  bleedMm = 0,
   children,
   first,
   start,
@@ -12,6 +13,7 @@ export function PreviewScale({
   thumbnails,
 }: {
   widthMm: number;
+  bleedMm?: number;
   children: ReactNode;
   first: boolean;
   start: number;
@@ -20,6 +22,10 @@ export function PreviewScale({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const [guides, setGuides] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ element: HTMLElement; fraction: number; position: number } | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const [spread, setSpread] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -55,14 +61,97 @@ export function PreviewScale({
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start" });
   }, [measured, start]);
   const sheet = (widthMm * 96) / 25.4;
-  const total = spread ? 2 * sheet + 16 : sheet;
+  const bleed = guides ? (bleedMm * 96) / 25.4 : 0;
+  const gap = Math.max(16, bleed * 2 + 4);
+  const total = (spread ? 2 * sheet + gap : sheet) + 2 * bleed;
   const ratio = width ? Math.min(1, width / total) : 1;
   const scale = zoom ?? ratio;
+  const wheel = useEffectEvent((event: WheelEvent) => {
+    if (!(event.ctrlKey || event.metaKey) || !event.deltaY) return;
+    event.preventDefault();
+    const fig = event.target instanceof Element ? event.target.closest("figure") : null;
+    if (fig) {
+      const rect = fig.getBoundingClientRect();
+      anchor.current = {
+        element: fig,
+        fraction: (event.clientY - rect.top) / rect.height,
+        position: event.clientY,
+      };
+    }
+    setZoom((old) => Math.min(2, Math.max(0.2, (old ?? ratio) - Math.sign(event.deltaY) * 0.1)));
+  });
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const listener = (e: WheelEvent) => wheel(e);
+    el.addEventListener("wheel", listener, { passive: false });
+    return () => el.removeEventListener("wheel", listener);
+  }, []);
+  useEffect(() => {
+    const point = anchor.current;
+    anchor.current = null;
+    if (!point?.element.isConnected) return;
+    const rect = point.element.getBoundingClientRect();
+    const offset = rect.top + rect.height * point.fraction - point.position;
+    if (focus) document.getElementById("lectura")?.scrollBy(0, offset);
+    else window.scrollBy(0, offset);
+  }, [scale, focus]);
+  const navigate = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !["ArrowLeft", "ArrowRight"].includes(event.key)
+    )
+      return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest("input,textarea,select,[contenteditable=true],[role=dialog]")
+    )
+      return;
+    const area = host.current;
+    if (
+      !area ||
+      (!focus &&
+        event.target !== document.body &&
+        event.target instanceof Element &&
+        !event.target.closest("#lectura"))
+    )
+      return;
+    const top = toolbar.current?.getBoundingClientRect().bottom ?? 0;
+    const bounds = area.getBoundingClientRect();
+    if (bounds.bottom <= top || bounds.top > window.innerHeight / 2) return;
+    const figures = Array.from(area.querySelectorAll<HTMLElement>("figure[id^=hoja-]"));
+    let current: HTMLElement | undefined;
+    let visible = 0;
+    for (const figure of figures) {
+      const rect = figure.getBoundingClientRect();
+      const height = Math.min(window.innerHeight, rect.bottom) - Math.max(top, rect.top);
+      if (height > visible + 1) {
+        visible = height;
+        current = figure;
+      }
+    }
+    if (!current) return;
+    const n = Number(current.id.slice(5));
+    const right = event.key === "ArrowRight";
+    const next = spread ? (right ? n + 2 - (n % 2) : n - 2) : n + (right ? 1 : -1);
+    event.preventDefault();
+    jump(Math.max(1, Math.min(count, next)));
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => navigate(e);
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
   function jump(page: number) {
     if (!Number.isInteger(page) || page < 1 || page > count) return;
     const target = document.getElementById("hoja-" + page);
     if (target) {
-      target.scrollIntoView({ block: "start" });
+      if (input.current) input.current.value = String(page);
+      target.scrollIntoView({ block: "start", behavior: "instant" });
       return;
     }
     router.push("?grupo=" + previewGroup(page) + "#hoja-" + page);
@@ -77,6 +166,7 @@ export function PreviewScale({
       }
     >
       <div
+        ref={toolbar}
         className={`panel sticky ${focus ? "top-0" : "top-16"} z-10 mb-3 flex flex-wrap items-center gap-1 p-1 sm:gap-2 sm:p-2 text-sm`}
       >
         <button
@@ -153,6 +243,15 @@ export function PreviewScale({
             +
           </button>
         </div>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-pressed={guides}
+          onClick={() => setGuides(!guides)}
+          title="Mostrar área de texto y sangrado"
+        >
+          Guías
+        </button>
         <form
           className="flex items-center gap-2"
           onSubmit={(e) => {
@@ -161,6 +260,7 @@ export function PreviewScale({
           }}
         >
           <input
+            ref={input}
             aria-label="Ir a la página"
             key={start}
             name="page"
@@ -202,6 +302,13 @@ export function PreviewScale({
           <span className="max-sm:sr-only">{focus ? "Salir de lectura" : "Modo lectura"}</span>
         </button>
       </div>
+      {guides && (
+        <p className="text-center text-xs mb-3 text-ink-muted">
+          Turquesa · Área de texto ·{" "}
+          {bleedMm ? "Rojo · Sangrado de " + bleedMm + " mm" : "Sin sangrado"} · ← → Cambiar página
+          · Ctrl + rueda para ampliar
+        </p>
+      )}
       <div className={showThumbs ? "grid min-w-0 gap-3 sm:grid-cols-[5rem_minmax(0,1fr)]" : ""}>
         {showThumbs && (
           <nav
@@ -220,8 +327,15 @@ export function PreviewScale({
           >
             {measured ? (
               <div
-                style={{ zoom: scale, width: total }}
-                className={`mx-auto [&>div>figure]:scroll-mt-48 ${spread ? "[&>div]:grid [&>div]:grid-cols-2 [&>div]:gap-x-[16px] [&>div]:gap-y-8 [&>div>figure]:mb-0 [&>div>figure:nth-child(odd)]:justify-items-end" : ""} ${spread && first ? "[&>div>figure:first-child]:col-start-2" : ""}`}
+                style={
+                  {
+                    zoom: scale,
+                    width: total,
+                    padding: bleed,
+                    "--spread-gap": gap + "px",
+                  } as React.CSSProperties
+                }
+                className={`mx-auto ${guides ? "[&_[data-proof-guide]]:block" : ""} [&>div>figure]:scroll-mt-48 ${spread ? "[&>div]:grid [&>div]:grid-cols-2 [&>div]:gap-x-[var(--spread-gap)] [&>div]:gap-y-8 [&>div>figure]:mb-0 [&>div>figure:nth-child(odd)]:justify-items-end" : ""} ${spread && first ? "[&>div>figure:first-child]:col-start-2" : ""}`}
               >
                 {children}
               </div>

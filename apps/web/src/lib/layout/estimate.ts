@@ -5,7 +5,7 @@ import { assertCanPerform } from "@/lib/books/permissions";
 import { prisma } from "@/lib/db";
 import { assertServerActionOrigin } from "@/lib/security/request-context";
 import { designSchema } from "./edition-merge";
-import { getTemplate, getBookEdition } from "./profiles";
+import { applyBookDesign, getTemplate, getBookEdition } from "./profiles";
 import { buildPreview } from "./preview";
 import { trimPage } from "./trim";
 
@@ -43,7 +43,7 @@ export async function estimatePages(bookId: string, input: unknown) {
     bookTitle: book.title,
     tocOnly: true,
     trial: {
-      template,
+      template: applyBookDesign(template, settings)!,
       settings,
       profile: {
         ...page,

@@ -18,7 +18,14 @@ import {
   type Design,
 } from "@/lib/layout/edition-merge";
 import { CompositionPicker } from "./composition-picker";
-import { trimLabels, trimChoices, trimPage, trimKey, splitTrim } from "@/lib/layout/trim";
+import {
+  compositions,
+  trimLabels,
+  trimChoices,
+  trimPage,
+  trimKey,
+  splitTrim,
+} from "@/lib/layout/trim";
 import {
   overridesSchema,
   chapterHeading,
@@ -39,6 +46,7 @@ type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
 interface Props {
   accountFavorite: string | null;
   initial: Design;
+  parts?: { id: string; title: string }[];
   chapters: { id: string; title: string }[];
   designs: Awaited<ReturnType<typeof saveDesign>>;
   sample?: { id: string; title: string; text: string } | null;
@@ -105,6 +113,7 @@ function restoreDraft(
 export function EditionSelector({
   sample: firstSample,
   chapters,
+  parts = [],
   designs,
   initial,
   bookId,
@@ -287,9 +296,18 @@ export function EditionSelector({
   const custom = sample ? choice.overrides[sample.id] : undefined;
   const activeChapter = custom ?? chapter;
   const heading = chapterHeading(template.heading, activeChapter);
-  const alternate =
-    templates.find((t) => t.id === other && t.id !== style) ??
-    templates.find((t) => t.id !== style);
+  const compareModes =
+    modern && !saved ? compositions.filter((item) => item.id !== composition) : [];
+  const otherMode = compareModes.find((item) => other === "margin:" + item.id);
+  const alternate = otherMode
+    ? {
+        ...template,
+        id: other,
+        name: otherMode.label,
+        page: { ...template.page, marginOuterMm: otherMode.outer },
+      }
+    : (templates.find((t) => t.id === other && t.id !== style) ??
+      templates.find((t) => t.id !== style));
   const pair = mode !== "page";
   const body = template.body;
   return (
@@ -546,6 +564,35 @@ export function EditionSelector({
               </span>
             </span>
           </label>
+          {parts.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">
+                Títulos de parte · {parts.length}
+              </summary>
+              {parts.map((part) => (
+                <label className="field-label mt-2 block" key={part.id}>
+                  {part.title}
+                  <select
+                    className="field-input w-full"
+                    value={choice.overrides[part.id] ?? "template"}
+                    onChange={(e) => {
+                      const overrides = { ...choice.overrides };
+                      const next = chapterSchema.parse(e.target.value);
+                      if (next === "template") delete overrides[part.id];
+                      else overrides[part.id] = next;
+                      change({ overrides });
+                    }}
+                  >
+                    {chapterSchema.options.map((id) => (
+                      <option key={id} value={id}>
+                        {id === "template" ? "Heredar estilo general" : chapterLabels[id]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </details>
+          )}
           <div className="min-w-0 space-y-3">
             <label className="field-label">
               Títulos de capítulo
@@ -852,6 +899,11 @@ export function EditionSelector({
               value={alternate?.id}
               onChange={(e) => setOther(e.target.value)}
             >
+              {compareModes.map((item) => (
+                <option key={item.id} value={"margin:" + item.id}>
+                  {item.label} · {mm(item.outer)} mm
+                </option>
+              ))}
               {templates
                 .filter((t) => t.id !== style)
                 .map((t) => (
@@ -880,15 +932,17 @@ export function EditionSelector({
                       const sheet =
                         t === template
                           ? page
-                          : !draft && size === profileId
-                            ? t.page
-                            : (saved ?? trimPage(t.page, size) ?? t.page);
+                          : otherMode
+                            ? { ...page, marginOuterMm: otherMode.outer }
+                            : !draft && size === profileId
+                              ? t.page
+                              : (saved ?? trimPage(t.page, paperSize) ?? t.page);
                       return (
                         <div key={t.id} className="min-w-0">
                           <p className="text-center text-xs font-semibold">{t.name}</p>
                           <p className="mb-2 text-center text-xs">
                             {mm(sheet.pageWidthMm)} × {mm(sheet.pageHeightMm)} mm ·{" "}
-                            {t.body.fontSizePt} pt
+                            {t.body.fontSizePt} pt · Exterior {mm(sheet.marginOuterMm)} mm
                           </p>
                           <SampleSheet
                             page={sheet}
@@ -905,8 +959,13 @@ export function EditionSelector({
                       type="button"
                       className="btn btn-secondary sm:col-span-2"
                       onClick={() => {
-                        setOther(style);
-                        chooseStyle(alternate.id);
+                        if (otherMode) {
+                          setOther("margin:" + composition);
+                          change({ size: trimKey(paperSize, otherMode.id), copy: false });
+                        } else {
+                          setOther(style);
+                          chooseStyle(alternate.id);
+                        }
                       }}
                     >
                       Usar {alternate.name}
@@ -1007,7 +1066,7 @@ function SampleSheet({
                 transform: i ? "translateX(-100%)" : undefined,
               }}
             >
-              <div style={{ paddingBlock: "9%" }}>
+              <div style={{ paddingTop: "9%", paddingBottom: pt(heading.spaceAfterPt) }}>
                 <ChapterOrnament kind={choice.ornament} />
                 <div
                   style={{

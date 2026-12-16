@@ -73,7 +73,29 @@ export function PaginatedPreview({
         </figure>
       ) : null}
       {pages.map((page) => (
-        <figure id={`hoja-${page.index + pageOffset}`} key={page.index} className="space-y-2">
+        <figure
+          id={`hoja-${page.index + pageOffset}`}
+          key={page.index}
+          className="relative space-y-2"
+        >
+          {profile.bleedMm > 0 && (
+            <span
+              aria-hidden="true"
+              data-proof-guide=""
+              className="pointer-events-none absolute hidden z-[3] border border-dashed border-red-600"
+              style={{
+                left: -profile.bleedMm * PX_PER_MM,
+                top: -profile.bleedMm * PX_PER_MM,
+                width:
+                  ((page.frame?.pageWidthMm ?? profile.pageWidthMm) + 2 * profile.bleedMm) *
+                  PX_PER_MM,
+                height:
+                  ((page.frame?.pageHeightMm ?? profile.pageHeightMm) + 2 * profile.bleedMm) *
+                  PX_PER_MM,
+                margin: 0,
+              }}
+            />
+          )}
           <PageSheet
             page={page}
             profile={profile}
@@ -195,6 +217,16 @@ function PageSheet({
       role="group"
       aria-label={`Página ${displayIndex}`}
     >
+      <span
+        data-proof-guide=""
+        aria-hidden="true"
+        className="pointer-events-none absolute hidden z-[3] border border-dashed border-teal-600"
+        style={{
+          inset: [marginTopMm, rightMarginMm, marginBottomMm, leftMarginMm]
+            .map((v) => v * PX_PER_MM + "px")
+            .join(" "),
+        }}
+      />
       {(page.marginBoxes ?? []).map((box) => {
         const pageFolio =
           box.position === "bottom-center" &&
