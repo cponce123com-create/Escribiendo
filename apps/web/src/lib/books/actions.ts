@@ -1,4 +1,5 @@
 "use server";
+import { passageDocument } from "./leepe";
 import { remainingAutosaveDelay } from "@/lib/editor/autosave";
 import { compareEditorialSections } from "./reading-order";
 import { withSerializableRetry } from "./serializable";
@@ -438,6 +439,20 @@ export async function createSectionAction(
     return errorState("El libro no existe en este espacio de trabajo.");
   }
 
+  const passage = formData.get("leepePassage");
+  let imported: TiptapDocument | undefined;
+  if (passage !== null) {
+    if (typeof passage !== "string" || type.data !== "CHAPTER" || parentId.success) {
+      return errorState("Elige un capítulo nuevo para la cita.");
+    }
+    try {
+      assertCanPerform(session.workspace.role, "section:update");
+      imported = parseTiptapDocument(passageDocument(passage));
+    } catch {
+      return errorState("Revisa el texto y los permisos de edición.");
+    }
+  }
+
   const resolvedParentId = parentId.success ? parentId.data : null;
 
   if (resolvedParentId) {
@@ -490,7 +505,10 @@ export async function createSectionAction(
           ...(titlePage ? { showTitle: false, showInToc: false, pageBreakBefore: true } : {}),
           type: type.data,
           title: parsedTitle.data,
-          content: { type: "doc", content: [{ type: "paragraph" }] },
+          content: imported
+            ? (imported as unknown as Prisma.InputJsonValue)
+            : { type: "doc", content: [{ type: "paragraph" }] },
+          ...(imported ? { wordCount: countWordsInDocument(imported) } : {}),
           sortOrder: prepend ? 0 : (last?.sortOrder ?? -1) + 1,
         },
         select: { id: true },
