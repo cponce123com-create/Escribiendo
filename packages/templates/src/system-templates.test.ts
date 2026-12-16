@@ -57,7 +57,7 @@ describe("geometría predeterminada de las plantillas", () => {
     });
     expect(template.config.typography.body).toMatchObject({
       fontSizePt: 11.6,
-      lineHeight: 1.12,
+      lineHeight: 1.2,
       alignment: "justify",
       firstLineIndentMm: 5,
       hyphenation: true,

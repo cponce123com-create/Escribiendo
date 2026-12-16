@@ -166,3 +166,45 @@ describe("disponibilidad del logotipo legal", () => {
     );
   });
 });
+
+describe("refuerzo del trazo", () => {
+  it.each([
+    ["PDF_PRINT", true],
+    ["PDF_DIGITAL", false],
+  ] as const)("en %s aplica el refuerzo: %s", async (format, reinforced) => {
+    const { getSystemTemplate } = await import("@escribiendo/templates");
+    const { pdfContent } = await import("../../../../../packages/export-engine/src/test-utils");
+    const template = getSystemTemplate("novela-auvernia")!;
+    const file = await generateFile({
+      ...base,
+      format,
+      matter: null,
+      images: new Map(),
+      profile: template.page,
+      typography: template.config.typography,
+      runningHeadTemplate: template.config,
+      sections: [
+        {
+          id: "chapter",
+          title: "Capítulo",
+          type: "CHAPTER",
+          version: 1,
+          content: {
+            type: "doc",
+            content: [{ type: "paragraph", content: [{ type: "text", text: "Lima amanecía." }] }],
+          },
+          startOnOddPage: false,
+          pageBreakBefore: false,
+          includeInExport: true,
+          showInToc: true,
+          showTitle: true,
+          showSectionType: false,
+          showSectionNumber: false,
+        },
+      ],
+    });
+
+    expect(file.metadata.fuentesIncrustadas).toBeGreaterThan(0);
+    expect(pdfContent(file.bytes).includes(" 2 Tr")).toBe(reinforced);
+  });
+});
