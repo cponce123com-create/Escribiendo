@@ -17,7 +17,8 @@ import {
   describeValue,
   type Design,
 } from "@/lib/layout/edition-merge";
-import { trimLabels, trimPage } from "@/lib/layout/trim";
+import { CompositionPicker } from "./composition-picker";
+import { trimLabels, trimChoices, trimPage, trimKey, splitTrim } from "@/lib/layout/trim";
 import {
   overridesSchema,
   chapterHeading,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/layout/studio";
 
 type Style = Pick<TemplateSummary, "id" | "name" | "description" | "page"> & {
+  slug?: string;
   garamond?: boolean;
   serifStrokeEm?: number;
   body: TypographyConfig["body"];
@@ -81,7 +83,7 @@ function restoreDraft(
       templates.some((t) => t.id === d.style) &&
       chapterSchema.safeParse(d.chapter).success &&
       (d.size === "template" ||
-        Object.hasOwn(trimLabels, d.size) ||
+        Object.hasOwn(trimChoices, d.size) ||
         profiles.some((p) => p.id === d.size))
     ) {
       return {
@@ -222,6 +224,7 @@ export function EditionSelector({
     // nuevo estilo sin sobrescribir el perfil compartido de otros libros.
     change({
       style: id,
+      size: splitTrim(size).base,
       copy: false,
       ...(!draft && size === profileId && id !== style ? { size: "template" } : {}),
     });
@@ -263,6 +266,8 @@ export function EditionSelector({
   );
   const template = templates.find((t) => t.id === style) ?? templates[0];
   if (!template) return <p>No hay plantillas disponibles.</p>;
+  const { base: paperSize, mode: composition } = splitTrim(size);
+  const modern = template.slug === "novela-auvernia";
   const saved = profiles.find((p) => p.id === size);
   const source =
     saved ??
@@ -383,9 +388,16 @@ export function EditionSelector({
               Tamaño de página
               <select
                 className="field-input mt-2 min-h-11 w-full min-w-0"
-                name={copy && source ? undefined : "trim"}
-                value={size}
-                onChange={(e) => change({ size: e.target.value, copy: false })}
+                value={paperSize}
+                onChange={(e) =>
+                  change({
+                    size:
+                      modern && Object.hasOwn(trimChoices, e.target.value)
+                        ? trimKey(e.target.value, composition)
+                        : e.target.value,
+                    copy: false,
+                  })
+                }
               >
                 <option value="template">
                   Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
@@ -408,7 +420,22 @@ export function EditionSelector({
               </select>
             </label>
           </div>
-          {copy && source && <input type="hidden" name="trim" value={source.id} />}
+          <input type="hidden" name="trim" value={copy && source ? source.id : size} />
+          {modern && !saved && (
+            <CompositionPicker
+              bookId={bookId}
+              design={choice}
+              page={page}
+              disabled={pending || !!conflicts.length}
+              choose={(id) => change({ size: trimKey(paperSize, id), copy: false })}
+            />
+          )}
+          {modern && saved && (
+            <p className="text-xs text-ink-muted">
+              El perfil define los márgenes. Selecciona un tamaño estándar para comparar
+              composiciones.
+            </p>
+          )}
           {source && (
             <label className="flex items-center gap-2 text-sm">
               <input
