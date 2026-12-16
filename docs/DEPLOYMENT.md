@@ -248,7 +248,8 @@ tardar decenas de segundos. El health check de Render puede fallar durante el
 arranque; espera a que el servicio esté disponible antes de concluir que hay un
 error de configuración.
 
-No uses Render Free como única copia de seguridad. Exporta Neon periódicamente.
+Render no guarda los datos. La copia de seguridad diaria se explica en
+[DATABASE.md](DATABASE.md#copias-de-seguridad).
 
 ---
 

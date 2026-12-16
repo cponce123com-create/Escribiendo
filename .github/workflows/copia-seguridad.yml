@@ -1,0 +1,91 @@
+name: Copia de seguridad diaria
+
+# Copia cifrada de la base de datos, restaurada y comprobada cada día.
+# Puesta en marcha y recuperación: «Copias de seguridad» en docs/DATABASE.md.
+
+on:
+  schedule:
+    # 08:41 UTC (03:41 de Perú); evitar el inicio de la hora.
+    - cron: "41 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-seguridad
+  cancel-in-progress: false
+
+jobs:
+  copia:
+    name: Copiar, cifrar y comprobar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      # Base desechable: aquí se restaura la copia para comprobarla.
+      verificacion:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: verificacion
+          POSTGRES_DB: verificacion
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Comprobar configuración
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          COPIA_CLAVE: ${{ secrets.COPIA_CLAVE }}
+          ACEPTA_REPO_PUBLICO: ${{ vars.COPIA_EN_REPO_PUBLICO }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          faltan=0
+          for secreto in DIRECT_URL COPIA_CLAVE; do
+            if [ -z "${!secreto}" ]; then
+              echo "::error::Falta el secret $secreto. Créalo en Settings → Secrets and variables → Actions."
+              faltan=1
+            fi
+          done
+          # En un repositorio público, cualquiera con cuenta de GitHub puede
+          # descargar el archivo cifrado. Tiene que ser una decisión consciente.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != "true" ] && [ "$ACEPTA_REPO_PUBLICO" != "si" ]; then
+            echo "::error::El repositorio es público. Hazlo privado o, si aceptas que otros puedan descargar la copia cifrada, crea la variable COPIA_EN_REPO_PUBLICO con el valor «si»."
+            faltan=1
+          fi
+          exit "$faltan"
+
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # pg_dump no puede ser más antiguo que el servidor de Neon.
+      - name: Herramientas de PostgreSQL 18
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+
+      - name: Copiar, cifrar, restaurar y comprobar
+        env:
+          ORIGEN_URL: ${{ secrets.DIRECT_URL }}
+          COPIA_CLAVE: ${{ secrets.COPIA_CLAVE }}
+          VERIFICACION_URL: postgresql://postgres:verificacion@127.0.0.1:5433/verificacion
+        run: |
+          nombre="escribiendo-$(date -u +%Y-%m-%d).dump.gpg"
+          SALIDA="$RUNNER_TEMP/$nombre" ./scripts/copia-seguridad.sh
+          echo "ARCHIVO=$RUNNER_TEMP/$nombre" >> "$GITHUB_ENV"
+
+      - name: Guardar la copia cifrada
+        uses: actions/upload-artifact@v4
+        with:
+          name: copia-seguridad
+          path: ${{ env.ARCHIVO }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
