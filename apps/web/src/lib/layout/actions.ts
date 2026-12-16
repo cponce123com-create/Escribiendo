@@ -539,6 +539,7 @@ export async function updateEditionAction(
           const template = await getTemplate(session, design.style, tx);
           if (!template) return null;
           const size = design.size;
+          if (size.includes("~") && template.slug !== "novela-auvernia") return null;
           const selected = uuidSchema.safeParse(size);
           const page = trimPage(template.page, size);
           const saved = selected.success

@@ -12,7 +12,36 @@ export const trimLabels = {
   A4: "A4 · 210 × 297 mm",
 };
 
+export const compositions = [
+  { id: "compact", label: "Compacta", outer: 15 },
+  { id: "balanced", label: "Equilibrada", outer: 16.5 },
+  { id: "wide", label: "Amplia", outer: 20 },
+] as const;
+
+// Amplia conserva las claves de las ediciones y favoritos anteriores.
+export function trimKey(base: string, mode: string) {
+  return mode === "wide" ? base : base + "~" + mode;
+}
+export function splitTrim(key: string) {
+  const [base = "", mode = "wide"] = key.split("~");
+  return { base, mode };
+}
+export const trimChoices = Object.fromEntries(
+  Object.entries({ template: "Según el estilo", ...trimLabels }).flatMap(([base, label]) =>
+    compositions.map(({ id, label: name }) => [
+      trimKey(base, id),
+      id === "wide" ? label : label + " · " + name,
+    ]),
+  ),
+);
 export function trimPage(page: TemplatePagePreset, key: string): TemplatePagePreset | null {
+  if (!Object.hasOwn(trimChoices, key)) return null;
+  const { base, mode } = splitTrim(key);
+  if (mode !== "wide") {
+    const preset = compositions.find((c) => c.id === mode);
+    const original = trimPage(page, base);
+    return preset && original ? { ...original, marginOuterMm: preset.outer } : null;
+  }
   if (key === "template") return page;
   if (!Object.hasOwn(trimLabels, key)) return null;
   const preset = PAGE_FORMAT_PRESETS[key as keyof typeof trimLabels];

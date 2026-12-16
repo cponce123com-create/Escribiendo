@@ -194,6 +194,7 @@ const previewBookTitle = cache(
 
 /** Opciones de composición de la vista previa. */
 export interface PreviewOptions {
+  trial?: { profile: LayoutProfileSummary; template: TemplateSummary; settings: unknown };
   group?: string;
   bookTitle?: string;
   tocOnly?: boolean;
@@ -213,12 +214,13 @@ export async function buildPreview(
   bookId: string,
   options: PreviewOptions = {},
 ): Promise<PreviewResult | null> {
-  const [edition, sections, cover, tituloLibro] = await Promise.all([
+  const [persisted, sections, cover, tituloLibro] = await Promise.all([
     loadPreviewEdition(session, bookId),
     loadPreviewSections(session, bookId),
     loadPreviewCover(session, bookId),
     options.bookTitle ?? previewBookTitle(session, bookId),
   ]);
+  const edition = options.trial ?? persisted;
   const profile = edition?.profile ?? (await previewDefaultProfile(session));
 
   if (!profile) {

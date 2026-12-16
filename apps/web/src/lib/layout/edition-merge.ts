@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { EditionSummary } from "./profiles";
-import { appliedTrim, trimLabels } from "./trim";
+import { appliedTrim, trimChoices } from "./trim";
 import {
   chapterFromSettings,
   chapterSchema,
@@ -15,7 +15,7 @@ import {
 
 export const designSchema = z.object({
   style: z.string().uuid(),
-  size: z.union([z.literal("template"), z.enum(Object.keys(trimLabels)), z.string().uuid()]),
+  size: z.union([z.literal("template"), z.enum(Object.keys(trimChoices)), z.string().uuid()]),
   chapter: chapterSchema,
   scene: sceneSchema,
   ornament: ornamentSchema,
@@ -57,8 +57,8 @@ export function describeValue(
   if (value === undefined) return "Heredado";
   if (typeof value === "boolean") return value ? "Sí" : "No";
   if (value === "template" && field === "size") return "De la plantilla";
-  if (field === "size" && Object.hasOwn(trimLabels, value))
-    return trimLabels[value as keyof typeof trimLabels];
+  if (field === "size" && Object.hasOwn(trimChoices, value))
+    return trimChoices[value as keyof typeof trimChoices];
   if (chapterSchema.safeParse(value).success)
     return chapterLabels[value as keyof typeof chapterLabels];
   if (field === "ornament")

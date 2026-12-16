@@ -105,7 +105,8 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
               bookId={book.id}
               userId={session.user.id}
               accountFavorite={favorite ?? null}
-              templates={templates.map(({ id, name, page, description, config }) => ({
+              templates={templates.map(({ id, name, page, description, config, slug }) => ({
+                slug,
                 garamond: config.serifFace === "garamond",
                 serifStrokeEm: config.serifStrokeEm ?? 0,
                 body: config.typography.body,
