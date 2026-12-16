@@ -23,6 +23,7 @@ export function spanishBreaks(word: string): number[] {
   if (prefix) return spanishBreaks(word.slice(prefix)).map((cut) => cut + prefix);
   if (word.length < 6 || word.length > 48 || !/^[a-záéíóúñü]+[.,;:!?»”)]*$/u.test(word)) return [];
   const core = word.replace(/[.,;:!?»”)]+$/u, "");
+  // No separar grupos con u muda ni cortar antes de una h intercalada.
   const cuts: number[] = [];
   for (let i = 1; i < core.length - 1; i++) {
     if (!vowels.test(core[i - 1]!) || vowels.test(core[i]!)) continue;
@@ -30,6 +31,11 @@ export function spanishBreaks(word: string): number[] {
     while (j < core.length && !vowels.test(core[j]!)) j++;
     if (j >= core.length || j - i > 4) continue;
     const lastTwo = core.slice(j - 2, j);
+    if (core[j] === "u" && /[qg]/u.test(core[j - 1]!) && /[eiéí]/u.test(core[j + 1] ?? "")) {
+      const onset = j - 1;
+      if (onset >= 3 && core.length - onset >= 3) cuts.push(onset);
+      continue;
+    }
     const cut = j - (/^(ch|ll|rr|[bcdfgpt]r|[bcfgp]l)$/u.test(lastTwo) ? 2 : 1);
     if (
       cut >= 3 &&
@@ -90,7 +96,16 @@ export function balanceParagraph(
             ? 24 * (1 - total / max)
             : 0
           : Math.min(1200, Math.pow(stretch, 2.6) * 9);
-        const cost = from.cost + 4 + badness + (offset ? 4 + from.consecutive * 15 : 0);
+        // Penalizar la última línea de una sola palabra y las líneas
+        // justificadas con un único espacio muy estirado.
+        const isolated = last && from.line > 0 && !gaps && total < max * 0.45;
+        const loose = !last && gaps === 1 && stretch > 1.8;
+        const cost =
+          from.cost +
+          4 +
+          (isolated ? 45 : loose ? 35 : 0) +
+          badness +
+          (offset ? 4 + from.consecutive * 15 : 0);
         const bucket = states[index]!;
         const previous = bucket.get(offset);
         if (previous && previous.cost <= cost) return;
@@ -116,7 +131,7 @@ export function balanceParagraph(
         const start = j === i ? from.offset : 0;
         const next = used + (start ? measure(j, start, w.length, false) : lengths[j]!);
         if (next > max) {
-          if (from.consecutive < 2 && !start) {
+          if (from.consecutive < 2 && !start && j < words.length - 1) {
             for (const cut of cuts[j]!) {
               const partial = used + measure(j, 0, cut, true);
               if (partial <= max) offer(j, cut, partial, j - i);

@@ -533,7 +533,10 @@ export function bookToBlocks(
       : null;
 
     if (titleBlock) {
-      const custom = section.type === "CHAPTER" ? options.overrides?.[section.id] : undefined;
+      const custom =
+        section.type === "CHAPTER" || section.type === "PART"
+          ? options.overrides?.[section.id]
+          : undefined;
       blocks.push({
         ...(custom && custom !== "template"
           ? {

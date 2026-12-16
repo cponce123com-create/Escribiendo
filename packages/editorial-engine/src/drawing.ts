@@ -111,8 +111,11 @@ export function textLinePlacement(
 
     if (spaces > 0) {
       const hang =
-        block.style.balanced && /[.,;:!?»”]$/u.test(line?.text ?? "")
-          ? Math.min(0.55, block.style.fontSizePt * 0.035)
+        block.style.balanced && /[.,;:!?»”’…)]+$/u.test(line?.text ?? "")
+          ? Math.min(
+              0.55,
+              block.style.fontSizePt * (/[.,;:]$/u.test(line?.text ?? "") ? 0.025 : 0.035),
+            )
           : 0;
       wordSpacingPt = (Math.max(0, widthMm + hang - naturalWidthMm) / spaces) * (72 / 25.4);
       if (block.style.balanced)

@@ -99,7 +99,8 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
           {canManage ? (
             <EditionSelector
               sample={sample}
-              chapters={chapters}
+              chapters={chapters.filter((row) => row.type === "CHAPTER")}
+              parts={chapters.filter((row) => row.type === "PART")}
               designs={designs}
               initial={editionDesign(edition, templates[0]?.id ?? "")}
               bookId={book.id}
@@ -156,10 +157,29 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
         )}
       </section>
       <details className="panel space-y-4 p-4 sm:p-6">
-        <summary className="cursor-pointer font-semibold">Índice y páginas preliminares</summary>
-        <Link className="btn btn-secondary" href={`/books/${book.id}/edicion`}>
-          Página legal e índice
-        </Link>
+        <summary className="cursor-pointer font-semibold">
+          Preliminares, índice y capitulares
+        </summary>
+        <div className="flex flex-wrap gap-2">
+          {chapters
+            .filter((row) => row.type === "TITLE_PAGE")
+            .slice(0, 2)
+            .map((row, i) => (
+              <Link
+                className="btn btn-secondary"
+                key={row.id}
+                href={`/books/${book.id}/sections/${row.id}`}
+              >
+                {i ? "Portadilla editorial" : "Portada interior"}
+              </Link>
+            ))}
+          <Link className="btn btn-secondary" href={`/books/${book.id}/edicion#drop-cap-title`}>
+            Letra capitular
+          </Link>
+          <Link className="btn btn-secondary" href={`/books/${book.id}/edicion`}>
+            Página legal e índice
+          </Link>
+        </div>
         {canManage && edition ? (
           <EditionTocForm
             bookId={book.id}

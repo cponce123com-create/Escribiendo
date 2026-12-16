@@ -167,6 +167,7 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
       </div>
       <div className={template?.config.serifFace === "garamond" ? "preview-garamond" : undefined}>
         <PreviewScale
+          bleedMm={profile.bleedMm}
           start={start}
           count={pageCount}
           thumbnails={

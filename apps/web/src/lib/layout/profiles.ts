@@ -301,30 +301,6 @@ export async function getBookEdition(
   }
 
   const template = edition.editorialTemplate ? mapTemplate(edition.editorialTemplate) : null;
-  if (template) {
-    const typography = template.config.typography;
-    const options = studioOptions(edition.settings);
-    template.config = {
-      ...template.config,
-      overrides: options.overrides,
-      ornament: ornamentFromSettings(edition.settings),
-      sceneMark: sceneFromSettings(edition.settings),
-      typography: {
-        ...typography,
-        ...(options.balanced
-          ? {
-              body: {
-                ...typography.body,
-                balanced: true,
-                alignment: "justify" as const,
-                hyphenation: true,
-              },
-            }
-          : {}),
-        heading1: chapterHeading(typography.heading1, chapterFromSettings(edition.settings)),
-      },
-    };
-  }
   return {
     id: edition.id,
     bookId: edition.bookId,
@@ -337,7 +313,7 @@ export async function getBookEdition(
     tocIncludeFrontMatter: edition.tocIncludeFrontMatter,
     tocIncludeBackMatter: edition.tocIncludeBackMatter,
     profile: edition.layoutProfile ? mapProfile(edition.layoutProfile) : null,
-    template,
+    template: applyBookDesign(template, edition.settings),
   };
 }
 
@@ -372,4 +348,33 @@ export async function ensureTemplateProfile(
     },
     select,
   });
+}
+
+export function applyBookDesign(template: TemplateSummary | null, settings: unknown) {
+  if (template) {
+    const typography = template.config.typography;
+    const options = studioOptions(settings);
+    const config = {
+      ...template.config,
+      overrides: options.overrides,
+      ornament: ornamentFromSettings(settings),
+      sceneMark: sceneFromSettings(settings),
+      typography: {
+        ...typography,
+        ...(options.balanced
+          ? {
+              body: {
+                ...typography.body,
+                balanced: true as const,
+                alignment: "justify" as const,
+                hyphenation: true,
+              },
+            }
+          : {}),
+        heading1: chapterHeading(typography.heading1, chapterFromSettings(settings)),
+      },
+    };
+    return { ...template, config };
+  }
+  return null;
 }

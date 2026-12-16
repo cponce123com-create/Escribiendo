@@ -63,10 +63,13 @@ export const editorialTemplateConfigSchema = z
     typography: typographyConfigSchema,
     /** Encabezado de página par (verso) e impar (recto). */
     overrides: z
-      .record(z.string().uuid(), z.enum(["template", "classic", "modern", "compact"]))
+      .record(
+        z.string().uuid(),
+        z.enum(["template", "classic", "modern", "compact", "literary", "minimal"]),
+      )
       .optional(),
     ornament: z.enum(["none", "diamond", "star", "leaves"]).optional(),
-    sceneMark: z.enum(["* * *", "— · —", "· · ·", "— — —"]).optional(),
+    sceneMark: z.enum(["* * *", "— · —", "· · ·", "— — —", "— * —", "•   •   •"]).optional(),
     serifFace: z.enum(["garamond", "liberation"]).optional(),
     /** Refuerzo del trazo en fracciones del cuerpo, sin alterar las métricas de la fuente. */
     serifStrokeEm: z.number().min(0).max(0.02).optional(),
