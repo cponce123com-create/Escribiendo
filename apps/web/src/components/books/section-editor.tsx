@@ -219,6 +219,7 @@ function MountedSectionEditor({
   const [online, setOnline] = useState(true);
   const [recovered, setRecovered] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
+  const [unreadable, setUnreadable] = useState(false);
   const draftReadyRef = useRef(false);
   const [assets, setAssets] = useState<BookAssetSummary[]>(() => bookAssets);
 
@@ -483,10 +484,21 @@ function MountedSectionEditor({
       return;
     }
 
+    // Si el editor no entiende el texto guardado, abre una página en blanco.
+    // Escribir en ella borraría el capítulo: se queda en solo lectura.
+    if (
+      localVersionRef.current === 0 &&
+      editor.isEmpty &&
+      extractPlainText(initialContentRef.current).length > 0
+    ) {
+      editor.setEditable(false, false);
+      setUnreadable(true);
+      return;
+    }
+
     let vivo = true;
     draftReadyRef.current = false;
     // Debe ocultar los controles si cambia la sección o el permiso.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraftReady(false);
     editor.setEditable(false, false);
 
@@ -1148,6 +1160,12 @@ function MountedSectionEditor({
 
   return (
     <div className={`studio-editor-body ${focused ? "is-focused" : ""}`}>
+      {unreadable ? (
+        <p className="alert alert-error" role="alert">
+          No se ha podido mostrar el texto de esta sección. Sigue guardado y la edición está
+          bloqueada para no borrarlo. Abre el historial y restaura una versión anterior.
+        </p>
+      ) : null}
       {findingNavigationMessage ? (
         <p className="alert" role="status">
           {findingNavigationMessage}

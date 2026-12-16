@@ -17,7 +17,9 @@ import { SectionOptionsForm } from "@/components/books/section-options-form";
 import { SectionTitleForm } from "@/components/books/section-title-form";
 import { SearchFragmentOnLoad } from "@/components/books/search-fragment-on-load";
 import { requireSession } from "@/lib/auth/session";
+import { ApprovedNotice } from "@/components/books/approved-notice";
 import { canPerform } from "@/lib/books/permissions";
+import { isManuscriptLocked } from "@/lib/books/writable-book";
 import { getSection, getSectionTree, listRevisions } from "@/lib/books/queries";
 import { listBookAssets } from "@/lib/books/assets";
 import {
@@ -51,12 +53,12 @@ interface SectionPageProps {
   }>;
 }
 
-/** Normaliza el contenido guardado: un documento inválido se abre vacío. */
-function safeContent(value: unknown): TiptapDocument {
+/** Texto guardado, o `null` si está dañado y no se puede leer. */
+function readContent(value: unknown): TiptapDocument | null {
   try {
     return parseTiptapDocument(value);
   } catch {
-    return emptyTiptapDocument;
+    return null;
   }
 }
 
@@ -96,6 +98,7 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
     notFound();
   }
 
+  const content = readContent(section.content);
   const matterKind = editorialMatterKind(section.type);
   const part = partForSection(section.type);
   const guided =
@@ -103,12 +106,15 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
     (part === "title" ||
       part === "half" ||
       part === "toc" ||
-      simpleParagraphs(safeContent(section.content).content));
+      (content !== null && simpleParagraphs(content.content)));
   if (guided && editLegacy !== "1" && !find && !findingStart) {
     return <PartWorkspace session={session} bookId={bookId} part={part} section={section} />;
   }
 
-  const canEdit = canPerform(session.workspace.role, "section:update");
+  const role = session.workspace.role;
+  const approved = isManuscriptLocked(section.book.status);
+  // Un texto dañado se abriría en blanco: escribir encima lo borraría.
+  const canEdit = canPerform(role, "section:update") && !approved && content !== null;
   const [revisions, miembros, imagenes, sectionTree, notes] = await Promise.all([
     listRevisions(session, bookId, sectionId, 3),
     canEdit ? listAssignableMembers(session) : [],
@@ -119,8 +125,9 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
     listBookNotes(session, bookId, section.id),
   ]);
 
-  const canRestore = canPerform(session.workspace.role, "revision:restore");
-  const canMove = canPerform(session.workspace.role, "section:move");
+  const canRestore = canPerform(role, "revision:restore") && !approved;
+  const canMove = canPerform(role, "section:move") && !approved;
+  const canCreate = canPerform(role, "section:create") && !approved;
 
   const flatSections = flattenSectionTree(sectionTree);
   const chapterNumber =
@@ -143,11 +150,20 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
       nodes={sectionTree}
       activeSectionId={section.id}
       canMove={canMove}
-      canDelete={canPerform(session.workspace.role, "section:delete")}
-      canCreate={canPerform(session.workspace.role, "section:create")}
+      canDelete={canPerform(role, "section:delete") && !approved}
+      canCreate={canCreate}
       editor={
         <>
           <SearchFragmentOnLoad query={find} />
+          {approved ? (
+            <ApprovedNotice bookId={bookId} canReopen={canPerform(role, "book:changeStatus")} />
+          ) : null}
+          {content === null ? (
+            <p className="alert alert-error" role="alert">
+              El texto guardado de esta sección está dañado. Para no borrarlo, la edición está
+              bloqueada. Abre el historial y restaura una versión anterior.
+            </p>
+          ) : null}
           {guided || matterKind ? (
             <p className="alert flex flex-wrap gap-3" role="status">
               {guided && (
@@ -221,12 +237,12 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
             </div>
           </header>
           <SectionEditor
-            key={section.id}
+            key={`${section.id}:${canEdit}`}
             sectionId={section.id}
             sectionTitle={section.title}
             bookId={section.bookId}
             userId={session.user.id}
-            content={safeContent(section.content)}
+            content={content ?? emptyTiptapDocument}
             version={section.version}
             wordCount={section.wordCount}
             canEdit={canEdit}
@@ -247,7 +263,7 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
                 ← {previousSection.title}
               </Link>
             ) : null}
-            {endsBody && canPerform(session.workspace.role, "section:create") ? (
+            {endsBody && canCreate ? (
               <NextChapterButton bookId={bookId} className="studio-next-chapter" />
             ) : nextSection ? (
               <Link className="ml-auto" href={sectionNavigationHref(bookId, nextSection)}>

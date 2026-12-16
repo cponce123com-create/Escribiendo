@@ -2,9 +2,11 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import {
+  calendarKey,
   computeGoalProgress,
   computeWordsPerDay,
   dayKey,
+  dayStart,
   summarizePeriod,
   type PeriodStat,
   type RevisionSample,
@@ -31,6 +33,9 @@ export interface GoalSummary {
 /**
  * Revisiones del espacio de trabajo, ordenadas por sección y versión.
  *
+ * Incluye lo que está en la papelera: eliminar un capítulo no borra el trabajo
+ * que costó escribirlo.
+ *
  * Solo se cargan las revisiones del periodo que hace falta: el histórico
  * completo de un estudio crece sin parar —cada guardado crea una revisión— y
  * cargarlo entero convertía la página de estadísticas en la más lenta de la
@@ -47,14 +52,12 @@ async function loadRevisionSamples(
 ): Promise<RevisionSample[]> {
   const secciones = await prisma.bookSection.findMany({
     where: {
-      deletedAt: null,
       book: {
         workspaceId: session.workspace.id,
-        deletedAt: null,
         ...(bookId ? { id: bookId } : {}),
       },
     },
-    select: { id: true },
+    select: { id: true, bookId: true },
   });
 
   if (secciones.length === 0) {
@@ -62,6 +65,7 @@ async function loadRevisionSamples(
   }
 
   const ids = secciones.map((seccion) => seccion.id);
+  const libros = new Map(secciones.map((seccion) => [seccion.id, seccion.bookId]));
 
   // La última revisión de cada sección antes del periodo: es el punto de
   // partida del recuento de palabras.
@@ -87,15 +91,30 @@ async function loadRevisionSamples(
       version: true,
       wordCount: true,
       createdAt: true,
+      createdById: true,
+      reason: true,
     },
   });
 
-  return [...anteriores, ...revisiones].map((revision) => ({
-    sectionId: revision.sectionId,
-    version: revision.version,
-    wordCount: revision.wordCount,
-    createdAt: revision.createdAt,
-  }));
+  return [
+    ...anteriores.map((revision) => ({
+      sectionId: revision.sectionId,
+      version: revision.version,
+      wordCount: revision.wordCount,
+      createdAt: revision.createdAt,
+      bookId: libros.get(revision.sectionId),
+      baseline: true,
+    })),
+    ...revisiones.map((revision) => ({
+      sectionId: revision.sectionId,
+      version: revision.version,
+      wordCount: revision.wordCount,
+      createdAt: revision.createdAt,
+      bookId: libros.get(revision.sectionId),
+      authorId: revision.createdById,
+      reason: revision.reason,
+    })),
+  ];
 }
 
 /**
@@ -137,7 +156,12 @@ async function muestrasDelPeriodo(
   return muestras;
 }
 
-/** Palabras escritas en cada uno de los periodos indicados. */
+/**
+ * Palabras que ha escrito la persona en cada uno de los periodos indicados.
+ *
+ * Los periodos son días de calendario y cuentan enteros, el primero y el
+ * último incluidos.
+ */
 export async function wordsWrittenInPeriod(
   session: SessionContext,
   periods: Array<{ start: Date; end: Date }>,
@@ -150,12 +174,16 @@ export async function wordsWrittenInPeriod(
   // Solo se cargan las revisiones del periodo más amplio que hace falta. Si
   // el objetivo es de un libro, las muestras se limitan a ese libro: un
   // objetivo de «La novela» no puede contar las palabras de otro manuscrito.
-  const desde = new Date(Math.min(...periods.map((period) => period.start.getTime())));
-  const daily = computeWordsPerDay(await muestrasDelPeriodo(session, bookId, desde));
+  const primero = new Date(Math.min(...periods.map((period) => period.start.getTime())));
+  const desde = dayStart(calendarKey(primero));
+  const daily = computeWordsPerDay(
+    await muestrasDelPeriodo(session, bookId, desde),
+    session.user.id,
+  );
 
   return periods.map((period) => {
-    const start = dayKey(period.start);
-    const end = dayKey(period.end);
+    const start = calendarKey(period.start);
+    const end = calendarKey(period.end);
 
     return daily
       .filter((day) => day.date >= start && day.date <= end)
@@ -275,8 +303,6 @@ export async function getWorkspaceActivityDays(
       FROM book_sections AS section
       INNER JOIN books AS book ON book.id = section."bookId"
       WHERE book."workspaceId" = ${session.workspace.id}::uuid
-        AND book."deletedAt" IS NULL
-        AND section."deletedAt" IS NULL
     ), revision_deltas AS (
       SELECT
         (revision."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima') AS local_created_at,
@@ -284,7 +310,8 @@ export async function getWorkspaceActivityDays(
           revision."wordCount" - LAG(revision."wordCount", 1, 0)
             OVER (PARTITION BY revision."sectionId" ORDER BY revision.version),
           0
-        ) AS added_words
+        ) AS added_words,
+        revision.reason AS reason
       FROM section_revisions AS revision
       INNER JOIN workspace_sections AS section ON section.id = revision."sectionId"
     )
@@ -292,7 +319,7 @@ export async function getWorkspaceActivityDays(
       TO_CHAR(local_created_at::date, 'YYYY-MM-DD') AS date,
       SUM(added_words)::int AS words
     FROM revision_deltas
-    WHERE added_words > 0
+    WHERE added_words > 0 AND reason NOT IN ('IMPORT', 'RESTORE')
     GROUP BY local_created_at::date
     ORDER BY local_created_at::date DESC
   `;

@@ -10,6 +10,8 @@ import type { SessionContext } from "@/lib/auth/session";
 import { getBook, getSection, getSectionTree, type SectionDetail } from "@/lib/books/queries";
 import { flattenSectionTree } from "@/lib/books/section-tree";
 import { canPerform } from "@/lib/books/permissions";
+import { isManuscriptLocked } from "@/lib/books/writable-book";
+import { ApprovedNotice } from "@/components/books/approved-notice";
 import {
   sectionNavigationHref,
   editorialGalleryHref,
@@ -67,7 +69,9 @@ export async function PartWorkspace({
   const nodes = section ? parseTiptapDocument(section.content).content : [];
   const lines = nodes.map((n) => n.content?.map((t) => t.text).join("") ?? "");
   const role = session.workspace.role;
+  const approved = isManuscriptLocked(book.status);
   const editable =
+    !approved &&
     canPerform(role, section ? "section:update" : "section:create") &&
     (part !== "legal" || canPerform(role, "layout:manage"));
   const root = "/books/" + bookId;
@@ -84,9 +88,9 @@ export async function PartWorkspace({
       bookId={bookId}
       nodes={tree}
       activeSectionId={section?.id ?? partTypes[part]}
-      canMove={canPerform(role, "section:move")}
-      canDelete={canPerform(role, "section:delete")}
-      canCreate={canPerform(role, "section:create")}
+      canMove={canPerform(role, "section:move") && !approved}
+      canDelete={canPerform(role, "section:delete") && !approved}
+      canCreate={canPerform(role, "section:create") && !approved}
       details={null}
       editor={
         <div className="part-workbench">
@@ -107,6 +111,9 @@ export async function PartWorkspace({
               </Link>
             </div>
           </header>
+          {approved ? (
+            <ApprovedNotice bookId={bookId} canReopen={canPerform(role, "book:changeStatus")} />
+          ) : null}
           {part === "toc" ? (
             <div className="part-sheet">
               {matter?.tocMode === "DISABLED" ? (

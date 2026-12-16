@@ -67,6 +67,25 @@ function previousDay(date: string): string {
   return previous.toISOString().slice(0, 10);
 }
 
+/**
+ * Historial de días con los más recientes calculados al detalle.
+ *
+ * El historial completo se suma en la base de datos, que no reconoce el texto
+ * movido entre capítulos. La última semana sí se calcula revisión a revisión:
+ * manda sobre la otra para que «hoy» y la semana digan lo mismo.
+ */
+export function mergeRecentDays(
+  history: readonly DailyStat[],
+  recent: readonly DailyStat[],
+  now = new Date(),
+): DailyStat[] {
+  const first = dashboardWeek(recent, now)[0]!.date;
+  return [
+    ...recent.filter((day) => day.date >= first),
+    ...history.filter((day) => day.date < first),
+  ];
+}
+
 /** Siete días del estudio, incluidos los días sin revisiones. */
 export function dashboardWeek(days: readonly DailyStat[], now = new Date()) {
   const today = new Date(`${dayKey(now)}T12:00:00Z`);

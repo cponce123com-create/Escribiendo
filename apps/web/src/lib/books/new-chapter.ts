@@ -1,6 +1,7 @@
 import type { Prisma } from "@escribiendo/database";
 import { editorialOrder } from "./reading-order";
 import { recomputeBookTotals } from "./statistics";
+import { lockWritableBook } from "./writable-book";
 
 /**
  * Añade el siguiente capítulo, vacío y con un nombre provisional.
@@ -11,10 +12,11 @@ import { recomputeBookTotals } from "./statistics";
  */
 export async function appendChapter(
   transaction: Prisma.TransactionClient,
+  workspaceId: string,
   bookId: string,
 ): Promise<{ id: string; title: string }> {
   // Dos pulsaciones seguidas no deben dar el mismo número ni la misma posición.
-  await transaction.$queryRaw`SELECT id FROM books WHERE id = ${bookId}::uuid FOR UPDATE`;
+  await lockWritableBook(transaction, workspaceId, bookId);
 
   const sections = editorialOrder(
     await transaction.bookSection.findMany({

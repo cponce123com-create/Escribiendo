@@ -7,6 +7,7 @@ import { writeAuditLog } from "@/lib/auth/audit";
 import { assertCanPerform } from "@/lib/books/permissions";
 import { recomputeBookTotals } from "@/lib/books/statistics";
 import { editorialOrder } from "@/lib/books/reading-order";
+import { BookApprovedError, lockWritableBook } from "@/lib/books/writable-book";
 import { revalidatePath } from "next/cache";
 import { tieneControlesIlegales } from "@escribiendo/shared";
 import type { ActionState } from "@/lib/action-state";
@@ -434,6 +435,8 @@ export async function modularPlanAction(_: ActionState, form: FormData): Promise
             ? `${count} secciones vinculadas al plan. El texto del manuscrito no cambió.`
             : "Las secciones narrativas ya estaban vinculadas. No se crearon duplicados.";
         }
+        // A partir de aquí se cambia la estructura del manuscrito.
+        await lockWritableBook(tx, session.workspace.id, v.bookId);
         const ordered = planOrder(nodes).filter((n) => n.kind === "ACT" || n.kind === "CHAPTER");
         if (!ordered.length)
           throw new PlanError(
@@ -535,7 +538,7 @@ export async function modularPlanAction(_: ActionState, form: FormData): Promise
     return {
       status: "error",
       message:
-        error instanceof PlanError
+        error instanceof PlanError || error instanceof BookApprovedError
           ? error.message
           : "No se pudo guardar. Si hubo un cambio concurrente, recarga antes de reintentar.",
     };

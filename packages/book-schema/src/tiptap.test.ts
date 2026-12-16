@@ -7,6 +7,7 @@ import {
   extractPlainText,
   parseTiptapDocument,
   type TiptapDocument,
+  type TiptapNode,
 } from "./tiptap";
 
 const documentWithParagraphs = {
@@ -199,6 +200,44 @@ describe("parseTiptapDocument", () => {
     };
 
     expect(parseTiptapDocument(documento).type).toBe("doc");
+  });
+});
+
+describe("texto vacío y separadores", () => {
+  const paragraph = (...content: TiptapNode[]) =>
+    parseTiptapDocument({ type: "doc", content: [{ type: "paragraph", content }] });
+
+  it("descarta los nodos de texto vacíos, que el editor no sabe abrir", () => {
+    const document = paragraph(
+      { type: "text", text: "Era un pueblo" },
+      { type: "text", text: "", marks: [{ type: "bold" }] },
+      { type: "text", text: " triste" },
+    );
+    expect(document.content[0]?.content?.map((node) => node.text)).toEqual([
+      "Era un pueblo",
+      " triste",
+    ]);
+  });
+
+  it("no une palabras separadas por un salto de línea o una nota", () => {
+    expect(
+      countWordsInDocument(
+        paragraph(
+          { type: "text", text: "hola mundo" },
+          { type: "hardBreak" },
+          { type: "text", text: "adiós mundo" },
+        ),
+      ),
+    ).toBe(4);
+    expect(
+      countWordsInDocument(
+        paragraph(
+          { type: "text", text: "la casa" },
+          { type: "footnote", attrs: { id: "n1", note: "Véase mapa" } },
+          { type: "text", text: "." },
+        ),
+      ),
+    ).toBe(4);
   });
 });
 

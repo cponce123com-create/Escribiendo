@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { TextField } from "@/components/forms/text-field";
 import { deleteGoalAction, setGoalAction } from "@/lib/writing/actions";
 import { initialActionState } from "@/lib/action-state";
-import { formatDate } from "@/lib/ui/format";
+import { formatCalendarDate } from "@/lib/ui/format";
 import type { GoalSummary } from "@/lib/writing/goals";
 import { ConfirmButton } from "@/components/forms/confirm-button";
 
@@ -32,7 +32,7 @@ export function GoalsPanel({ books, goals }: GoalsPanelProps) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="meta-label">
-                    {formatDate(goal.periodStart)} → {formatDate(goal.periodEnd)}
+                    {formatCalendarDate(goal.periodStart)} → {formatCalendarDate(goal.periodEnd)}
                   </p>
                   <h3 className="mt-1 font-serif text-lg text-ink">
                     {goal.bookTitle ?? "Objetivo general"}
@@ -68,8 +68,8 @@ export function GoalsPanel({ books, goals }: GoalsPanelProps) {
       <section className="panel p-6" aria-label="nuevo objetivo">
         <h3 className="font-serif text-xl text-ink">Nuevo objetivo</h3>
         <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-          El objetivo es de palabras escritas en un periodo. Se mide con el historial de revisiones,
-          así que refleja el trabajo real.
+          Cuenta las palabras que escribes tú, con el primer y el último día incluidos. No suma lo
+          que importas, restauras o mueves de un capítulo a otro.
         </p>
 
         <form action={formAction} className="mt-5 space-y-5">
@@ -89,7 +89,7 @@ export function GoalsPanel({ books, goals }: GoalsPanelProps) {
               type="text"
               placeholder="2026-10-27"
               required={false}
-              hint="Fecha de fin (AAAA-MM-DD)."
+              hint="Fecha de fin (AAAA-MM-DD). Puede ser el mismo día."
               error={state.fieldErrors?.periodEnd}
             />
           </div>
@@ -109,7 +109,7 @@ export function GoalsPanel({ books, goals }: GoalsPanelProps) {
                 Libro
               </label>
               <select id="goal-book" name="bookId" className="field-input" defaultValue="">
-                <option value="">Objetivo general del estudio</option>
+                <option value="">Todos los libros</option>
                 {books.map((book) => (
                   <option key={book.id} value={book.id}>
                     {book.title}

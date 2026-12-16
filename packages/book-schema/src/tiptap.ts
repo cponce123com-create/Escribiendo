@@ -164,8 +164,35 @@ export function parseTiptapDocument(value: unknown): TiptapDocument {
     );
   }
 
-  assertDocumentLimits(result.data);
-  return result.data;
+  const document = withoutEmptyText(result.data) as TiptapDocument;
+  assertDocumentLimits(document);
+  return document;
+}
+
+/**
+ * Quita los nodos de texto vacíos.
+ *
+ * El editor los rechaza y abriría el documento entero en blanco. No aportan
+ * nada, así que descartarlos recupera el texto que los rodea.
+ */
+function withoutEmptyText(node: TiptapNode): TiptapNode {
+  if (!node.content) return node;
+
+  let changed = false;
+  const content: TiptapNode[] = [];
+
+  for (const child of node.content) {
+    if (child.type === "text" && child.text === "") {
+      changed = true;
+      continue;
+    }
+
+    const next = withoutEmptyText(child);
+    if (next !== child) changed = true;
+    content.push(next);
+  }
+
+  return changed ? { ...node, content } : node;
 }
 
 export function assertDocumentLimits(document: TiptapDocument): void {
@@ -226,7 +253,12 @@ function collectText(node: TiptapNode): string {
 
   if (node.type === "footnote") {
     const note = node.attrs?.note;
-    return typeof note === "string" ? note : "";
+    // Separada del texto: pegada, contaría como parte de la palabra anterior.
+    return typeof note === "string" ? ` [${note}]` : "";
+  }
+
+  if (node.type === "hardBreak") {
+    return "\n";
   }
 
   const inner = (node.content ?? []).map(collectText).join("");

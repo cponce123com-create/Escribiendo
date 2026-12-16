@@ -5,7 +5,12 @@ import { canPerform } from "@/lib/books/permissions";
 import { prisma } from "@/lib/db";
 import { getBookCovers } from "@/lib/books/covers";
 import { getWorkspaceActivityDays, getWorkspaceStats } from "@/lib/writing/goals";
-import { dashboardWeek, dashboardWritingActivity, dashboardYearProgress } from "@/lib/ui/dashboard";
+import {
+  dashboardWeek,
+  dashboardWritingActivity,
+  dashboardYearProgress,
+  mergeRecentDays,
+} from "@/lib/ui/dashboard";
 import { auditActionLabel, BOOK_STATUS_LABELS, formatDateTime } from "@/lib/ui/format";
 
 export const metadata: Metadata = { title: "Panel" };
@@ -82,7 +87,7 @@ export default async function DashboardPage() {
         detail: `${entry.actor?.name ?? "Sistema"} · ${formatDateTime(entry.createdAt)}`,
       }))}
       week={dashboardWeek(writing.days)}
-      writingActivity={dashboardWritingActivity(writingDays)}
+      writingActivity={dashboardWritingActivity(mergeRecentDays(writingDays, writing.days))}
       yearProgress={dashboardYearProgress()}
     />
   );

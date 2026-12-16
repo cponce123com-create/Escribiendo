@@ -180,11 +180,6 @@ export function SearchReplacePanel({ bookId }: SearchReplacePanelProps) {
                 ? "Sin coincidencias"
                 : `${result.total} coincidencias en ${result.sections.length} secciones`}
             </h2>
-            {result.truncated ? (
-              <p className="text-xs text-ink-muted">
-                Se alcanzó el límite de resultados; acota la búsqueda para verlas todas.
-              </p>
-            ) : null}
           </div>
 
           {result.sections.length > 0 ? (

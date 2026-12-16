@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { dashboardWeek, dashboardWritingActivity, dashboardYearProgress } from "./dashboard";
+import {
+  dashboardWeek,
+  dashboardWritingActivity,
+  dashboardYearProgress,
+  mergeRecentDays,
+} from "./dashboard";
 
 describe("semana del panel", () => {
   it("incluye siete días ordenados y completa los días sin escritura", () => {
@@ -110,4 +115,21 @@ describe("actividad de escritura del dashboard", () => {
       ),
     ).toEqual({ wordsToday: 9, activeStreakDays: 1, wroteToday: true });
   });
+});
+
+it("la última semana detallada manda sobre el historial", () => {
+  const history = [
+    { date: "2026-12-16", words: 1_000 },
+    { date: "2026-12-12", words: 40 },
+    { date: "2026-12-09", words: 70 },
+  ];
+  // El día 12 solo se movió texto: el cálculo detallado no lo cuenta.
+  const recent = [
+    { date: "2026-12-16", words: 500 },
+    { date: "2026-12-09", words: 3 },
+  ];
+  expect(mergeRecentDays(history, recent, new Date("2026-12-16T15:00:00Z"))).toEqual([
+    { date: "2026-12-16", words: 500 },
+    { date: "2026-12-09", words: 70 },
+  ]);
 });

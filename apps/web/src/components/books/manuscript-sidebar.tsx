@@ -484,7 +484,7 @@ export function ManuscriptSidebar({
         <Dialog
           abierto
           titulo={`¿Eliminar «${deletingNode.title}»?`}
-          descripcion={`Se eliminará esta parte${deletingNode.children.length ? ` y sus ${flattenSectionTree(deletingNode.children).length} subsecciones` : ""}. Esta acción la quitará del borrador.`}
+          descripcion={`Se eliminará esta parte${deletingNode.children.length ? ` y sus ${flattenSectionTree(deletingNode.children).length} subsecciones` : ""}. Podrás recuperarla desde la papelera del libro.`}
           onCerrar={() => {
             if (!deletePending) setDeletingNode(null);
           }}

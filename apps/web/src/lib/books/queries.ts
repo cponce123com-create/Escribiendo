@@ -278,7 +278,7 @@ export async function getSectionTree(
 }
 
 export interface SectionDetail {
-  book: { title: string; authorName: string; penName: string | null };
+  book: { title: string; authorName: string; penName: string | null; status: BookStatus };
   id: string;
   bookId: string;
   parentId: string | null;
@@ -324,7 +324,7 @@ export async function getSection(
     select: {
       id: true,
       bookId: true,
-      book: { select: { title: true, authorName: true, penName: true } },
+      book: { select: { title: true, authorName: true, penName: true, status: true } },
       parentId: true,
       type: true,
       title: true,

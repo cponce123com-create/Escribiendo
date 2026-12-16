@@ -28,10 +28,15 @@ const noteSchema = z.object({
   content: z.string().trim().min(1, "La nota no puede estar vacía.").max(20_000),
 });
 
+/** Un día del calendario. `z.coerce.date` daría por buena cualquier cosa parecida a una fecha. */
+const daySchema = z.iso.date("Escribe las fechas con el formato AAAA-MM-DD.");
+
 const goalSchema = z.object({
   bookId: z.union([uuidSchema, z.literal("")]).optional(),
-  periodStart: z.coerce.date(),
-  periodEnd: z.coerce.date(),
+  periodStart: daySchema.transform((day) => new Date(`${day}T00:00:00.000Z`)),
+  // El último instante del día: la base de datos exige que el final sea
+  // posterior al principio, también en un objetivo de un solo día.
+  periodEnd: daySchema.transform((day) => new Date(`${day}T23:59:59.999Z`)),
   targetWords: z.coerce
     .number()
     .int()
@@ -153,6 +158,8 @@ export async function updateNoteAction(
   const noteId = uuidSchema.safeParse(formValue(formData, "noteId"));
   const title = z.string().trim().min(1, "El título es obligatorio.").max(200);
   const content = z.string().trim().min(1, "La nota no puede estar vacía.").max(20_000);
+  // La versión que se estaba editando: si cambió, no se pisa lo nuevo.
+  const expectedUpdatedAt = z.iso.datetime().safeParse(formValue(formData, "updatedAt"));
 
   if (!noteId.success) {
     return errorState("La nota no es válida.");
@@ -161,7 +168,7 @@ export async function updateNoteAction(
   const parsedTitle = title.safeParse(formValue(formData, "title"));
   const parsedContent = content.safeParse(formValue(formData, "content"));
 
-  if (!parsedTitle.success || !parsedContent.success) {
+  if (!parsedTitle.success || !parsedContent.success || !expectedUpdatedAt.success) {
     return errorState("La nota no es válida.");
   }
 
@@ -185,11 +192,15 @@ export async function updateNoteAction(
         id: existing.id,
         userId: session.user.id,
         deletedAt: null,
+        updatedAt: new Date(expectedUpdatedAt.data),
         book: { workspaceId: session.workspace.id, deletedAt: null },
       },
       data: { title: parsedTitle.data, content: parsedContent.data },
     });
-    if (updated.count !== 1) return errorState("La nota ya no está disponible en este espacio.");
+    if (updated.count !== 1)
+      return errorState(
+        "Esta nota cambió en otra pestaña. Copia tu texto y recarga la página antes de guardar.",
+      );
   } catch (error) {
     logActionError("writing.note_update_error", context, error);
     return errorState("No se ha podido guardar la nota. Inténtalo de nuevo.");
@@ -361,8 +372,8 @@ export async function setGoalAction(
     return errorState(parsed.error.issues[0]?.message ?? "El objetivo no es válido.");
   }
 
-  if (parsed.data.periodEnd <= parsed.data.periodStart) {
-    return errorState("El periodo debe terminar después de empezar.");
+  if (parsed.data.periodEnd < parsed.data.periodStart) {
+    return errorState("El periodo no puede terminar antes de empezar.");
   }
 
   const bookId = parsed.data.bookId ? parsed.data.bookId : null;
