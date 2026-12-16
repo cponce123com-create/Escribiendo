@@ -107,6 +107,7 @@ describe("geometría de la inicial", () => {
     expect(dos.lines).toBe(2);
     expect(dos.sizePt).toBe(22);
     expect(tres.sizePt).toBe(33);
+    expect(tres.separationMm).toBeCloseTo(dos.separationMm * 1.5);
     expect(dos.advanceMm).toBeGreaterThan(0);
     expect(tres.advanceMm).toBeGreaterThan(dos.advanceMm);
   });

@@ -65,7 +65,16 @@ export const editorialTemplateConfigSchema = z
     overrides: z
       .record(
         z.string().uuid(),
-        z.enum(["template", "classic", "modern", "compact", "literary", "minimal"]),
+        z.enum([
+          "template",
+          "classic",
+          "modern",
+          "compact",
+          "literary",
+          "minimal",
+          "book16",
+          "book20",
+        ]),
       )
       .optional(),
     ornament: z.enum(["none", "diamond", "star", "leaves"]).optional(),

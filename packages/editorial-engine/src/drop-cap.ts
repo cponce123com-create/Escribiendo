@@ -145,7 +145,7 @@ export function dropCapMetrics(
   measure?: MeasureOptions["measure"],
 ): DropCapMetrics {
   const sizePt = style.fontSizePt * lines;
-  const separationMm = (style.fontSizePt * 0.12 * 25.4) / 72;
+  const separationMm = (sizePt * 0.06 * 25.4) / 72;
   const advanceMm =
     measureTextMm(character, {
       fontFamily: style.fontFamily,

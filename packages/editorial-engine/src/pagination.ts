@@ -61,6 +61,7 @@ export interface LayoutBlock {
       | "lineHeight"
       | "spaceAfterPt"
       | "spaceBeforePt"
+      | "chapterSinkPt"
       | "firstLineIndentMm"
     >
   >;
@@ -713,7 +714,8 @@ export function paginate(
       block.kind === "chapterTitle"
         ? {
             ...baseStyle,
-            spaceBeforePt: baseStyle.spaceBeforePt + CHAPTER_TITLE_SINK_PT,
+            spaceBeforePt:
+              baseStyle.spaceBeforePt + (baseStyle.chapterSinkPt ?? CHAPTER_TITLE_SINK_PT),
           }
         : baseStyle;
     // La alineación del bloque manda sobre la de su clase: así una página
@@ -1119,7 +1121,17 @@ export function paginate(
         flushPage();
         continue;
       }
-      if (closesSection && pending.length - take === 2 && take > minimum) take--;
+      if (closesSection && take > minimum) {
+        const remaining = pending.length - take;
+        // Dar una línea más al cierre corto sin crear una huérfana.
+        if (
+          remaining === 2 ||
+          (remaining === 3 &&
+            style.balanced &&
+            pending.at(-1)?.text.trim().split(/\s+/u).length === 1)
+        )
+          take--;
+      }
       registerFootnotes(pending.slice(0, take));
 
       placeBlock(

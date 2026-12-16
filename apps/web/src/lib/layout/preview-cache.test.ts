@@ -21,3 +21,14 @@ it("caduca aunque no haya otras ediciones", () => {
     vi.useRealTimers();
   }
 });
+
+it("conserva el párrafo revisitado al insertar una corrección", () => {
+  const cache = new PreviewCache<number>(100, 2);
+  const read = (key: string, value: number) => cache.get("ejemplar", key, () => value);
+  read("inicio", 1);
+  read("fin", 2);
+  expect(read("inicio", 3)).toBe(1);
+  read("nuevo", 4);
+  expect(read("inicio", 5)).toBe(1);
+  expect(read("fin", 6)).toBe(6);
+});

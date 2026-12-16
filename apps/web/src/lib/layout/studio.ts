@@ -18,6 +18,8 @@ export const chapterSchema = z.enum([
   "compact",
   "literary",
   "minimal",
+  "book16",
+  "book20",
 ]);
 export type ChapterStyle = z.infer<typeof chapterSchema>;
 export const overridesSchema = z
@@ -36,6 +38,8 @@ export const chapterLabels: Record<ChapterStyle, string> = {
   compact: "Compacto · izquierda",
   literary: "Literario · centrado",
   minimal: "Minimalista · derecha",
+  book16: "Narrativa · 16 pt",
+  book20: "Narrativa · 20 pt",
 };
 export function chapterFromSettings(settings: unknown): ChapterStyle {
   return (
@@ -49,10 +53,20 @@ export function chapterHeading<
   >,
 >(base: T, style: ChapterStyle) {
   if (style === "template") return base;
+  if (style === "book16" || style === "book20")
+    return {
+      ...base,
+      fontFamily: "serif" as const,
+      alignment: "center" as const,
+      fontSizePt: style === "book16" ? 16 : 20,
+      chapterSinkPt: style === "book16" ? 38 : 0,
+      spaceAfterPt: style === "book16" ? 24 : 26,
+    };
   if (style === "literary" || style === "minimal") {
     const literary = style === "literary";
     return {
       ...base,
+      chapterSinkPt: 36,
       fontFamily: literary ? ("serif" as const) : ("sans-serif" as const),
       alignment: literary ? ("center" as const) : ("right" as const),
       fontSizePt: literary ? 26 : 17,
@@ -61,6 +75,7 @@ export function chapterHeading<
   }
   return {
     ...base,
+    chapterSinkPt: 36,
     fontFamily: style === "modern" ? ("sans-serif" as const) : ("serif" as const),
     alignment: style === "classic" ? ("center" as const) : ("left" as const),
     fontSizePt: style === "compact" ? 16 : style === "classic" ? 22 : 20,

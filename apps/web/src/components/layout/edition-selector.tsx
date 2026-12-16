@@ -1066,7 +1066,15 @@ function SampleSheet({
                 transform: i ? "translateX(-100%)" : undefined,
               }}
             >
-              <div style={{ paddingTop: "9%", paddingBottom: pt(heading.spaceAfterPt) }}>
+              <div
+                style={{
+                  paddingTop:
+                    chapter === "book20" || chapter === "book16"
+                      ? pt(heading.spaceBeforePt + (heading.chapterSinkPt ?? 36))
+                      : "9%",
+                  paddingBottom: pt(heading.spaceAfterPt),
+                }}
+              >
                 <ChapterOrnament kind={choice.ornament} />
                 <div
                   style={{
