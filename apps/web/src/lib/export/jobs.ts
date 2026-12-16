@@ -10,6 +10,7 @@ import { exportContext, generateFile, type ExportMetadata } from "./generate";
 import { resolveExportJobInput } from "./reproduce";
 import { currentSectionSnapshots, loadManuscriptFromSnapshot, manuscriptHash } from "./manuscript";
 import { trabajoInterrumpido } from "./job-estado";
+import { EXPORT_ENGINE_VERSION } from "./engine-version";
 import { liberarHuecoDeExportacion, reservarHuecoDeExportacion } from "./slot";
 import { getBookCover } from "@/lib/books/covers";
 
@@ -110,6 +111,31 @@ export async function listExportJobs(
   return jobs.map(toSummary);
 }
 
+/**
+ * Páginas del último interior de imprenta, para calcular el lomo.
+ *
+ * Solo cuentan los trabajos del motor actual: los anteriores incluían la
+ * portada en el interior y darían un lomo equivocado.
+ */
+export async function lastPrintPageCount(
+  session: SessionContext,
+  bookId: string,
+): Promise<number | null> {
+  const job = await prisma.exportJob.findFirst({
+    where: {
+      bookId,
+      format: "PDF_PRINT",
+      status: "COMPLETED",
+      options: { path: ["layout", "engine"], equals: EXPORT_ENGINE_VERSION },
+      book: { workspaceId: session.workspace.id, deletedAt: null },
+    },
+    orderBy: { createdAt: "desc" },
+    select: JOB_SELECT,
+  });
+
+  return job ? (toSummary(job).metadata?.pageCount ?? null) : null;
+}
+
 /** Un trabajo de exportación del espacio de trabajo. */
 export async function getExportJob(
   session: SessionContext,
@@ -135,6 +161,7 @@ export async function requestExport(
   format: ExportFormat,
   dropCaps?: boolean,
   forceNew = false,
+  printMarks = false,
 ): Promise<ExportJobSummary> {
   const book = await prisma.book.findFirst({
     where: { id: bookId, workspaceId: session.workspace.id, deletedAt: null },
@@ -155,6 +182,7 @@ export async function requestExport(
   // para reproducir una petición anterior o forzar un estado en pruebas.
   const dropCap = matter?.dropCap ?? DEFAULT_DROP_CAP_SETTINGS;
   const layoutSnapshot = {
+    engine: EXPORT_ENGINE_VERSION,
     matter,
     profile: context.profile,
     typography: context.typography,
@@ -165,6 +193,7 @@ export async function requestExport(
     dropCaps: dropCaps ?? dropCap.enabled,
     dropCapLines: dropCap.lines,
     cover: cover ? { url: cover.url, crop: cover.crop } : null,
+    ...(format === "PDF_PRINT" ? { printMarks } : {}),
   };
 
   // La huella incluye el formato y la maqueta: cambian el archivo, de modo

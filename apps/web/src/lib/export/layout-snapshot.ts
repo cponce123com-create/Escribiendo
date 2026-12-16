@@ -32,6 +32,8 @@ export interface ExportLayoutSnapshot {
    * actual, que es lo que hacían antes de existir la instantánea.
    */
   hasCoverSnapshot: boolean;
+  /** El PDF de imprenta lleva sangrado y marcas de corte. */
+  printMarks: boolean;
 }
 
 const DEFAULT_CROP: CoverCrop = { x: 50, y: 50, zoom: 1 };
@@ -165,5 +167,6 @@ export function readExportLayoutSnapshot(options: unknown): ExportLayoutSnapshot
     dropCapLines: layout.dropCapLines === 2 ? 2 : 3,
     cover: hasCoverSnapshot ? readCover(layout.cover) : null,
     hasCoverSnapshot,
+    printMarks: layout.printMarks === true,
   };
 }

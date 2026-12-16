@@ -209,11 +209,13 @@ test("estudio visual conserva estilos por capítulo y diseños personales", asyn
   const local = page.getByLabel("Título de este capítulo");
   await local.selectOption("compact");
   const balance = page.getByLabel(/Justificación equilibrada/);
-  await balance.check();
+  // La justificación equilibrada viene activada: el cambio es quitarla.
+  await balance.uncheck();
   await page.getByRole("button", { name: "Deshacer", exact: true }).click();
-  await expect(balance).not.toBeChecked();
-  await page.getByRole("button", { name: "Rehacer", exact: true }).click();
   await expect(balance).toBeChecked();
+  await page.getByRole("button", { name: "Rehacer", exact: true }).click();
+  await expect(balance).not.toBeChecked();
+  await balance.check();
   await page.getByRole("button", { name: "Comparar", exact: true }).click();
   await page.getByLabel("Comparar con").selectOption({ label: "Fantasía" });
   await expect(page.locator(".edition-sample .edition-sheet")).toHaveCount(2);

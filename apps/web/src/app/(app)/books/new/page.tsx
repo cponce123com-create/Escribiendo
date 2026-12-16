@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BookForm } from "@/components/books/book-form";
 import { requireSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
 import { canPerform } from "@/lib/books/permissions";
 
 export const metadata: Metadata = {
@@ -16,6 +17,17 @@ export default async function NewBookPage() {
     redirect("/books");
   }
 
+  // La firma suele repetirse de un libro a otro.
+  const previous = await prisma.book.findFirst({
+    where: {
+      workspaceId: session.workspace.id,
+      createdById: session.user.id,
+      deletedAt: null,
+    },
+    orderBy: { createdAt: "desc" },
+    select: { authorName: true },
+  });
+
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <header>
@@ -24,12 +36,15 @@ export default async function NewBookPage() {
           Nuevo libro
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Podrás añadir capítulos al crear el libro.
+          Basta con el título y tu nombre. Lo demás puedes completarlo después.
         </p>
       </header>
 
       <section className="panel p-6 sm:p-7">
-        <BookForm mode="create" />
+        <BookForm
+          mode="create"
+          initialValues={{ authorName: previous?.authorName ?? session.user.name }}
+        />
       </section>
 
       <p className="text-sm text-ink-soft">

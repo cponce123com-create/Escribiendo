@@ -57,6 +57,8 @@ export interface PaperStock {
  * grosor real que indique la imprenta.
  */
 export const PAPER_STOCKS: readonly PaperStock[] = [
+  { id: "KDP_WHITE", label: "KDP · papel blanco", gsm: 90, caliperMm: 0.1144 },
+  { id: "KDP_CREAM", label: "KDP · papel crema", gsm: 90, caliperMm: 0.127 },
   { id: "OFFSET_70", label: "Offset 70 g/m²", gsm: 70, caliperMm: 0.08 },
   { id: "OFFSET_80", label: "Offset 80 g/m²", gsm: 80, caliperMm: 0.1 },
   { id: "OFFSET_90", label: "Offset 90 g/m²", gsm: 90, caliperMm: 0.11 },

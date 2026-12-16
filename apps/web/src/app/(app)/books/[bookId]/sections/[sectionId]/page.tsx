@@ -1,5 +1,6 @@
 import {
   editorialMatterKind,
+  sectionNavigationHref,
   partForSection,
   editorialGalleryHref,
 } from "@/lib/editorial/navigation";
@@ -8,6 +9,7 @@ import Link from "next/link";
 import { simpleParagraphs } from "@/lib/editorial/simple-parts";
 import { PartWorkspace } from "../../partes/workspace";
 import { notFound } from "next/navigation";
+import { NextChapterButton } from "@/components/books/next-chapter-button";
 import { InlineSectionTitle } from "@/components/books/inline-section-title";
 import { RevisionList } from "@/components/books/revision-list";
 import { SectionEditor } from "@/components/books/section-editor";
@@ -125,6 +127,14 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
     flatSections
       .filter((node) => node.type === "CHAPTER")
       .findIndex((node) => node.id === section.id) + 1;
+  const position = flatSections.findIndex((node) => node.id === section.id);
+  const previousSection = flatSections[position - 1];
+  const nextSection = flatSections[position + 1];
+  // Al final del último capítulo se ofrece crear el siguiente, aunque detrás
+  // haya agradecimientos u otras páginas finales.
+  const endsBody =
+    sectionGroup(section.type) === "Cuerpo de la obra" &&
+    !flatSections.slice(position + 1).some((node) => node.type === "CHAPTER");
   const historyHref = `/books/${bookId}/sections/${section.id}/history`;
   const findingRange = parseFindingRange(findingStart, findingEnd, findingVersion);
   return (
@@ -211,7 +221,7 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
             </div>
           </header>
           <SectionEditor
-            key={`${section.id}-${section.version}`}
+            key={section.id}
             sectionId={section.id}
             sectionTitle={section.title}
             bookId={section.bookId}
@@ -231,6 +241,20 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
             }
             findingRange={findingRange}
           />
+          <nav className="studio-chapter-pager" aria-label="Pasar de sección">
+            {previousSection ? (
+              <Link href={sectionNavigationHref(bookId, previousSection)}>
+                ← {previousSection.title}
+              </Link>
+            ) : null}
+            {endsBody && canPerform(session.workspace.role, "section:create") ? (
+              <NextChapterButton bookId={bookId} className="studio-next-chapter" />
+            ) : nextSection ? (
+              <Link className="ml-auto" href={sectionNavigationHref(bookId, nextSection)}>
+                {nextSection.title} →
+              </Link>
+            ) : null}
+          </nav>
         </>
       }
       details={

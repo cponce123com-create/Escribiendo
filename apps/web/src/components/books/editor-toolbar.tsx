@@ -284,6 +284,13 @@ export function EditorToolbar({
             <Icono tipo="link" />
             <span>Enlace</span>
           </ToolbarButton>
+          <ToolbarButton
+            label="Cambio de escena"
+            title="Cambio de escena: separa dos momentos dentro del capítulo"
+            onClick={() => editor.chain().focus().setHorizontalRule().run()}
+          >
+            <span aria-hidden="true">∗∗∗</span>
+          </ToolbarButton>
           <ToolbarButton label="Imagen" title="Insertar o gestionar imágenes" onClick={onImage}>
             <StudioIcon name="image" />
           </ToolbarButton>
@@ -349,14 +356,6 @@ export function EditorToolbar({
             >
               <Icono tipo="link" />
               <span>Referencia cruzada</span>
-            </ToolbarButton>
-            <ToolbarButton
-              label="Separador"
-              title="Separador"
-              onClick={() => editor.chain().focus().setHorizontalRule().run()}
-            >
-              <Icono tipo="rule" />
-              <span>Separador</span>
             </ToolbarButton>
             <p className="editor-toolbar__help">
               El nombre del capítulo se imprime solo, con el estilo de título de la maqueta: no hace

@@ -1,6 +1,8 @@
 export {
   MM_TO_POINTS,
   buildPdf,
+  type PdfColor,
+  type PdfFill,
   type PdfDocument,
   type PdfFont,
   type PdfFontFamily,

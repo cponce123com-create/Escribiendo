@@ -183,3 +183,14 @@
   height: 0;
   pointer-events: none;
 }
+
+/* Invitación a escribir: solo con el capítulo completamente vacío. */
+.manuscript-editor:not(.manuscript-editor--readonly)
+  .ProseMirror
+  > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: "Empieza a escribir aquí…";
+  float: left;
+  height: 0;
+  color: var(--ink-muted);
+  pointer-events: none;
+}

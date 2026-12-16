@@ -49,6 +49,7 @@ vi.mock("@/lib/auth/session", () => ({
 }));
 vi.mock("@/lib/books/queries", () => ({
   getBook: vi.fn().mockImplementation(async () => fixture.book),
+  getLastEditedSectionId: vi.fn().mockResolvedValue("chapter"),
   getSectionTree: vi.fn().mockImplementation(async () => fixture.tree),
 }));
 vi.mock("@/lib/books/covers", () => ({ coverObjectPosition: () => "50% 50%" }));
@@ -70,6 +71,7 @@ it("renders one metadata action, a cover placeholder, a writing action and actua
   expect(html.match(/Editar metadatos/g)).toHaveLength(1);
   expect(html).toContain("Agregar portada");
   expect(html).toContain("Continuar escribiendo");
+  expect(html).toContain('href="/books/book/sections/chapter"');
   expect(html).toContain('aria-label="Etapas del libro"');
   expect(html).toContain('href="/books/book/export"');
   expect(html).toContain("Siguiente: editar y revisar");

@@ -701,7 +701,7 @@ export function paginate(
         diagnostics.push({
           code: "CHAPTER_NOT_ON_RECTO",
           severity: "info",
-          message: "Se ha insertado una página en blanco para que el capítulo abra a la derecha.",
+          message: "Se ha insertado una página en blanco para que la sección abra a la derecha.",
           page: pageIndex,
           sectionId: block.sectionId,
         });

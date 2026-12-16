@@ -457,3 +457,52 @@
     display: none;
   }
 }
+.studio-next-chapter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 8px);
+  min-height: 36px;
+  margin: 4px 4px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.studio-next-chapter:hover {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-raised));
+}
+.studio-next-chapter svg {
+  width: 14px;
+  height: 14px;
+}
+.studio-chapter-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.studio-chapter-pager a {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.studio-chapter-pager .studio-next-chapter {
+  width: auto;
+  margin: 0 0 0 auto;
+  padding: 0 14px;
+}
+.studio-chapter-pager form {
+  margin-left: auto;
+}
+.editorial-studio .editor-toolbar__button > span {
+  font-size: 13px;
+}

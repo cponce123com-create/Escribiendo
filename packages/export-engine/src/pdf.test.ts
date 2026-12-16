@@ -92,12 +92,14 @@ describe("buildPdf", () => {
     expect(text).toContain("/Type /Catalog");
   });
 
-  it("incluye las fuentes estándar sin incrustar", () => {
+  it("declara solo las fuentes estándar que usa el texto", () => {
     const text = asText(buildPdf(DOCUMENT));
 
     expect(text).toContain("/BaseFont /Times-Roman");
     expect(text).toContain("/BaseFont /Times-Bold");
-    expect(text).toContain("/BaseFont /Times-Italic");
+    // Una fuente sin incrustar que nadie usa basta para que la imprenta
+    // rechace el archivo.
+    expect(text).not.toContain("/BaseFont /Times-Italic");
   });
 
   it("escribe el texto de cada página", () => {
@@ -219,8 +221,13 @@ describe("buildPdf", () => {
     expect(text).toContain("/PageMode /UseOutlines");
     // Los títulos se escriben en UTF-16 para no depender de WinAnsi.
     expect(text).toContain("/Title <FEFF");
-    expect(text).toContain("/Dest [8 0 R /Fit]");
-    expect(text).toContain("/Next 14 0 R");
+    // Cada marcador apunta a su página, y el primero enlaza con el segundo.
+    const pages = [...text.matchAll(/(\d+) 0 obj\s*<< \/Type \/Page \//gu)].map((m) => m[1]);
+    const items = [...text.matchAll(/(\d+) 0 obj\s*<< \/Title <[0-9A-F]+> \/Parent/gu)].map(
+      (m) => m[1],
+    );
+    expect([...text.matchAll(/\/Dest \[(\d+) 0 R \/Fit\]/gu)].map((m) => m[1])).toEqual(pages);
+    expect(text).toContain(`/Next ${items[1]} 0 R`);
   });
 
   it("aplica el espaciado entre caracteres y lo reinicia en cada tramo", () => {

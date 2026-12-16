@@ -122,6 +122,7 @@ export async function requestExportAction(
       format.data,
       undefined,
       formValue(formData, "newCopy") === "1",
+      formValue(formData, "printMarks") === "1",
     );
   } catch (error) {
     logger.error("export.request_error", {

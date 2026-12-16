@@ -224,6 +224,29 @@ export async function getBook(session: SessionContext, bookId: string): Promise<
 }
 
 /** Árbol de secciones de un libro. */
+/** Última sección del cuerpo en la que se guardó texto. */
+export async function getLastEditedSectionId(
+  session: SessionContext,
+  bookId: string,
+): Promise<string | null> {
+  const revision = await prisma.sectionRevision.findFirst({
+    where: {
+      section: {
+        bookId,
+        deletedAt: null,
+        type: {
+          in: ["CHAPTER", "SUBCHAPTER", "PROLOGUE", "INTERLUDE", "EPILOGUE", "INTRODUCTION"],
+        },
+        book: { workspaceId: session.workspace.id, deletedAt: null },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { sectionId: true },
+  });
+
+  return revision?.sectionId ?? null;
+}
+
 export async function getSectionTree(
   session: SessionContext,
   bookId: string,

@@ -393,6 +393,7 @@ test.describe("Exportación", () => {
       .click();
 
     await page.getByLabel("Formato de salida").selectOption({ label: "PDF de imprenta" });
+    await page.getByLabel(/marcas de corte/u).check();
     await page
       .getByRole("listitem")
       .filter({ hasText: "PDF de imprenta" })

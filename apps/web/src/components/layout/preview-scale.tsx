@@ -266,7 +266,7 @@ export function PreviewScale({
             name="page"
             required
             type="number"
-            className="w-20 rounded-md border border-line bg-transparent p-2"
+            className="w-20 rounded-md border border-line bg-transparent p-2 max-sm:w-12"
             min={1}
             max={count}
             defaultValue={start + 1}

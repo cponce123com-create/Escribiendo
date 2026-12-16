@@ -246,6 +246,15 @@ export function pageFolioBySection(pages: readonly LaidOutPage[]): Map<string, n
  * Devuelve `null` cuando el libro no pertenece al espacio de trabajo: la
  * composición no debe inventar materias para un libro ajeno.
  */
+/** Páginas sin folio impreso: el índice no puede remitir a ellas. */
+const NOT_IN_TOC = new Set([
+  "TABLE_OF_CONTENTS",
+  "COPYRIGHT",
+  "HALF_TITLE",
+  "TITLE_PAGE",
+  "DEDICATION",
+]);
+
 async function readBookMatter(
   session: SessionContext,
   bookId: string,
@@ -463,8 +472,7 @@ async function readBookMatter(
     title: section.title,
     level: tocLevel(section.type),
     group: tocGroup(section.type),
-    showInToc:
-      section.showInToc && section.type !== "TABLE_OF_CONTENTS" && section.type !== "COPYRIGHT",
+    showInToc: section.showInToc && !NOT_IN_TOC.has(section.type),
     includeInExport: section.includeInExport,
     enabled: true,
   }));

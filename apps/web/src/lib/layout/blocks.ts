@@ -136,6 +136,19 @@ const PRELIMINARY_SECTION_TYPES = new Set([
   "EPIGRAPH",
   "TABLE_OF_CONTENTS",
 ]);
+/**
+ * Páginas que se cuentan pero no imprimen su número.
+ *
+ * Es la convención del libro impreso: portadas, créditos, dedicatoria y
+ * epígrafe van sin folio. El índice y los textos preliminares sí lo llevan.
+ */
+const UNNUMBERED_SECTION_TYPES = new Set([
+  "HALF_TITLE",
+  "TITLE_PAGE",
+  "COPYRIGHT",
+  "DEDICATION",
+  "EPIGRAPH",
+]);
 const OWN_PAGE_SECTION_TYPES = new Set([
   ...PRELIMINARY_SECTION_TYPES,
   "FOREWORD",
@@ -540,16 +553,31 @@ export function bookToBlocks(
           ),
         }
       : indexMatter;
-  const legal = frontMatter.filter((m) => m !== indexMatter);
+  const legal = frontMatter
+    .filter((m) => m !== indexMatter)
+    .map((m) => ({ ...m, blocks: m.blocks.map((block) => ({ ...block, hideFolio: true })) }));
   let placedLegal = false,
     placedToc = false;
   const insertFront = (matter: readonly MatterLayout[]) => {
     for (const item of matter) appendMatter(blocks, item);
   };
 
+  let inBody = false;
+
   for (const [sectionIndex, section] of sections.entries()) {
     const before = blocks.length;
-    if (!placedLegal && !(sectionIndex === 0 && section.type === "TITLE_PAGE")) {
+    const sectionType = section.type.toUpperCase();
+    const hidesFolio =
+      UNNUMBERED_SECTION_TYPES.has(sectionType) && !(sectionType === "EPIGRAPH" && inBody);
+    // La dedicatoria va en página derecha; el resto, solo si el autor lo pide.
+    const opensRecto = section.startOnOddPage || (sectionType === "DEDICATION" && !inBody);
+
+    inBody ||= section.isChapter;
+    // Los créditos van al dorso de la primera portada, nunca delante.
+    if (
+      !placedLegal &&
+      !(sectionIndex === 0 && (sectionType === "TITLE_PAGE" || sectionType === "HALF_TITLE"))
+    ) {
       insertFront(legal);
       placedLegal = true;
     }
@@ -633,6 +661,7 @@ export function bookToBlocks(
           : {}),
         startsChapter: opensChapter,
         breaksBefore: followsMatter || section.pageBreakBefore === true,
+        ...(opensRecto ? { openRecto: true } : {}),
       });
     }
 
@@ -665,7 +694,8 @@ export function bookToBlocks(
               ...(sectionDropCapLines ? { dropCapLines: sectionDropCapLines } : {}),
             }
           : {}),
-        ...(section.type === "TITLE_PAGE" && sectionIndex === 0 && index === 0
+        ...((section.type === "TITLE_PAGE" && sectionIndex === 0 && index === 0) ||
+        (opensRecto && !titleBlock && index === 0)
           ? { openRecto: true }
           : {}),
         startsChapter: !titleBlock && opensChapter && index === 0,
@@ -674,7 +704,7 @@ export function bookToBlocks(
         // no sea un capítulo.
         breaksBefore:
           !titleBlock && index === 0 && (followsMatter || section.pageBreakBefore === true),
-        ...(section.type === "TITLE_PAGE" && sectionIndex === 0 ? { hideFolio: true } : {}),
+        ...(hidesFolio ? { hideFolio: true } : {}),
         ...(cover &&
         block.kind === "image" &&
         block.image?.alt === "Logotipo editorial" &&

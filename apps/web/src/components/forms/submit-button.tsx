@@ -7,6 +7,9 @@ interface SubmitButtonProps {
   pendingLabel: string;
   className?: string;
   disabled?: boolean;
+  /** Campo que identifica el botón pulsado cuando el formulario tiene varios. */
+  name?: string;
+  value?: string;
 }
 
 export function SubmitButton({
@@ -14,12 +17,16 @@ export function SubmitButton({
   pendingLabel,
   className = "btn btn-primary",
   disabled = false,
+  name,
+  value,
 }: SubmitButtonProps) {
   const { pending } = useFormStatus();
 
   return (
     <button
       type="submit"
+      name={name}
+      value={value}
       className={className}
       disabled={disabled || pending}
       aria-disabled={disabled || pending}

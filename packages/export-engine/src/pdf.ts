@@ -66,6 +66,22 @@ export interface PdfRun {
   strike?: boolean;
   /** Desplazamiento vertical de la línea base, en puntos (superíndices). */
   risePt?: number;
+  /** Color del texto; por defecto, negro. */
+  color?: PdfColor;
+  /** Giro de un cuarto de vuelta a la derecha: el texto se lee de arriba abajo. */
+  sideways?: boolean;
+}
+
+/** Color RGB, con cada canal entre 0 y 1. */
+export type PdfColor = readonly [number, number, number];
+
+/** Rectángulo de color plano, en milímetros desde la caja acabada. */
+export interface PdfFill {
+  xMm: number;
+  topMm: number;
+  widthMm: number;
+  heightMm: number;
+  color: PdfColor;
 }
 
 export interface PdfImage {
@@ -82,6 +98,8 @@ export interface PdfImage {
   /** Texto alternativo, para el marcador y la accesibilidad. */
   alt?: string;
   src?: string;
+  /** Ventana visible: lo que sobresale se recorta. */
+  clip?: { xMm: number; topMm: number; widthMm: number; heightMm: number };
 }
 
 /** Línea vectorial de una página, en milímetros desde la caja acabada. */
@@ -106,9 +124,15 @@ export interface PdfPage {
   runs: PdfRun[];
   images?: PdfImage[];
   rules?: PdfRule[];
+  /** Fondos planos; se pintan antes que las imágenes y el texto. */
+  fills?: PdfFill[];
+  /** Fondos planos que van sobre las imágenes (por ejemplo, un código de barras). */
+  overlayFills?: PdfFill[];
+  /** El visor enseña la hoja completa, con su sangrado. */
+  showBleed?: boolean;
   /** Sangrado que se añade a la hoja para la impresión. */
   bleedMm?: number;
-  /** Marcas de corte y de registro. */
+  /** Marcas de corte. */
   cropMarks?: boolean;
 }
 
@@ -422,10 +446,6 @@ export function buildPdf(document: PdfDocument): PdfResult {
   const pagesNumber = alloc();
   const fontNumbers = new Map<PdfFont, number>();
 
-  for (const font of FONT_KEYS) {
-    fontNumbers.set(font, alloc());
-  }
-
   const infoNumber = alloc();
 
   const embeddedFonts = new Map<string, EmbeddedFont>();
@@ -455,6 +475,14 @@ export function buildPdf(document: PdfDocument): PdfResult {
     } catch {
       fuentesOmitidas += 1;
     }
+  }
+
+  // Las fuentes estándar no van incrustadas y las imprentas rechazan los
+  // archivos que las declaran: solo se incluyen si algún texto las necesita.
+  for (const key of neededFonts) {
+    if (embeddedFonts.has(key)) continue;
+    const style = key.slice(key.lastIndexOf(":") + 1) as PdfFont;
+    if (!fontNumbers.has(style)) fontNumbers.set(style, alloc());
   }
 
   const preparedByPage = new Map<number, Map<PdfImage, PreparedImage>>();
@@ -542,8 +570,7 @@ export function buildPdf(document: PdfDocument): PdfResult {
     `<< /Type /Pages /Count ${document.pages.length} /Kids [${kids}] >>`,
   );
 
-  for (const font of FONT_KEYS) {
-    const number = fontNumbers.get(font) ?? 0;
+  for (const [font, number] of fontNumbers) {
     objects[number] = latin1ToBytes(
       `<< /Type /Font /Subtype /Type1 /BaseFont /${FONTS[font]} /Encoding /WinAnsiEncoding >>`,
     );
@@ -593,8 +620,10 @@ export function buildPdf(document: PdfDocument): PdfResult {
     objects[pageNumber] = latin1ToBytes(
       `<< /Type /Page /Parent ${pagesNumber} 0 R ` +
         `/MediaBox [${toPoints(0)} ${toPoints(0)} ${toPoints(mediaWidth)} ${toPoints(mediaHeight)}] ` +
-        `/CropBox [${toPoints(trimX)} ${toPoints(trimY)} ` +
-        `${toPoints(trimX + page.widthMm)} ${toPoints(trimY + page.heightMm)}] ` +
+        (page.showBleed === true
+          ? `/CropBox [${toPoints(0)} ${toPoints(0)} ${toPoints(mediaWidth)} ${toPoints(mediaHeight)}] `
+          : `/CropBox [${toPoints(trimX)} ${toPoints(trimY)} ` +
+            `${toPoints(trimX + page.widthMm)} ${toPoints(trimY + page.heightMm)}] `) +
         `/TrimBox [${toPoints(trimX)} ${toPoints(trimY)} ` +
         `${toPoints(trimX + page.widthMm)} ${toPoints(trimY + page.heightMm)}] ` +
         (bleed > 0
@@ -602,9 +631,9 @@ export function buildPdf(document: PdfDocument): PdfResult {
             `${toPoints(trimX + page.widthMm + bleed)} ${toPoints(trimY + page.heightMm + bleed)}] `
           : "") +
         `/Resources << /Font << ` +
-        FONT_KEYS.map(
-          (font) => `/F${FONT_KEYS.indexOf(font) + 1} ${fontNumbers.get(font) ?? 0} 0 R`,
-        ).join(" ") +
+        [...fontNumbers]
+          .map(([font, number]) => `/F${FONT_KEYS.indexOf(font) + 1} ${number} 0 R`)
+          .join(" ") +
         (embeddedResources ? ` ${embeddedResources}` : "") +
         ` >>${xObjects} >> /Contents ${contentNumber} 0 R >>`,
     );
@@ -765,6 +794,13 @@ function pageContent(
     parts.push(marksContent(page, trimXMm, trimYMm));
   }
 
+  const paintFill = (fill: PdfFill): string =>
+    `q ${colorOperands(fill.color)} rg ${((trimXMm + fill.xMm) * MM_TO_POINTS).toFixed(3)} ` +
+    `${((mediaHeightMm - trimYMm - fill.topMm - fill.heightMm) * MM_TO_POINTS).toFixed(3)} ` +
+    `${(fill.widthMm * MM_TO_POINTS).toFixed(3)} ${(fill.heightMm * MM_TO_POINTS).toFixed(3)} re f Q`;
+
+  parts.push(...(page.fills ?? []).map(paintFill));
+
   for (const rule of page.rules ?? []) {
     const x1 = (trimXMm + rule.x1Mm) * MM_TO_POINTS;
     const y1 = (mediaHeightMm - trimYMm - rule.y1Mm) * MM_TO_POINTS;
@@ -792,8 +828,13 @@ function pageContent(
     const entry = prepared.get(image);
 
     if (entry) {
+      const clip = image.clip
+        ? `${((trimXMm + image.clip.xMm) * MM_TO_POINTS).toFixed(3)} ` +
+          `${((mediaHeightMm - trimYMm - image.clip.topMm - image.clip.heightMm) * MM_TO_POINTS).toFixed(3)} ` +
+          `${(image.clip.widthMm * MM_TO_POINTS).toFixed(3)} ${(image.clip.heightMm * MM_TO_POINTS).toFixed(3)} re W n `
+        : "";
       parts.push(
-        `q ${width.toFixed(3)} 0 0 ${height.toFixed(3)} ${x.toFixed(3)} ${y.toFixed(3)} cm /${entry.name} Do Q`,
+        `q ${clip}${width.toFixed(3)} 0 0 ${height.toFixed(3)} ${x.toFixed(3)} ${y.toFixed(3)} cm /${entry.name} Do Q`,
       );
       continue;
     }
@@ -839,6 +880,8 @@ function pageContent(
     }
   }
 
+  parts.push(...(page.overlayFills ?? []).map(paintFill));
+
   for (const run of page.runs) {
     if (run.text.length === 0) {
       continue;
@@ -852,6 +895,9 @@ function pageContent(
     // siguiente.
     const characterSpacing = `${(run.letterSpacingPt ?? 0).toFixed(3)} Tc `;
     const embedded = embeddedFonts.get(fontKey(run.family, run.font));
+    const matrix = run.sideways ? "0 -1 1 0" : "1 0 0 1";
+
+    if (run.color) parts.push(`${colorOperands(run.color)} rg`);
 
     if (embedded) {
       const preparado = encodeTrueTypeText(embedded.font, run.text);
@@ -872,7 +918,7 @@ function pageContent(
         : "BT";
       parts.push(
         `${ink} /${embedded.resourceName} ${run.sizePt.toFixed(2)} Tf ${characterSpacing}${rise}` +
-          `1 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)} Tm ` +
+          `${matrix} ${x.toFixed(3)} ${y.toFixed(3)} Tm ` +
           `${embeddedTextOperator(embedded, preparado.cids, run.wordSpacing, run.sizePt, run.widthMm !== undefined)} ET${thicken ? " Q" : ""}`,
       );
     } else {
@@ -886,9 +932,11 @@ function pageContent(
       }
 
       parts.push(
-        `BT /F${fontIndex} ${run.sizePt.toFixed(2)} Tf ${characterSpacing}${rise}${spacing}1 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)} Tm (${preparado.text}) Tj ET`,
+        `BT /F${fontIndex} ${run.sizePt.toFixed(2)} Tf ${characterSpacing}${rise}${spacing}${matrix} ${x.toFixed(3)} ${y.toFixed(3)} Tm (${preparado.text}) Tj ET`,
       );
     }
+
+    if (run.color) parts.push("0 g");
 
     // Subrayado y tachado se dibujan como una línea fina sobre el texto. Las
     // fuentes estándar no traen esos trazos, así que se trazan aparte.
@@ -920,11 +968,16 @@ function pageContent(
   return parts.join("\n");
 }
 
-/** Marcas de corte y de registro. */
+function colorOperands(color: PdfColor): string {
+  return color.map((channel) => Math.min(1, Math.max(0, channel)).toFixed(3)).join(" ");
+}
+
+/** Marcas de corte. */
 function marksContent(page: PdfPage, trimXMm: number, trimYMm: number): string {
   const parts: string[] = ["0.5 w", "0 0 0 RG"];
   const length = CROP_MARK_LENGTH_MM;
-  const gap = CROP_MARK_GAP_MM;
+  // Las marcas empiezan fuera del sangrado: dentro, se imprimirían en la tapa.
+  const gap = Math.max(CROP_MARK_GAP_MM, page.bleedMm ?? 0);
 
   const line = (x1: number, y1: number, x2: number, y2: number): void => {
     parts.push(
@@ -949,13 +1002,6 @@ function marksContent(page: PdfPage, trimXMm: number, trimYMm: number): string {
   line(left, top + gap, left, top + gap + length);
   line(right, bottom - gap - length, right, bottom - gap);
   line(right, top + gap, right, top + gap + length);
-
-  // Marcas de registro: la línea de corte completa, muy fina.
-  parts.push("0.25 w");
-  line(left, bottom, right, bottom);
-  line(left, top, right, top);
-  line(left, bottom, left, top);
-  line(right, bottom, right, top);
 
   return parts.join("\n");
 }
