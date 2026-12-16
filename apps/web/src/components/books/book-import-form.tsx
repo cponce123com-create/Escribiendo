@@ -4,6 +4,7 @@ import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { TextField } from "@/components/forms/text-field";
 import { analyzeBookImportAction, importBookAction } from "@/lib/books/import-actions";
+import { SESSION_REQUIRED_MESSAGE } from "@/lib/security/body-guard";
 import { initialLibraryActionState } from "@/lib/books/action-state";
 import {
   IMPORT_SECTION_TYPES,
@@ -50,9 +51,13 @@ export function BookImportForm({ ocr = null }: { ocr?: "spa" | "eng" | null }) {
           setChoices([]);
           setError(result.message ?? "No se pudo analizar el archivo.");
         }
-      } catch {
+      } catch (error) {
         setPreview(null);
-        setError("No se pudo analizar el archivo. Vuelve a intentarlo.");
+        setError(
+          error instanceof Error && error.message === SESSION_REQUIRED_MESSAGE
+            ? SESSION_REQUIRED_MESSAGE
+            : "No se pudo analizar el archivo. Vuelve a intentarlo.",
+        );
       }
     });
   }

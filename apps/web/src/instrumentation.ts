@@ -59,4 +59,7 @@ export async function register(): Promise<void> {
   getServerEnv(); // Valida las claves obligatorias antes de aceptar solicitudes.
   const { assertSingleProcessInProduction } = await import("@/lib/security/rate-limit");
   assertSingleProcessInProduction(process.env.WEB_CONCURRENCY);
+  // `server.mjs` la usa para aceptar o no un envío grande antes de leerlo.
+  const { hasActiveSession } = await import("@/lib/auth/session-cookie");
+  Object.assign(globalThis, { __escribiendoHasActiveSession: hasActiveSession });
 }

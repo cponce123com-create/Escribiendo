@@ -65,6 +65,22 @@ Si la aplicación se expone sin un proxy de confianza que las sanee, un cliente
 podría falsificarlas para eludir el límite por IP. El bloqueo persistente por
 cuenta sigue aplicando.
 
+### Tamaño de las peticiones
+
+Next guarda el cuerpo completo en memoria antes de ejecutar `proxy.ts` o una
+Server Action. `apps/web/server.mjs` comprueba el tamaño antes, con las
+cabeceras (`lib/security/body-guard.ts`):
+
+| Quién                          | Máximo |
+| ------------------------------ | -----: |
+| Sin sesión                     |  64 KB |
+| Con sesión                     |   8 MB |
+| Con sesión, en `/books/import` |  16 MB |
+
+La cookie no basta: por encima de 64 KB se busca la sesión en la base de datos.
+Si el envío no declara su tamaño, se corta al superar el límite. El servidor
+debe arrancar con `pnpm start`; `next start` no aplica este control.
+
 ### Enumeración de cuentas
 
 - El login devuelve el mismo mensaje para correo inexistente, contraseña

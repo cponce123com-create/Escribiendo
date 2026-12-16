@@ -63,6 +63,7 @@ import {
   currentSearchHighlight,
   rememberSearchHighlight,
 } from "@/components/editor/search-highlight-state";
+import { SESSION_REQUIRED_MESSAGE } from "@/lib/security/body-guard";
 import { StudioIcon } from "./studio-icon";
 
 import { readingMinutes, textMatches } from "@/lib/books/studio";
@@ -757,8 +758,15 @@ function MountedSectionEditor({
           // que llega con ese refresco está anotada como propia y no
           // reconstruye el editor.
         }
-      } catch {
+      } catch (error) {
         if (peticion !== requestRef.current) {
+          return;
+        }
+
+        // El servidor respondió, pero la sesión ya no vale: reintentar no sirve.
+        // El texto sigue en el borrador de este equipo.
+        if (error instanceof Error && error.message === SESSION_REQUIRED_MESSAGE) {
+          dispatch({ type: "sync-error", message: SESSION_REQUIRED_MESSAGE });
           return;
         }
 

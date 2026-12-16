@@ -400,9 +400,45 @@ No existe envío de correo. El enlace debe entregarse por un canal privado.
 
 ## Copias de seguridad
 
-Neon Free ofrece su propia retención; confirma el periodo vigente en el panel.
-Además, antes de cambios importantes, exporta una copia lógica desde un equipo
-de confianza:
+`.github/workflows/copia-seguridad.yml` hace una copia cada día a las 03:41 de
+Perú. La cifra con AES-256, la descifra, la restaura en una base vacía y
+compara las filas de cada tabla. Si algo no cuadra, la ejecución falla y GitHub
+avisa por correo. Las copias se conservan 90 días.
+
+**No incluye las imágenes**, que están en Cloudinary: la base solo guarda sus
+direcciones.
+
+### Puesta en marcha
+
+En GitHub, **Settings → Secrets and variables → Actions**:
+
+1. Secret `DIRECT_URL`: la conexión directa de Neon, la misma que usa Render.
+2. Secret `COPIA_CLAVE`: una clave aleatoria de 32 caracteres o más. Guárdala
+   también **fuera de GitHub**, en un gestor de contraseñas: GitHub no la vuelve
+   a mostrar y sin ella ninguna copia se puede abrir.
+3. Con el repositorio público, cualquiera con cuenta de GitHub puede descargar
+   los archivos cifrados. Haz privado el repositorio o, si lo aceptas, crea la
+   **variable** `COPIA_EN_REPO_PUBLICO` con el valor `si`.
+
+Después, en **Actions → Copia de seguridad diaria → Run workflow**, lanza la
+primera y comprueba que termina en verde.
+
+### Recuperar una copia
+
+Descarga `copia-seguridad` desde la ejecución del día elegido, descomprime el
+ZIP y restaura en una base **nueva y vacía** de Neon, nunca sobre la actual:
+
+```bash
+gpg --decrypt --output copia.dump escribiendo-2026-12-16.dump.gpg
+pg_restore --clean --if-exists --no-owner --no-acl --dbname="$URL_BASE_NUEVA" copia.dump
+```
+
+Comprueba los libros y cambia entonces `DATABASE_URL` y `DIRECT_URL` en Render.
+
+### Copia manual
+
+Neon ofrece además su propia retención; confirma el periodo vigente en el panel.
+Antes de cambios importantes, exporta una copia desde un equipo de confianza:
 
 ```bash
 pg_dump "$DIRECT_URL" --format=custom --no-owner --no-acl --file=escribiendo-$(date +%Y%m%d).dump

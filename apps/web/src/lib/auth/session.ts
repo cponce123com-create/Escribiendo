@@ -8,10 +8,8 @@ import { esEsquemaDesactualizado } from "@escribiendo/database";
 import { isAppError, ConfigurationError } from "@/lib/errors";
 import { getRequestContext, type RequestContext } from "@/lib/security/request-context";
 import { getServerEnv, getSessionTtlMs, isProduction } from "@/lib/env";
+import { sessionCookieName } from "./session-cookie";
 import { generateToken, hashToken } from "./tokens";
-
-const SESSION_COOKIE_PRODUCTION = "__Host-escribiendo_session";
-const SESSION_COOKIE_DEVELOPMENT = "escribiendo_session";
 
 export interface AuthenticatedUser {
   id: string;
@@ -33,10 +31,6 @@ export interface SessionContext {
   workspace: ActiveWorkspace;
   /** Todos los estudios a los que pertenece la persona. */
   workspaces: ActiveWorkspace[];
-}
-
-function sessionCookieName(): string {
-  return isProduction() ? SESSION_COOKIE_PRODUCTION : SESSION_COOKIE_DEVELOPMENT;
 }
 
 function sessionCookieOptions() {
