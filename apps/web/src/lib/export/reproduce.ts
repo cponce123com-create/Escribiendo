@@ -75,6 +75,7 @@ export async function resolveExportJobInput(
     bookTitle: title,
     dropCaps: snapshot?.dropCaps ?? false,
     dropCapLines: snapshot?.dropCapLines ?? 3,
+    printMarks: snapshot?.printMarks ?? false,
     cover: cover ? { src: cover.url, alt: `Portada de ${title}`, crop: cover.crop } : undefined,
     createdAt: job.createdAt,
   };

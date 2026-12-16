@@ -56,6 +56,7 @@ import {
   ManuscriptSearchHighlights,
   manuscriptSearchPluginKey,
 } from "@/components/editor/manuscript-search-highlights";
+import { SpanishTypography } from "@/components/editor/spanish-typography";
 import { EditorialImage } from "@/components/editor/editorial-image";
 import {
   currentSearchHighlight,
@@ -270,6 +271,7 @@ export function SectionEditor({
         // debe sacar al autor de la página.
         link: { openOnClick: false },
       }),
+      SpanishTypography,
       EditorialImage,
       EditorialCrossReference,
       EditorialFootnote,

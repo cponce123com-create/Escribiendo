@@ -850,11 +850,51 @@ describe("páginas propias de los preliminares", () => {
 
     expect(pages.map((page) => [...new Set(page.blocks.map((block) => block.sectionId))])).toEqual([
       ["portadilla"],
+      // Reverso en blanco: la dedicatoria abre en página derecha.
+      [],
       ["dedicatoria"],
       ["libre"],
       ["capitulo"],
       ["gracias"],
     ]);
+  });
+
+  it("no imprime el número en portadilla, dedicatoria y epígrafe inicial", () => {
+    const hidden = (type: string) =>
+      bookToBlocks([pieza("pieza", type, "Texto.")]).some((block) => block.hideFolio);
+
+    for (const type of ["HALF_TITLE", "TITLE_PAGE", "DEDICATION", "EPIGRAPH", "COPYRIGHT"])
+      expect(hidden(type), type).toBe(true);
+    for (const type of ["PROLOGUE", "CHAPTER", "ACKNOWLEDGMENTS"])
+      expect(hidden(type), type).toBe(false);
+  });
+
+  it("abre en página impar la sección que lo pide, tenga o no título visible", () => {
+    for (const type of ["ACKNOWLEDGMENTS", "CUSTOM"]) {
+      const [first, ...rest] = bookToBlocks([
+        { ...pieza("pieza", type, "Texto."), startOnOddPage: true },
+      ]);
+      expect(first?.openRecto, type).toBe(true);
+      expect(rest.every((block) => !block.openRecto)).toBe(true);
+    }
+  });
+
+  it("pone los créditos al dorso de la portadilla que abre el libro", () => {
+    const blocks = bookToBlocks(
+      [pieza("portadilla", "HALF_TITLE", "Título"), pieza("dedicatoria", "DEDICATION", "A ti.")],
+      {
+        frontMatter: [
+          { id: "matter-copyright", blocks: [{ id: "legal", kind: "body", text: "©" }] },
+        ],
+      },
+    );
+
+    expect(blocks.map((block) => block.sectionId ?? block.id)).toEqual([
+      "portadilla",
+      "legal",
+      "dedicatoria",
+    ]);
+    expect(blocks[1]?.hideFolio).toBe(true);
   });
 
   it("deja el epígrafe del cuerpo junto a su capítulo si el autor no pide salto", () => {

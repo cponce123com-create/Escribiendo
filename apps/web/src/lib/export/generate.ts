@@ -124,6 +124,8 @@ export interface GenerateInput {
   matter?: BookMatter | null;
   /** Fecha de creación del documento; fija el resultado para que sea reproducible. */
   createdAt: Date;
+  /** El PDF de imprenta lleva sangrado y marcas de corte. */
+  printMarks?: boolean;
   /** Términos del glosario, para el tooltip de las marcas en HTML y EPUB. */
   glossary?: readonly { term: string; definition: string }[];
 }
@@ -142,6 +144,9 @@ const FORMAT_INFO: Record<ExportFormat, { extension: string; mimeType: string }>
   TXT: { extension: "txt", mimeType: "text/plain; charset=utf-8" },
 };
 
+/** Sangrado mínimo cuando se piden marcas de corte. */
+const PRINT_BLEED_MM = 3;
+
 /** Nombre de archivo seguro a partir del título. */
 export function fileNameFor(title: string, format: ExportFormat): string {
   const base = title
@@ -156,7 +161,12 @@ export function fileNameFor(title: string, format: ExportFormat): string {
 }
 
 /** Genera el archivo en el formato pedido. */
-export async function generateFile(input: GenerateInput): Promise<GeneratedFile> {
+export async function generateFile(request: GenerateInput): Promise<GeneratedFile> {
+  // El interior de imprenta va sin portada: se imprime aparte, en otro papel.
+  // Si contara como primera página, al retirarla quedarían invertidos los
+  // márgenes de encuadernación de todo el libro.
+  const input: GenerateInput =
+    request.format === "PDF_PRINT" ? { ...request, cover: undefined } : request;
   // Una página legal habilitada pero inválida no puede omitirse en silencio:
   // se detiene la exportación y el editor ve qué campo corregir.
   assertLegalReady(input.matter ?? null);
@@ -369,7 +379,17 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
       input.runningHeadTemplate,
       input.bookTitle ?? input.title,
     );
-    const pdfPages = pdfComposition.pdfPages;
+    // Las plataformas de impresión bajo demanda piden la hoja a su tamaño
+    // final; las marcas y el sangrado se añaden solo cuando se solicitan.
+    const marks = input.format === "PDF_PRINT" && input.printMarks === true;
+    const pdfPages =
+      input.format === "PDF_PRINT"
+        ? pdfComposition.pdfPages.map((page) => ({
+            ...page,
+            bleedMm: marks ? Math.max(PRINT_BLEED_MM, page.bleedMm ?? 0) : 0,
+            cropMarks: marks,
+          }))
+        : pdfComposition.pdfPages;
 
     const cover = input.cover;
     const coverAsset = cover?.src ? loadedImages.assets.get(cover.src) : undefined;
@@ -418,10 +438,7 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
       createdAt: input.createdAt,
       language: "es",
       ...(outline.length > 0 ? { outline } : {}),
-      pages:
-        input.format === "PDF_PRINT"
-          ? pdfPages.map((page) => ({ ...page, cropMarks: true }))
-          : pdfPages,
+      pages: pdfPages,
       ...(pdfFonts
         ? {
             fonts: pdfFonts.programs,

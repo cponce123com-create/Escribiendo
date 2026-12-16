@@ -177,3 +177,14 @@ export async function loadExportImages(input: {
 
   return { assets, omitted };
 }
+
+const EMBEDDED_JPEG_PREFIX = "data:image/jpeg;base64,";
+
+/** Prepara la portada, venga de Cloudinary o incrustada por una importación. */
+export async function loadCoverAsset(src: string): Promise<ExportImageAsset | null> {
+  const bytes = src.startsWith(EMBEDDED_JPEG_PREFIX)
+    ? new Uint8Array(Buffer.from(src.slice(EMBEDDED_JPEG_PREFIX.length), "base64"))
+    : await fetchImageBytes(src);
+
+  return bytes ? prepareImageAsset(bytes, "pdf") : null;
+}

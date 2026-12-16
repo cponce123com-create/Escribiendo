@@ -24,6 +24,11 @@ export function BookForm({ mode, bookId, initialValues }: BookFormProps) {
   const action = mode === "create" ? createBookAction : updateBookAction;
   const [state, formAction] = useActionState(action, initialLibraryActionState);
 
+  // Un error en un campo plegado tiene que verse.
+  const hasDetailErrors = Object.keys(state.fieldErrors ?? {}).some(
+    (field) => field !== "title" && field !== "authorName",
+  );
+
   return (
     <form action={formAction} className="space-y-6">
       <FormMessage state={state} />
@@ -39,88 +44,110 @@ export function BookForm({ mode, bookId, initialValues }: BookFormProps) {
       />
 
       <TextField
-        name="subtitle"
-        label="Subtítulo"
-        placeholder="Un subtítulo quesitúa la obra"
-        defaultValue={initialValues?.subtitle ?? ""}
-        required={false}
-        error={state.fieldErrors?.subtitle}
+        name="authorName"
+        label="Autoría"
+        placeholder="Nombre tal como se firma"
+        defaultValue={initialValues?.authorName ?? ""}
+        error={state.fieldErrors?.authorName}
       />
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          name="authorName"
-          label="Autoría"
-          placeholder="Nombre tal como se firma"
-          defaultValue={initialValues?.authorName ?? ""}
-          error={state.fieldErrors?.authorName}
-        />
+      <details open={mode === "edit" || hasDetailErrors} className="space-y-6">
+        <summary className="cursor-pointer text-sm font-medium text-ink">
+          Más datos del libro <span className="font-normal text-ink-muted">(opcional)</span>
+        </summary>
+        <div className="space-y-6 pt-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField
+              name="subtitle"
+              label="Subtítulo"
+              placeholder="Un subtítulo que sitúa la obra"
+              defaultValue={initialValues?.subtitle ?? ""}
+              required={false}
+              error={state.fieldErrors?.subtitle}
+            />
 
-        <TextField
-          name="penName"
-          label="Nombre de pluma"
-          placeholder="Si se publica bajo otro nombre"
-          defaultValue={initialValues?.penName ?? ""}
-          required={false}
-          error={state.fieldErrors?.penName}
-        />
-      </div>
+            <TextField
+              name="penName"
+              label="Nombre de pluma"
+              placeholder="Si se publica bajo otro nombre"
+              defaultValue={initialValues?.penName ?? ""}
+              required={false}
+              error={state.fieldErrors?.penName}
+            />
+          </div>
 
-      <div className="grid gap-5 sm:grid-cols-3">
-        <TextField
-          name="genre"
-          label="Género"
-          placeholder="Narrativa, ensayo…"
-          defaultValue={initialValues?.genre ?? ""}
-          required={false}
-          error={state.fieldErrors?.genre}
-        />
+          <div className="grid gap-5 sm:grid-cols-3">
+            <TextField
+              name="genre"
+              label="Género"
+              placeholder="Narrativa, ensayo…"
+              defaultValue={initialValues?.genre ?? ""}
+              required={false}
+              error={state.fieldErrors?.genre}
+            />
 
-        <TextField
-          name="language"
-          label="Idioma"
-          type="text"
-          defaultValue={initialValues?.language ?? "es"}
-          hint="Código ISO, por ejemplo «es»."
-          error={state.fieldErrors?.language}
-        />
+            <TextField
+              name="language"
+              label="Idioma"
+              type="text"
+              defaultValue={initialValues?.language ?? "es"}
+              hint="Código ISO, por ejemplo «es»."
+              error={state.fieldErrors?.language}
+            />
 
-        <TextField
-          name="targetWordCount"
-          label="Objetivo de palabras"
-          type="number"
-          placeholder="80000"
-          defaultValue={initialValues?.targetWordCount?.toString() ?? ""}
-          required={false}
-          hint="Opcional. Habilita el cálculo de progreso."
-          error={state.fieldErrors?.targetWordCount}
-        />
-      </div>
+            <TextField
+              name="targetWordCount"
+              label="Objetivo de palabras"
+              type="number"
+              placeholder="80000"
+              defaultValue={initialValues?.targetWordCount?.toString() ?? ""}
+              required={false}
+              hint="Opcional. Habilita el cálculo de progreso."
+              error={state.fieldErrors?.targetWordCount}
+            />
+          </div>
 
-      <div>
-        <label className="field-label" htmlFor="field-description">
-          Sinopsis
-        </label>
-        <textarea
-          id="field-description"
-          name="description"
-          className="field-input min-h-32"
-          placeholder="Una sinopsis breve para la ficha del libro."
-          defaultValue={initialValues?.description ?? ""}
-          aria-describedby="field-description-hint"
-        />
-        <p className="field-hint" id="field-description-hint">
-          Se muestra en la ficha del libro. No es el texto de la cubierta.
-        </p>
-        {state.fieldErrors?.description ? (
-          <p className="field-error">{state.fieldErrors.description}</p>
-        ) : null}
-      </div>
+          <div>
+            <label className="field-label" htmlFor="field-description">
+              Sinopsis
+            </label>
+            <textarea
+              id="field-description"
+              name="description"
+              className="field-input min-h-32"
+              placeholder="Una sinopsis breve para la ficha del libro."
+              defaultValue={initialValues?.description ?? ""}
+              aria-describedby="field-description-hint"
+            />
+            <p className="field-hint" id="field-description-hint">
+              Se muestra en la ficha y sirve de base para la contraportada.
+            </p>
+            {state.fieldErrors?.description ? (
+              <p className="field-error">{state.fieldErrors.description}</p>
+            ) : null}
+          </div>
+        </div>
+      </details>
 
-      <SubmitButton
-        label={mode === "create" ? "Crear libro" : "Guardar cambios"}
-        pendingLabel={mode === "create" ? "Creando…" : "Guardando…"}
-      />
+      {mode === "create" ? (
+        <div className="flex flex-wrap gap-3">
+          <SubmitButton
+            label="Crear y empezar a escribir"
+            pendingLabel="Creando…"
+            name="start"
+            value="write"
+          />
+          <SubmitButton
+            label="Crear libro"
+            pendingLabel="Creando…"
+            className="btn btn-secondary"
+            name="start"
+            value="book"
+          />
+        </div>
+      ) : (
+        <SubmitButton label="Guardar cambios" pendingLabel="Guardando…" />
+      )}
     </form>
   );
 }

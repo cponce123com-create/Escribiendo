@@ -18,6 +18,7 @@ import {
 } from "@/lib/editorial/simple-parts";
 import { sectionGroup, groupSections } from "@/lib/books/studio";
 import { Dialog } from "@/components/forms/dialog";
+import { NextChapterButton } from "./next-chapter-button";
 import { NewSectionForm } from "./new-section-form";
 import { StudioIcon } from "./studio-icon";
 
@@ -424,6 +425,9 @@ export function ManuscriptSidebar({
                   renderNodes(group.nodes, 0)
                 ) : group.label === "Cuerpo de la obra" ? (
                   <p className="studio-group-empty">Sin secciones</p>
+                ) : null}
+                {group.label === "Cuerpo de la obra" && canCreate ? (
+                  <NextChapterButton bookId={bookId} className="studio-next-chapter" />
                 ) : null}
                 {group.label === "Preliminares" && (
                   <ul className="studio-section-list">{placeholders()}</ul>

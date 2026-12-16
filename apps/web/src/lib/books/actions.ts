@@ -4,6 +4,7 @@ import { remainingAutosaveDelay } from "@/lib/editor/autosave";
 import { compareEditorialSections } from "./reading-order";
 import { withSerializableRetry } from "./serializable";
 import { recomputeBookTotals } from "./statistics";
+import { appendChapter } from "./new-chapter";
 import { characterContentHash } from "@/lib/story/character-content";
 import { isDeepStrictEqual } from "node:util";
 
@@ -183,6 +184,8 @@ export async function createBookAction(
   }
 
   let bookId: string;
+  let firstChapterId: string | null = null;
+  const startWriting = formValue(formData, "start") === "write";
 
   try {
     const book = await prisma.book.create({
@@ -207,6 +210,17 @@ export async function createBookAction(
     return errorState("No se ha podido crear el libro. Inténtalo de nuevo.");
   }
 
+  if (startWriting) {
+    try {
+      firstChapterId = (
+        await prisma.$transaction((transaction) => appendChapter(transaction, bookId))
+      ).id;
+    } catch (error) {
+      // El libro ya existe: se abre su ficha, desde donde se puede continuar.
+      logActionError("books.first_chapter_error", context, error);
+    }
+  }
+
   await writeAuditLog(
     {
       action: "BOOK_CREATED",
@@ -220,7 +234,7 @@ export async function createBookAction(
 
   revalidatePath("/books");
 
-  redirect(`/books/${bookId}`);
+  redirect(firstChapterId ? `/books/${bookId}/sections/${firstChapterId}` : `/books/${bookId}`);
 }
 
 export async function updateBookAction(

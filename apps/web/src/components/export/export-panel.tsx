@@ -30,9 +30,9 @@ const FORMATOS: Array<{
   {
     id: "PDF_PRINT",
     label: "PDF de imprenta",
-    description: "Con sangrado y marcas de corte.",
+    description: "El interior del libro, a tamaño final y sin la portada.",
     guarantee:
-      "Misma composición que el PDF digital, más el sangrado y las marcas de corte que pide la imprenta.",
+      "Misma tipografía y cortes de línea que el PDF digital. La portada no se incluye porque se imprime aparte: el interior empieza en página derecha y los números pueden variar respecto al PDF digital.",
   },
   {
     id: "EPUB3",
@@ -78,6 +78,7 @@ const FORMATOS: Array<{
  * caduca a los pocos minutos: si caduca, se vuelve a pedir.
  */
 export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
+  const [marks, setMarks] = useState(false);
   const [format, setFormat] = useState<ExportFormat>(hasLayout ? "PDF_DIGITAL" : "EPUB3");
   const [state, formAction, pending] = useActionState<ExportActionState, FormData>(
     requestExportAction,
@@ -107,6 +108,31 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
           ))}
         </select>
       </label>
+      {format === "PDF_PRINT" ? (
+        <fieldset disabled={pending} className="space-y-2 text-sm">
+          <legend className="field-label">Dónde vas a imprimir</legend>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="print-target"
+              className="mt-1"
+              checked={!marks}
+              onChange={() => setMarks(false)}
+            />
+            <span>Impresión bajo demanda (KDP, IngramSpark): hoja a tamaño final.</span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="print-target"
+              className="mt-1"
+              checked={marks}
+              onChange={() => setMarks(true)}
+            />
+            <span>Imprenta tradicional: con 3 mm de sangrado y marcas de corte.</span>
+          </label>
+        </fieldset>
+      ) : null}
       <p className="text-sm text-ink-soft">
         Puedes{" "}
         <Link href={`/books/${bookId}/layout`} className="underline">
@@ -174,6 +200,7 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
                 <input type="hidden" name="bookId" value={bookId} />
                 <input type="hidden" name="format" value={state.format} />
                 <input type="hidden" name="newCopy" value="1" />
+                {marks ? <input type="hidden" name="printMarks" value="1" /> : null}
                 <SubmitButton
                   label="Generar copia nueva"
                   pendingLabel="Generando…"
@@ -245,6 +272,9 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
                 <form action={formAction}>
                   <input type="hidden" name="bookId" value={bookId} />
                   <input type="hidden" name="format" value={formato.id} />
+                  {marks && formato.id === "PDF_PRINT" ? (
+                    <input type="hidden" name="printMarks" value="1" />
+                  ) : null}
                   <SubmitButton
                     label="Generar"
                     pendingLabel="Generando…"

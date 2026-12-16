@@ -8,7 +8,7 @@ import { BookStatusControl } from "@/components/books/book-status-control";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
-import { getBook, getSectionTree } from "@/lib/books/queries";
+import { getBook, getLastEditedSectionId, getSectionTree } from "@/lib/books/queries";
 import { computeWritingProgress } from "@/lib/books/progress";
 import { flattenSectionTree } from "@/lib/books/section-tree";
 import { coverObjectPosition } from "@/lib/books/covers";
@@ -40,6 +40,13 @@ export default async function BookPage({ params }: BookPageProps) {
 
   const tree = await getSectionTree(session, book.id);
   const sections = flattenSectionTree(tree);
+
+  // Se retoma donde se dejó: lo último editado del cuerpo o, si aún no hay
+  // nada escrito, el primer capítulo. Nunca la portada por ser la primera.
+  const continueId =
+    (await getLastEditedSectionId(session, book.id)) ??
+    sections.find((section) => section.type === "CHAPTER")?.id ??
+    sections[0]?.id;
 
   const chapterCount = sections.filter((section) => section.type === "CHAPTER").length;
   const wordCount = sections.reduce((sum, section) => sum + section.wordCount, 0);
@@ -109,8 +116,8 @@ export default async function BookPage({ params }: BookPageProps) {
           <Link
             className="btn btn-primary"
             href={
-              sections[0]
-                ? `/books/${book.id}/sections/${sections[0].id}`
+              continueId
+                ? `/books/${book.id}/sections/${continueId}`
                 : canCreateSection
                   ? "#new-section-title"
                   : "#structure-title"

@@ -60,6 +60,7 @@ test.describe("Biblioteca", () => {
     await page.goto("/books/new");
 
     await page.getByLabel("Título", { exact: true }).fill(BOOK_TITLE);
+    await page.getByText("Más datos del libro").click();
     await page.getByLabel("Subtítulo").fill("Notas de un taller de escritura");
     await page.getByLabel("Autoría").fill("Ana Torres");
     await page.getByLabel("Género").fill("Ensayo");

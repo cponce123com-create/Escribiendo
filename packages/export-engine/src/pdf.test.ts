@@ -92,12 +92,14 @@ describe("buildPdf", () => {
     expect(text).toContain("/Type /Catalog");
   });
 
-  it("incluye las fuentes estándar sin incrustar", () => {
+  it("declara solo las fuentes estándar que usa el texto", () => {
     const text = asText(buildPdf(DOCUMENT));
 
     expect(text).toContain("/BaseFont /Times-Roman");
     expect(text).toContain("/BaseFont /Times-Bold");
-    expect(text).toContain("/BaseFont /Times-Italic");
+    // Una fuente sin incrustar que nadie usa basta para que la imprenta
+    // rechace el archivo.
+    expect(text).not.toContain("/BaseFont /Times-Italic");
   });
 
   it("escribe el texto de cada página", () => {

@@ -208,3 +208,84 @@ describe("refuerzo del trazo", () => {
     expect(pdfContent(file.bytes).includes(" 2 Tr")).toBe(reinforced);
   });
 });
+
+describe("interior de imprenta", () => {
+  const coverSrc = "https://res.cloudinary.com/demo/image/upload/portada.jpg";
+  async function printed(options: object) {
+    const { getSystemTemplate } = await import("@escribiendo/templates");
+    const { prepareImageAsset } = await import("@escribiendo/export-engine");
+    const { default: sharp } = await import("sharp");
+    const template = getSystemTemplate("novela-auvernia")!;
+    const jpeg = await sharp({
+      create: { width: 60, height: 84, channels: 3, background: "#884444" },
+    })
+      .jpeg()
+      .toBuffer();
+    const file = await generateFile({
+      ...base,
+      format: "PDF_PRINT",
+      matter: null,
+      cover: { src: coverSrc, alt: "Portada" },
+      images: new Map([[coverSrc, (await prepareImageAsset(new Uint8Array(jpeg), "pdf"))!]]),
+      profile: template.page,
+      typography: template.config.typography,
+      runningHeadTemplate: template.config,
+      sections: [
+        {
+          id: "chapter",
+          title: "Capítulo",
+          type: "CHAPTER",
+          version: 1,
+          content: {
+            type: "doc",
+            content: Array.from({ length: 40 }, () => ({
+              type: "paragraph",
+              content: [{ type: "text", text: "Viajamos al sur con la lluvia. ".repeat(12) }],
+            })),
+          },
+          startOnOddPage: false,
+          pageBreakBefore: false,
+          includeInExport: true,
+          showInToc: true,
+          showTitle: true,
+          showSectionType: false,
+          showSectionNumber: false,
+        },
+      ],
+      ...options,
+    });
+    const { pdfContent } = await import("../../../../../packages/export-engine/src/test-utils");
+    return { file, text: pdfContent(file.bytes) };
+  }
+
+  it("va sin portada y con el margen de encuadernación del lado correcto", async () => {
+    const { file, text } = await printed({});
+    const digital = await printed({ format: "PDF_DIGITAL" });
+
+    expect(file.metadata.imagenesIncrustadas).toBe(0);
+    expect(digital.file.metadata.pageCount).toBe(file.metadata.pageCount! + 1);
+
+    // Cada página empieza en su margen: interior (25 mm) a la izquierda en las
+    // impares y exterior (20 mm) en las pares, contando desde la primera hoja.
+    const margins = text
+      .split(/\/Type \/Page \//u)
+      .slice(1)
+      .map((page) =>
+        Math.min(...[...page.matchAll(/1 0 0 1 ([\d.]+) [\d.]+ Tm/gu)].map((m) => Number(m[1]))),
+      )
+      .map((points) => Math.round((points * 25.4) / 72));
+    expect(margins.slice(0, 4)).toEqual([25, 20, 25, 20]);
+  });
+
+  it("sale a tamaño final o con sangrado y marcas, según la imprenta", async () => {
+    const plain = (await printed({})).text;
+    const marked = (await printed({ printMarks: true })).text;
+
+    expect(plain).toContain("/MediaBox [0.000 0.000 425.197 595.276]");
+    expect(plain).not.toContain("/BleedBox");
+    // 150 mm + 2 × (3 de sangrado + 5 de marcas).
+    expect(marked).toContain("/MediaBox [0.000 0.000 470.551 640.630]");
+    expect(marked).toContain("/BleedBox");
+    expect(plain).not.toContain("/Times-Roman");
+  });
+});
