@@ -19,7 +19,12 @@ export class PreviewCache<T> {
       .digest("hex");
     const now = Date.now();
     const hit = this.entries.get(key);
-    if (hit && hit.until > now) return hit.value;
+    if (hit && hit.until > now) {
+      // Priorizar párrafos reutilizados sin prolongar la caducidad.
+      this.entries.delete(key);
+      this.entries.set(key, hit);
+      return hit.value;
+    }
     const value = compute();
     const bytes = Buffer.byteLength(JSON.stringify(value));
     if (bytes > this.limit) return value;

@@ -23,6 +23,7 @@ export const typographyStyleSchema = z
     fontFamily: z.enum(["serif", "sans-serif", "monospace"]).default("serif"),
     fontSizePt: z.number().min(4).max(72).default(11),
     lineHeight: z.number().min(0.9).max(3).default(1.5),
+    chapterSinkPt: z.number().min(0).max(120).optional(),
     spaceBeforePt: z.number().min(0).max(200).default(0),
     spaceAfterPt: z.number().min(0).max(200).default(0),
     alignment: z.enum(["left", "right", "center", "justify"]).default("justify"),

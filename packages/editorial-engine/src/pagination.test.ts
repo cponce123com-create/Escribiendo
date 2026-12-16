@@ -191,6 +191,20 @@ describe("paginate", () => {
     expect(capitular?.lines[2]?.text.length).toBeLessThan(normal?.lines[2]?.text.length ?? 0);
   });
 
+  it("respeta la apertura sin caída aunque el valor general sea mayor", () => {
+    const result = paginate(
+      [
+        bloque("titulo", "Uno", {
+          kind: "chapterTitle",
+          styleOverride: { chapterSinkPt: 0, spaceBeforePt: 12 },
+        }),
+      ],
+      GEOMETRY,
+      TIPOGRAFIA,
+    );
+    expect(result.pages[0]?.blocks[0]?.spaceBeforeMm).toBeCloseTo((12 * 25.4) / 72);
+  });
+
   it("aplica al título de capítulo heading1 más la caída solicitada", () => {
     const result = paginate(
       [bloque("titulo", "Capítulo uno", { kind: "chapterTitle" })],
