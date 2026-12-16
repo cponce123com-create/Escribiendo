@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { PreviewCache } from "./preview-cache";
+import { PreviewCache, previewCache } from "./preview-cache";
 it("reutiliza solo párrafos sin cambios del mismo ámbito y respeta el límite", () => {
   const c = new PreviewCache<number>(100, 2);
   let calls = 0;
@@ -31,4 +31,21 @@ it("conserva el párrafo revisitado al insertar una corrección", () => {
   read("nuevo", 4);
   expect(read("inicio", 5)).toBe(1);
   expect(read("fin", 6)).toBe(6);
+});
+it("reutiliza secciones independientes y conserva la numeración de notas entre pasadas", () => {
+  const refs = { pageMap: new Map<string, number>(), titles: new Map<string, string>() };
+  const scoped = previewCache("prueba").sectionsFor(refs);
+  const compute = vi.fn(() => ({ blocks: [], next: 4 }));
+  scoped(["A", 1], compute);
+  scoped(["B", 4], compute);
+  expect(scoped(["A", 1], compute).next).toBe(4);
+  scoped(["B editada", 4], compute);
+  previewCache("otro").sectionsFor(refs)(["A", 1], compute);
+  expect(compute).toHaveBeenCalledTimes(4);
+  scoped([{ type: "crossReference" }], compute);
+  refs.pageMap.set("a", 7);
+  const revised = previewCache("prueba").sectionsFor(refs);
+  revised(["A", 1], compute);
+  revised([{ type: "crossReference" }], compute);
+  expect(compute).toHaveBeenCalledTimes(6);
 });

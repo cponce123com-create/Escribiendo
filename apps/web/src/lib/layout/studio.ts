@@ -25,11 +25,52 @@ export type ChapterStyle = z.infer<typeof chapterSchema>;
 export const overridesSchema = z
   .record(z.string().uuid(), chapterSchema)
   .refine((v) => Object.keys(v).length <= 500);
+export const controlSchema = z.enum(["standard", "editorial", "strict"]);
+export const controls = {
+  standard: { label: "Estándar", lines: 2 },
+  editorial: { label: "Editorial", lines: 3 },
+  strict: { label: "Estricto", lines: 4 },
+} as const;
+export const readingSchema = z.enum(["template", "dense", "relaxed"]);
+export const readingLabels = {
+  template: "Según la plantilla",
+  dense: "Cormorant Garamond · 11,6 pt",
+  relaxed: "Liberation Serif · 11 pt",
+};
+export function readingStyle(value?: z.infer<typeof readingSchema>) {
+  if (value === "dense")
+    return {
+      fontSizePt: 11.6,
+      lineHeight: 1.12,
+      letterSpacingPt: 0.08,
+      serifStrokeEm: 0.012,
+      serifFace: "garamond" as const,
+    };
+  if (value === "relaxed")
+    return {
+      fontSizePt: 11,
+      lineHeight: 1.5,
+      letterSpacingPt: 0,
+      serifStrokeEm: 0,
+      serifFace: "liberation" as const,
+    };
+  return null;
+}
 export function studioOptions(settings: unknown) {
   const options = z
-    .object({ balanced: z.boolean().optional(), overrides: overridesSchema.optional() })
+    .object({
+      control: controlSchema.optional().catch(undefined),
+      reading: readingSchema.optional().catch(undefined),
+      balanced: z.boolean().optional(),
+      overrides: overridesSchema.optional(),
+    })
     .safeParse(settings).data;
-  return { balanced: options?.balanced ?? false, overrides: options?.overrides ?? {} };
+  return {
+    reading: options?.reading ?? ("template" as const),
+    control: options?.control ?? ("editorial" as const),
+    balanced: options?.balanced ?? true,
+    overrides: options?.overrides ?? {},
+  };
 }
 export const chapterLabels: Record<ChapterStyle, string> = {
   template: "Según la plantilla",
@@ -51,7 +92,7 @@ export function chapterHeading<
     TypographyConfig["heading1"],
     "fontFamily" | "fontSizePt" | "alignment" | "spaceAfterPt"
   >,
->(base: T, style: ChapterStyle) {
+>(base: T, style: ChapterStyle, reading?: z.infer<typeof readingSchema>) {
   if (style === "template") return base;
   if (style === "book16" || style === "book20")
     return {
@@ -61,6 +102,9 @@ export function chapterHeading<
       fontSizePt: style === "book16" ? 16 : 20,
       chapterSinkPt: style === "book16" ? 38 : 0,
       spaceAfterPt: style === "book16" ? 24 : 26,
+      ...(reading === "relaxed" && style === "book20"
+        ? { spaceBeforePt: 0, chapterSinkPt: 36, spaceAfterPt: 24 }
+        : {}),
     };
   if (style === "literary" || style === "minimal") {
     const literary = style === "literary";

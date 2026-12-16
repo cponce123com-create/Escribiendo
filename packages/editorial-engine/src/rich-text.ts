@@ -344,6 +344,7 @@ export function breakRunsIntoLines(runs: readonly InlineRun[], options: BreakOpt
         (options.lineIndentsMm?.[n] ?? (n === 0 ? (options.firstLineIndentMm ?? 0) : 0)),
       spaceWidth,
       hyphenation,
+      options.control,
     );
     if (plan)
       return plan.map(({ start, offset, end, cut }) => {

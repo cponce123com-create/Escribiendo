@@ -76,3 +76,17 @@ it("cuenta los signos de apertura al dividir diálogos y citas", () => {
   expect(spanishBreaks("«carretera».")).toEqual(spanishBreaks("carretera").map((n) => n + 1));
   expect(spanishBreaks("—¿Arequipa?")).toEqual([]);
 });
+it("evita dos guiones consecutivos en modo estricto sin perder texto", () => {
+  const text = "El caminante cruzaba la carretera entre los eucaliptos cuando apareció la montaña. "
+    .repeat(10)
+    .trim();
+  const lines = breakIntoLines(text, { ...options, control: "strict" });
+  expect(lines.some((l) => l.hyphenated)).toBe(true);
+  expect(lines.some((l, i) => l.hyphenated && lines[i - 1]?.hyphenated)).toBe(false);
+  expect(
+    lines
+      .map((l) => l.text)
+      .join("")
+      .replace(/[ -]/gu, ""),
+  ).toBe(text.replace(/ /gu, ""));
+});

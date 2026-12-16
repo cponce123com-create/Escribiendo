@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { chapterHeading, chapterFromSettings, previewGroup, previewWindow } from "./studio";
+import {
+  controls,
+  studioOptions,
+  chapterHeading,
+  chapterFromSettings,
+  previewGroup,
+  previewWindow,
+} from "./studio";
 import { DEFAULT_TYPOGRAPHY_CONFIG } from "@escribiendo/editorial-engine";
 it.each([1, 11, 12, 13, 23, 24, 523, 39, 40, 41, 79, 80, 250, 500, 799, 1000])(
   "recorre %i páginas sin perder ni repetir hojas",
@@ -28,4 +35,17 @@ it("mantiene el estilo original y recupera ediciones antiguas", () => {
   ).toMatchObject({ fontFamily: "sans-serif", alignment: "left", fontSizePt: 20 });
   expect(chapterHeading(base, "compact").fontSizePt).toBe(16);
   expect(chapterHeading(base, "classic")).toMatchObject({ fontSizePt: 22, alignment: "center" });
+});
+
+it("elige Editorial por defecto y conserva el control elegido", () => {
+  for (const settings of [null, {}, { control: "incorrecto" }])
+    expect(studioOptions(settings).control).toBe("editorial");
+  expect(studioOptions({}).balanced).toBe(true);
+  for (const [control, n] of [
+    ["standard", 2],
+    ["editorial", 3],
+    ["strict", 4],
+  ] as const) {
+    expect(controls[studioOptions({ control }).control].lines).toBe(n);
+  }
 });

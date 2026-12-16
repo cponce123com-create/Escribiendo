@@ -24,13 +24,15 @@ export async function estimatePages(bookId: string, input: unknown) {
   });
   if (!book) return null;
   const template = await getTemplate(session, design.style);
-  if (template?.slug !== "novela-auvernia") return null;
+  if (!template || (design.size.includes("~") && template.slug !== "novela-auvernia")) return null;
   const page = trimPage(template.page, design.size);
   if (!page) return null;
   const edition = await getBookEdition(session, bookId);
   const old = edition?.settings;
   const settings = {
     ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
+    control: design.control ?? "editorial",
+    reading: design.reading ?? "template",
     balanced: design.balanced,
     overrides: design.overrides,
     ornament: design.ornament,

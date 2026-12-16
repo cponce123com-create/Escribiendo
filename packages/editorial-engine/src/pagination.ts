@@ -836,6 +836,7 @@ export function paginate(
             ),
           }
         : {}),
+      control: style.control,
       balanced: style.balanced === true && style.alignment === "justify" && block.kind === "body",
       hyphenation: style.hyphenation,
       // Los títulos se componen en negrita: si se midieran como redonda, la
@@ -1121,7 +1122,10 @@ export function paginate(
         flushPage();
         continue;
       }
-      if (closesSection && take > minimum) {
+      if (closesSection && style.control && style.control !== "standard" && take > minimum) {
+        const target = style.control === "strict" ? 5 : 4;
+        take = Math.min(take, Math.max(minimum, pending.length - target));
+      } else if (closesSection && take > minimum) {
         const remaining = pending.length - take;
         // Dar una línea más al cierre corto sin crear una huérfana.
         if (
@@ -1171,12 +1175,122 @@ export function paginate(
     flushPage(true);
   }
 
+  // Igualar bases solo en pliegos de narrativa casi llenos. No cambiar
+  // cortes de línea, folios, posiciones de notas ni páginas de apertura.
+  if (typography.body.control === "editorial" || typography.body.control === "strict")
+    balanceEndings(
+      pages,
+      typography.body.control === "strict" ? 5 : 4,
+      new Set(
+        blocks
+          .filter((b) => b.breaksBefore || b.openRecto || b.startsChapter || b.columnWidthMm)
+          .map((b) => b.id),
+      ),
+    );
+  if (typography.body.balanced) balanceSpreads(pages);
   return {
     pages,
     diagnostics,
     textWidthMm: baseSize.widthMm,
     textHeightMm: baseSize.heightMm,
   };
+}
+
+// Trasladar párrafos completos al cierre sin volver a cortar líneas ni
+// alterar la posición de llamadas, notas o saltos explícitos.
+export function balanceEndings(
+  pages: LaidOutPage[],
+  target: number,
+  protectedIds = new Set<string>(),
+) {
+  for (let i = 1; i < pages.length; i++) {
+    const end = pages[i]!,
+      prev = pages[i - 1]!,
+      first = end.blocks[0],
+      id = first?.sectionId;
+    if (
+      !id ||
+      first?.continued ||
+      pages[i + 1]?.blocks[0]?.sectionId === id ||
+      prev.blocks.at(-1)?.sectionId !== id ||
+      prev.pageMaster !== end.pageMaster ||
+      JSON.stringify(prev.frame) !== JSON.stringify(end.frame)
+    )
+      continue;
+    if (
+      prev.footnotes.length ||
+      end.footnotes.length ||
+      prev.marginNotes?.length ||
+      end.marginNotes?.length
+    )
+      continue;
+    const plain = (b: LaidOutBlock) =>
+      !protectedIds.has(b.id) &&
+      b.kind === "body" &&
+      b.sectionId === id &&
+      !b.startsChapter &&
+      !b.firstOfSection &&
+      !b.ornament &&
+      !b.sceneBreak &&
+      !b.dropCapCharacter &&
+      !b.continued &&
+      !b.continues;
+    if (!end.blocks.every(plain)) continue;
+    let count = end.blocks.reduce((n, b) => n + b.lines.length, 0);
+    while (count < target && prev.blocks.length > 1) {
+      const last = prev.blocks.at(-1)!;
+      if (!plain(last) || last.lines.length > target) break;
+      const h =
+        last.spaceBeforeMm + last.lines.length * lineHeightMm(last.style) + last.spaceAfterMm;
+      if (
+        end.usedHeightMm + h > end.totalHeightMm ||
+        prev.usedHeightMm - h < prev.totalHeightMm * 0.65
+      )
+        break;
+      prev.blocks.pop();
+      end.blocks.unshift(last);
+      prev.usedHeightMm -= h;
+      end.usedHeightMm += h;
+      count += last.lines.length;
+    }
+  }
+}
+export function balanceSpreads(pages: LaidOutPage[]) {
+  const eligible = (p: LaidOutPage) =>
+    !p.footnotes.length &&
+    !p.marginNotes?.length &&
+    p.blocks.length >= 3 &&
+    p.usedHeightMm >= p.totalHeightMm * 0.88 &&
+    p.blocks.every(
+      (b) =>
+        b.kind === "body" &&
+        !b.startsChapter &&
+        !b.sceneBreak &&
+        !b.dropCapCharacter &&
+        b.style.balanced &&
+        b.spaceAfterMm === 0 &&
+        b.spaceBeforeMm === 0,
+    );
+  for (let i = 0; i + 1 < pages.length; i++) {
+    const a = pages[i]!,
+      b = pages[i + 1]!;
+    if (
+      a.side !== "verso" ||
+      b.side !== "recto" ||
+      a.totalHeightMm !== b.totalHeightMm ||
+      a.frame?.marginTopMm !== b.frame?.marginTopMm ||
+      !eligible(a) ||
+      !eligible(b)
+    )
+      continue;
+    const [short, long] = a.usedHeightMm < b.usedHeightMm ? [a, b] : [b, a];
+    const gap = long.usedHeightMm - short.usedHeightMm;
+    if (gap < 0.01 || gap > 5 || long.usedHeightMm > short.totalHeightMm) continue;
+    const add = gap / (short.blocks.length - 1);
+    if (add > 0.45) continue;
+    for (const block of short.blocks.slice(1)) block.spaceBeforeMm += add;
+    short.usedHeightMm = long.usedHeightMm;
+  }
 }
 
 function toLaidOutLine(

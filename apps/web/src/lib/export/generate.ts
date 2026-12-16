@@ -328,7 +328,10 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
       bookToBlocks(sectionsForMatter(previewSections, matter), {
         overrides: input.runningHeadTemplate?.overrides,
         ornament: input.runningHeadTemplate?.ornament,
-        preservePdfSpacing: input.runningHeadTemplate?.serifFace === "garamond",
+        explicitLeading: input.runningHeadTemplate?.explicitLeading ?? false,
+        preservePdfSpacing:
+          input.runningHeadTemplate?.preservePdfSpacing ??
+          input.runningHeadTemplate?.serifFace === "garamond",
         crossReferences,
         dropCaps: input.dropCaps === true,
         ...(input.dropCapLines ? { dropCapLines: input.dropCapLines } : {}),

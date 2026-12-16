@@ -1,5 +1,7 @@
 import "server-only";
 import {
+  controls,
+  readingStyle,
   studioOptions,
   ornamentFromSettings,
   sceneFromSettings,
@@ -354,24 +356,52 @@ export function applyBookDesign(template: TemplateSummary | null, settings: unkn
   if (template) {
     const typography = template.config.typography;
     const options = studioOptions(settings);
+    const minLines = controls[options.control].lines;
+    const reading = readingStyle(options.reading);
+    const body = reading
+      ? {
+          fontFamily: "serif" as const,
+          fontSizePt: reading.fontSizePt,
+          lineHeight: reading.lineHeight,
+          letterSpacingPt: reading.letterSpacingPt,
+        }
+      : {};
     const config = {
       ...template.config,
+      ...(reading
+        ? {
+            explicitLeading: true,
+            preservePdfSpacing:
+              template.config.preservePdfSpacing ?? template.config.serifFace === "garamond",
+            serifFace: reading.serifFace,
+            serifStrokeEm: reading.serifStrokeEm,
+          }
+        : {}),
       overrides: options.overrides,
       ornament: ornamentFromSettings(settings),
       sceneMark: sceneFromSettings(settings),
       typography: {
         ...typography,
+        widowOrphan: { minLinesAtTop: minLines, minLinesAtBottom: minLines },
+        body: { ...typography.body, ...body, control: options.control },
+        firstParagraph: { ...typography.firstParagraph, ...body },
         ...(options.balanced
           ? {
               body: {
                 ...typography.body,
+                ...body,
+                control: options.control,
                 balanced: true as const,
                 alignment: "justify" as const,
                 hyphenation: true,
               },
             }
           : {}),
-        heading1: chapterHeading(typography.heading1, chapterFromSettings(settings)),
+        heading1: chapterHeading(
+          typography.heading1,
+          chapterFromSettings(settings),
+          options.reading,
+        ),
       },
     };
     return { ...template, config };

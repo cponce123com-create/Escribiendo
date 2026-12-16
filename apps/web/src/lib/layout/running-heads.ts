@@ -16,6 +16,8 @@ export type RunningHeadTemplate = Pick<EditorialTemplateConfig, "runningHead"> &
       | "overrides"
       | "ornament"
       | "sceneMark"
+      | "explicitLeading"
+      | "preservePdfSpacing"
       | "serifFace"
       | "serifStrokeEm"
       | "folioPosition"
