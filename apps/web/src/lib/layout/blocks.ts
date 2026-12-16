@@ -14,6 +14,7 @@ import {
   type InlineRun,
   type LayoutBlock,
   type LayoutBlockKind,
+  type PageNumberingStyle,
 } from "@escribiendo/editorial-engine";
 import { buildDedicationPage } from "@escribiendo/templates";
 import { matterPageToBlocks } from "@/lib/editorial/matter-blocks";
@@ -114,6 +115,8 @@ export interface BookBlocksOptions {
   contentHeightMm?: number;
   /** Folios y títulos para resolver las referencias cruzadas. */
   crossReferences?: {
+    /** Estilo de los folios impresos, para que la referencia diga lo mismo. */
+    numbering?: PageNumberingStyle;
     pageMap: ReadonlyMap<string, number>;
     titles: ReadonlyMap<string, string | null>;
   };

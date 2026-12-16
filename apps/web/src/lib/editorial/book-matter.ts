@@ -11,7 +11,12 @@ import {
   type DedicationSettings,
   type DropCapSettings,
 } from "./template-settings";
-import type { EditorialImage, LaidOutPage } from "@escribiendo/editorial-engine";
+import {
+  formatPageNumber,
+  type EditorialImage,
+  type LaidOutPage,
+  type PageNumberingStyle,
+} from "@escribiendo/editorial-engine";
 import {
   tocParametersFrom,
   type TocParameters,
@@ -576,6 +581,7 @@ export const loadBookMatter = cache(readBookMatter);
 export function composeMatter(
   matter: BookMatter,
   pageBySection: ReadonlyMap<string, number>,
+  numbering: PageNumberingStyle = "arabic",
 ): ComposedMatter {
   const front: MatterLayout[] = [];
   if (matter.legalPageMode === "MANUAL" && matter.manualLegalLayout)
@@ -609,7 +615,10 @@ export function composeMatter(
       matter.tocSources.map((source) => {
         const folio = pageBySection.get(source.id);
 
-        return { ...source, pageLabel: folio === undefined ? null : String(folio) };
+        return {
+          ...source,
+          pageLabel: folio === undefined ? null : formatPageNumber(folio, numbering),
+        };
       }),
       matter.tocOptions,
     );

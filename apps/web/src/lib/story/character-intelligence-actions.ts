@@ -1,4 +1,5 @@
 "use server";
+import { editorialOrder } from "@/lib/books/reading-order";
 import { MAX_ANALYSIS_ATTEMPTS } from "./analysis-task-policy";
 import { personalIdentity, readNameVerification } from "./personal-name";
 import { characterContentHash, matchesCharacterContent } from "./character-content";
@@ -53,11 +54,20 @@ export async function getCharacterIntelligence(bookId: string, characterId: stri
     select: { id: true, name: true, age: true },
   });
   if (!character) return { ok: false as const, error: "Personaje no encontrado en este libro." };
-  const sections = await prisma.bookSection.findMany({
+  const rows = await prisma.bookSection.findMany({
     where: { bookId, deletedAt: null, isHidden: false },
-    orderBy: [{ sortOrder: "asc" }],
-    select: { id: true, title: true, type: true, content: true },
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      parentId: true,
+      sortOrder: true,
+      content: true,
+    },
   });
+  // Las alertas comparan posiciones («reaparece tras morir»): sin el orden de
+  // lectura real, dos partes con capítulos se mezclarían y darían falsas alarmas.
+  const sections = editorialOrder(rows, false);
   const needle = norm(character.name);
   const appearances = [] as {
     sectionId: string;

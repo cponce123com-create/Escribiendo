@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/ui/format";
 import { NarrativePlanningPanel } from "@/components/story/narrative-planning-panel";
 import { loadNarrativePlanning } from "@/lib/story/narrative-planning-queries";
 import { canPerform } from "@/lib/books/permissions";
@@ -93,7 +94,7 @@ export default async function NarrativePage({ searchParams }: PageProps) {
             aria-label="Resumen del análisis"
           >
             {[
-              ["Capítulos", dashboard.chapters.length],
+              ["Capítulos", dashboard.chapters.filter((item) => item.type === "CHAPTER").length],
               ["Intervenciones", dashboard.interventions.length],
               ["Personajes", dashboard.characters.length],
               ["Vínculos manuales", dashboard.relations.length],
@@ -177,9 +178,11 @@ export default async function NarrativePage({ searchParams }: PageProps) {
                     <tr className="border-b border-line/70" key={chapter.sectionId}>
                       <td className="p-2 font-semibold text-ink">{chapter.title}</td>
                       <td className="p-2">{chapter.interventions}</td>
-                      <td className="p-2">{chapter.dialogueWords}</td>
-                      <td className="p-2">{chapter.dialoguePercentage}%</td>
-                      <td className="p-2">{chapter.meanInterventionWords} palabras</td>
+                      <td className="p-2">{formatNumber(chapter.dialogueWords)}</td>
+                      <td className="p-2">{chapter.dialoguePercentage.toLocaleString("es-ES")}%</td>
+                      <td className="p-2">
+                        {chapter.meanInterventionWords.toLocaleString("es-ES")} palabras
+                      </td>
                     </tr>
                   ))}
                 </tbody>

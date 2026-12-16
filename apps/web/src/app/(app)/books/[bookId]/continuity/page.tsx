@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { loadNarrativeContinuity } from "@/lib/books/narrative-continuity";
+import { SECTION_TYPE_LABELS } from "@/lib/ui/format";
 import {
   analyzeNarrativeSectionAction,
   decideNarrativeFindingAction,
@@ -144,9 +145,7 @@ export default async function NarrativeContinuityPage({
       </div>
 
       <header className="panel p-5 sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-          Fase 3 · Continuidad
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Continuidad</p>
         <h1 className="mt-2 font-serif text-3xl text-ink">
           Detector de inconsistencias narrativas
         </h1>
@@ -154,8 +153,7 @@ export default async function NarrativeContinuityPage({
           Busca diferencias explícitas en evidencia literal de cada capítulo. No usa APIs de
           inteligencia artificial ni cambia el manuscrito. El diálogo, los recuerdos y las hipótesis
           se etiquetan por separado y no se tratan como canon hasta que tú confirmes el registro.
-          Las fechas se comparan solo cuando están explícitas en el texto; las fechas de interfaz de
-          la aplicación usan America/Lima.
+          Las fechas se comparan solo cuando están explícitas en el texto.
         </p>
       </header>
 
@@ -184,11 +182,11 @@ export default async function NarrativeContinuityPage({
           <details open className="panel p-4">
             <summary className="cursor-pointer list-none font-semibold text-ink">
               Capítulos y análisis{" "}
-              <span className="ml-1 text-xs font-normal text-ink-muted">(plegar)</span>
+              <span className="ml-1 text-xs font-normal text-ink-muted">(abrir o plegar)</span>
             </summary>
             <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-              Analiza un capítulo a la vez. Si su contenido cambia, su hash deja de coincidir y
-              debes volver a analizar esa versión.
+              Analiza un capítulo a la vez. Si cambias su texto, vuelve a analizarlo para actualizar
+              los hechos.
             </p>
             <ol className="mt-3 space-y-3">
               {data.sections.map((section, index) => (
@@ -196,7 +194,8 @@ export default async function NarrativeContinuityPage({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-xs text-ink-muted">
-                        {index + 1}. {section.type} · v{section.version}
+                        {index + 1}. {SECTION_TYPE_LABELS[section.type] ?? "Sección"} · versión{" "}
+                        {section.version}
                       </p>
                       <Link
                         className="mt-1 block text-sm font-medium text-ink underline underline-offset-2"
@@ -369,8 +368,8 @@ export default async function NarrativeContinuityPage({
               Registro de hechos y afirmaciones
             </h2>
             <p className="mb-3 mt-1 text-sm text-ink-muted">
-              Cada entrada conserva capítulo, hash/versión, modo de evidencia, cita literal y
-              offsets del editor. Confirmar un diálogo es una decisión autoral explícita.
+              Cada entrada conserva el capítulo, su versión, el tipo de evidencia y la cita literal.
+              Confirmar un diálogo es una decisión autoral explícita.
             </p>
             {data.facts.length === 0 ? (
               <div className="rounded-lg border border-dashed border-line bg-paper p-5 text-sm text-ink-muted">

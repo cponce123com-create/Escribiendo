@@ -1,4 +1,5 @@
 "use client";
+import { plural } from "@/lib/ui/format";
 import {
   useState,
   useTransition,
@@ -874,7 +875,7 @@ export function ModularPlanningBoard({
         <div className="plan-card-footer">
           <span>
             {item.targetWords
-              ? `${item.targetWords.toLocaleString("es-PE")} palabras`
+              ? `${item.targetWords.toLocaleString("es-ES")} palabras`
               : item.kind === "CHAPTER"
                 ? `${scenes.length} escenas`
                 : ""}
@@ -1095,7 +1096,10 @@ export function ModularPlanningBoard({
         ) : null}
       </div>
       <details className="plan-options" key={`${view}-${density}`} open={!compact}>
-        <summary>Buscar y revisar el plan{notes.length ? ` · ${notes.length} avisos` : ""}</summary>
+        <summary>
+          Buscar y revisar el plan
+          {notes.length ? ` · ${plural(notes.length, "aviso", "avisos")}` : ""}
+        </summary>
         <div className="plan-filter-row">
           <label className="sr-only" htmlFor="modular-search">
             Buscar en la estructura

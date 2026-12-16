@@ -22,7 +22,7 @@ export function MatterSheet({
         >
           <div className="aspect-[152/229] space-y-1.5">
             {[70, 100, 92, 100, 84, 96, 60].map((width, index) => (
-              <div key={index} className="h-1 rounded bg-ink/10" style={{ width: `${width}%` }} />
+              <div key={index} className="h-1 rounded bg-black/10" style={{ width: `${width}%` }} />
             ))}
           </div>
         </div>
@@ -40,7 +40,7 @@ export function MatterSheet({
   const height = (preview.profile.pageHeightMm * 96) / 25.4;
   return (
     <div
-      className={mini ? "mx-auto w-40 pointer-events-none" : "w-full"}
+      className={`${preview.garamond ? "preview-garamond " : ""}${mini ? "pointer-events-none mx-auto w-40" : "w-full"}`}
       aria-hidden={mini || undefined}
     >
       {preview.pages.slice(0, mini ? 1 : undefined).map((page) => (

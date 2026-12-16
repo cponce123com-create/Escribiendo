@@ -86,6 +86,12 @@ const nextConfig: NextConfig = {
 
     return [
       {
+        // Las fuentes del libro no cambian: sin esto se volvían a pedir en cada
+        // visita a la vista previa.
+        source: "/fonts/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
+      },
+      {
         source: "/:path*",
         headers,
       },

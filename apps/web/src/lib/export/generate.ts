@@ -329,8 +329,10 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
       ...pageGeometryFromProfile(input.profile),
       physicalPageOffset: input.cover ? 1 : 0,
       firstPageNumber: input.cover && previewSections[0]?.type === "TITLE_PAGE" ? 2 : 1,
+      pageNumbering: { style: input.runningHeadTemplate?.pageNumbering ?? "arabic" },
     };
     const crossReferences = {
+      numbering: geometry.pageNumbering.style,
       pageMap: new Map<string, number>(),
       titles: sectionDisplayTitles(previewSections),
     };

@@ -69,7 +69,9 @@ test("escritorio: vistas de biblioteca, preferencias y acceso a las herramientas
   for (const width of [1024, 1280, 1366, 1920]) {
     await page.setViewportSize({ width, height: 768 });
     await expect(page.getByRole("tab", { name: "Buscar", exact: true })).toBeInViewport();
-    await expect(page.getByRole("link", { name: "Abrir lector" })).toBeInViewport();
+    await expect(page.getByRole("link", { name: /^Historial y comparador/ })).toBeInViewport();
+    // El lector con voz solo existe en Android: en la web no se ofrece.
+    await expect(page.getByRole("link", { name: "Abrir lector" })).toHaveCount(0);
     await expect.poll(async () => (await editor.boundingBox())?.y).toBeLessThan(390);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

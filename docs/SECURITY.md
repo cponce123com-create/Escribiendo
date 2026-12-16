@@ -160,6 +160,10 @@ manifest-src 'self'
 upgrade-insecure-requests (producción)
 ```
 
+La política no admite atributos `style` en el HTML del servidor. Un script con
+nonce (`SERVER_STYLES_SCRIPT` en `app/layout.tsx`) los reaplica con CSSOM según
+llega el documento, sin relajarla con `unsafe-inline` ni `style-src-attr`.
+
 Además se envían:
 
 - `X-Content-Type-Options: nosniff`

@@ -1,7 +1,8 @@
 /* Las consultas de contenedor responden también al plegar la navegación. */
 .library-search kbd {
+  flex: none;
   white-space: nowrap;
-  padding: 0.25rem;
+  padding: 0.25rem 0.4rem;
   font: 500 0.7rem var(--font-ui);
 }
 .library-switch,
@@ -119,14 +120,14 @@
   }
 }
 
-.edition-controls fieldset {
+.edition-controls > fieldset {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "settings" "chapters" "sample";
   gap: 1rem;
   align-items: start;
 }
-.edition-controls fieldset > * {
+.edition-controls > fieldset > * {
   margin: 0;
   min-width: 0;
 }
@@ -143,7 +144,7 @@
   display: none;
 }
 @container (min-width: 40rem) {
-  .edition-controls fieldset {
+  .edition-controls > fieldset {
     grid-template-columns: minmax(0, 1fr) minmax(17rem, 32%);
     grid-template-areas: "chapters settings" "sample settings";
     grid-template-rows: auto 1fr;
@@ -154,7 +155,7 @@
   }
 }
 @container (min-width: 60rem) {
-  .edition-controls fieldset {
+  .edition-controls > fieldset {
     grid-template-columns: minmax(10rem, 18%) minmax(0, 1fr) minmax(17rem, 25%);
     grid-template-areas: "chapters sample settings";
     grid-template-rows: auto;

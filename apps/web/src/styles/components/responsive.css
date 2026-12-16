@@ -30,6 +30,9 @@
     gap: 0.5rem;
     padding: 0.8rem;
   }
+  .dashboard-stats .dashboard-value {
+    font-size: clamp(1.25rem, 1.75vw, 1.9rem);
+  }
   .dashboard-stats .dashboard-icon {
     width: 1.9rem;
     height: 1.9rem;
@@ -126,8 +129,7 @@
     overflow-wrap: anywhere;
   }
   .dashboard-value {
-    font-size: 1.65rem;
-    overflow-wrap: anywhere;
+    font-size: 1.5rem;
   }
   .dashboard-tip {
     align-items: flex-start;

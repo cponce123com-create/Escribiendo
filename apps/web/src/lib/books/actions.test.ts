@@ -439,15 +439,13 @@ describe("books actions", () => {
       );
 
       expect(result.status).toBe("success");
+      // La primera hermana ya estaba en su sitio: no se reescribe.
+      expect(mockPrisma.bookSection.updateMany).toHaveBeenCalledTimes(2);
       expect(mockPrisma.bookSection.updateMany).toHaveBeenNthCalledWith(1, {
-        where: { id: ids.sibling1, bookId, deletedAt: null },
-        data: { sortOrder: 0 },
-      });
-      expect(mockPrisma.bookSection.updateMany).toHaveBeenNthCalledWith(2, {
         where: { id: ids.section, bookId, deletedAt: null },
         data: { sortOrder: 1, parentId: ids.parent },
       });
-      expect(mockPrisma.bookSection.updateMany).toHaveBeenNthCalledWith(3, {
+      expect(mockPrisma.bookSection.updateMany).toHaveBeenNthCalledWith(2, {
         where: { id: ids.sibling2, bookId, deletedAt: null },
         data: { sortOrder: 2 },
       });

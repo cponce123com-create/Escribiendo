@@ -1,5 +1,11 @@
 import type { TiptapMark, TiptapNode } from "@escribiendo/book-schema";
-import { runsToText, type InlineMarks, type InlineRun } from "@escribiendo/editorial-engine";
+import {
+  formatPageNumber,
+  runsToText,
+  type InlineMarks,
+  type InlineRun,
+  type PageNumberingStyle,
+} from "@escribiendo/editorial-engine";
 
 /**
  * Lectura del formato en línea de Tiptap.
@@ -85,6 +91,8 @@ export interface InlineOptions {
   hardBreak?: "space" | "newline";
   /** Folios y títulos para resolver las referencias cruzadas. */
   crossReferences?: {
+    /** Estilo de los folios impresos, para que la referencia diga lo mismo. */
+    numbering?: PageNumberingStyle;
     pageMap: ReadonlyMap<string, number>;
     titles: ReadonlyMap<string, string | null>;
   };
@@ -101,12 +109,15 @@ export function inlineRuns(
     const label = typeof attrs.label === "string" ? attrs.label : "";
     const title = options.crossReferences?.titles.get(targetId) ?? label;
     const format = attrs.format === "title" ? "title" : "page";
+    const folio = options.crossReferences?.pageMap.get(targetId);
     // Sin mapa de páginas (EPUB, DOCX) la referencia cae al título: un número
     // inventado sería peor que el nombre de la sección.
     const text =
       format === "title" || !options.crossReferences
         ? title || "sección"
-        : String(options.crossReferences.pageMap.get(targetId) ?? "00");
+        : folio === undefined
+          ? "00"
+          : formatPageNumber(folio, options.crossReferences.numbering);
 
     return text.length > 0 ? [{ text }] : [];
   }

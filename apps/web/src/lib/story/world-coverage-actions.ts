@@ -1,5 +1,6 @@
 "use server";
 
+import { editorialOrder } from "@/lib/books/reading-order";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { assertServerActionOrigin } from "@/lib/security/request-context";
@@ -42,8 +43,14 @@ export async function getBookWorldCoverage(bookId: string): Promise<WorldCoverag
     }),
     prisma.bookSection.findMany({
       where: { bookId, deletedAt: null, isHidden: false },
-      orderBy: [{ sortOrder: "asc" }],
-      select: { id: true, title: true, content: true },
+      select: {
+        id: true,
+        title: true,
+        type: true,
+        parentId: true,
+        sortOrder: true,
+        content: true,
+      },
     }),
   ]);
 
@@ -56,7 +63,7 @@ export async function getBookWorldCoverage(bookId: string): Promise<WorldCoverag
         aliases: world.aliases,
         kind: "WORLD" as const,
       })),
-      sections.map((section, index) => ({
+      editorialOrder(sections, false).map((section, index) => ({
         id: section.id,
         title: section.title,
         order: index + 1,

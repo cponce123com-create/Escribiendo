@@ -46,6 +46,47 @@ const MAX_VISIBLE_OBSERVATIONS = 100;
 // Caché acotada por proceso: no retiene documentos; cada petición autoriza y verifica hash.
 const editorialEngine = new LinguisticAnalysisEngine({ maxCachedSections: 240 });
 
+/**
+ * Repeticiones y legibilidad, recalculadas solo si cambia el texto.
+ *
+ * Son cálculos síncronos: con un libro de 130.000 palabras paran el servidor un
+ * segundo, y antes se repetían en cada visita o decisión sobre una sugerencia.
+ * La clave es el contenido exacto; la autorización se comprueba antes.
+ */
+const MAX_DERIVED_ANALYSES = 4;
+const derivedAnalyses = new Map<
+  string,
+  {
+    repetition: ReturnType<typeof analyzeRepetition>;
+    readability: ReturnType<typeof analyzeReadability>;
+  }
+>();
+
+function reuseDerived(
+  sections: readonly AnalysisSection[],
+  compute: () => {
+    repetition: ReturnType<typeof analyzeRepetition>;
+    readability: ReturnType<typeof analyzeReadability>;
+  },
+) {
+  const key = createHash("sha256")
+    .update(
+      JSON.stringify(
+        sections.map((item) => [item.id, item.version, item.chapterId, item.contentHash]),
+      ),
+    )
+    .digest("hex");
+  const cached = derivedAnalyses.get(key);
+  const value = cached ?? compute();
+  derivedAnalyses.delete(key);
+  derivedAnalyses.set(key, value);
+  if (derivedAnalyses.size > MAX_DERIVED_ANALYSES) {
+    const oldest = derivedAnalyses.keys().next().value;
+    if (oldest !== undefined) derivedAnalyses.delete(oldest);
+  }
+  return value;
+}
+
 interface AnalysisSection {
   id: string;
   title: string;
@@ -295,23 +336,27 @@ export async function analyzeBookEditorially(
     ),
   }));
 
-  const repetitionResult = analyzeRepetition(
-    analysisSections.map((section) => ({
-      bookId,
-      sectionId: section.id,
-      chapterId: section.chapterId,
-      contentVersion: section.version,
-      contentHash: section.contentHash,
-      document: section.document,
-    })),
-    {
-      maxSections: MAX_ANALYSIS_SECTIONS,
-      maxParagraphs: 1_600,
-      maxTokens: 40_000,
-      maxCandidatePairs: 2_500,
-      paragraphSimilarityThreshold: 0.88,
-    },
-  );
+  const derived = reuseDerived(analysisSections, () => ({
+    repetition: analyzeRepetition(
+      analysisSections.map((section) => ({
+        bookId,
+        sectionId: section.id,
+        chapterId: section.chapterId,
+        contentVersion: section.version,
+        contentHash: section.contentHash,
+        document: section.document,
+      })),
+      {
+        maxSections: MAX_ANALYSIS_SECTIONS,
+        maxParagraphs: 1_600,
+        maxTokens: 40_000,
+        maxCandidatePairs: 2_500,
+        paragraphSimilarityThreshold: 0.88,
+      },
+    ),
+    readability: analyzeReadability(linguisticInputs),
+  }));
+  const repetitionResult = derived.repetition;
   const totalRepetitionFindings = repetitionResult.observations.length;
   const repetitionFindings = repetitionResult.observations
     .slice(0, MAX_VISIBLE_OBSERVATIONS)
@@ -323,7 +368,7 @@ export async function analyzeBookEditorially(
       ),
     }));
 
-  const readabilityAnalysis = analyzeReadability(linguisticInputs);
+  const readabilityAnalysis = derived.readability;
   const readability = readabilityAnalysis.documents.map(mapReadability);
   const rhythmAnalysis = analyzeRhythm(
     buildRhythmChapterInputs(
@@ -348,7 +393,7 @@ export async function analyzeBookEditorially(
   }
   if (repetitionResult.truncated) {
     warnings.push(
-      "El detector aplicó sus límites de seguridad: " + repetitionResult.limitsHit.join(", ") + ".",
+      "Las repeticiones se buscaron solo en una parte del libro, porque es muy extenso. Elige un capítulo arriba para revisarlo completo.",
     );
   }
 

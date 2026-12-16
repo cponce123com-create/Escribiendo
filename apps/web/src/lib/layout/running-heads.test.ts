@@ -198,3 +198,16 @@ describe("resolvePageDecorations", () => {
     expect(resolved?.marginBoxes?.some((box) => box.position === "bottom-center")).toBe(true);
   });
 });
+
+describe("numeración romana", () => {
+  it("imprime el folio elegido aunque la paginación lo entregue en arábigo", () => {
+    const [resolved] = resolvePageDecorations(
+      [page({ folio: 14, folioLabel: "14" })],
+      { runningHead: { recto: "", verso: "" }, pageNumbering: "roman-lower" },
+      { bookTitle: "La obra" },
+    );
+
+    expect(resolved?.folioLabel).toBe("xiv");
+    expect(resolved?.marginBoxes?.some((box) => box.text === "xiv")).toBe(true);
+  });
+});

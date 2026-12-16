@@ -46,7 +46,7 @@ export default async function LaboratoryPage({
         loadNarrativeContinuity(session, bookId),
       ])
     : [null, null];
-  const format = (value: number) => new Intl.NumberFormat("es-PE").format(value);
+  const format = (value: number) => new Intl.NumberFormat("es-ES").format(value);
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <Link className="btn btn-ghost btn-sm" href={`/books/${bookId}`}>

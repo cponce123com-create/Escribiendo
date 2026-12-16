@@ -848,6 +848,12 @@ export async function saveSectionAction(
       select: { id: true },
     });
     analysisTaskId = queued.id;
+    // Un texto más nuevo deja sin sentido los análisis pendientes del anterior;
+    // sin esto la cola crecía con cada guardado automático.
+    await prisma.characterAnalysisTask.updateMany({
+      where: { sectionId: section.id, status: "PENDING", id: { not: queued.id } },
+      data: { status: "SUPERSEDED", completedAt: new Date() },
+    });
   } catch (error) {
     logger.warn("story.character_analysis_enqueue_error", {
       requestId: context?.requestId,
@@ -1158,7 +1164,12 @@ async function moveSectionWithinBook(
 
         ordered.splice(target, 0, current.id);
 
+        const stored = new Map(siblings.map((sibling) => [sibling.id, sibling.sortOrder]));
+
         for (const [order, id] of ordered.entries()) {
+          // Solo las que cambian de sitio: mover el último capítulo no tiene por
+          // qué reescribir los otros veinte.
+          if (id !== current.id && stored.get(id) === order) continue;
           await transaction.bookSection.updateMany({
             where: { id, bookId: current.bookId, deletedAt: null },
             data: {

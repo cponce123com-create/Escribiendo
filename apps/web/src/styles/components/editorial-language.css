@@ -134,7 +134,7 @@
 .frontend-studio #contenido {
   padding: clamp(1rem, 2.5vw, 2.75rem);
 }
-.frontend-studio #contenido > div > header {
+.frontend-studio #contenido > div > header:not(.panel) {
   padding: 0.4rem 0;
 }
 .frontend-studio #contenido > div > header h1 {
@@ -142,6 +142,38 @@
 }
 .frontend-studio #contenido .panel {
   border-radius: 1rem;
+}
+/* Una columna implícita no baja del ancho de su contenido: un título largo
+   ensanchaba la página entera en el móvil. Sin especificidad, para que
+   cualquier utilidad pueda cambiarlo. */
+:where(.frontend-studio #contenido .grid > *) {
+  min-width: 0;
+}
+:where(.frontend-studio) input[type="range"] {
+  accent-color: var(--accent);
+}
+/* Con un alto propio, Chrome pinta la barra en su verde de fábrica. */
+:where(.frontend-studio progress) {
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+  appearance: none;
+  -webkit-appearance: none;
+}
+:where(.frontend-studio progress)::-webkit-progress-bar {
+  background: var(--line);
+}
+:where(.frontend-studio progress)::-webkit-progress-value {
+  border-radius: inherit;
+  background: var(--accent);
+}
+:where(.frontend-studio progress)::-moz-progress-bar {
+  border-radius: inherit;
+  background: var(--accent);
+}
+:where(.frontend-studio fieldset) {
+  min-width: 0;
 }
 .frontend-studio footer {
   font-size: 0.65rem;
@@ -548,6 +580,7 @@
 .dashboard-value {
   font-family: var(--font-display);
   font-size: 1.9rem;
+  white-space: nowrap;
   line-height: 1.2;
   margin-top: 0.3rem;
 }

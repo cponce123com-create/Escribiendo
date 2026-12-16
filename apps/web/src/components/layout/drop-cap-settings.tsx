@@ -119,7 +119,7 @@ export function DropCapSettingsForm({
         <form action={action} className="space-y-4">
           <input type="hidden" name="bookId" value={bookId} />
           <input type="hidden" name="overrides" value={JSON.stringify(overrides)} />
-          <fieldset className="space-y-3" disabled={!canManage}>
+          <fieldset className="min-w-0 space-y-3" disabled={!canManage}>
             <legend className="sr-only">Letra capital</legend>
             <label className="flex items-start gap-3 text-sm">
               <input

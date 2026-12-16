@@ -34,6 +34,7 @@ import { ManuscriptWorkspace } from "@/components/books/manuscript-workspace";
 
 import { StudioInspector } from "@/components/books/studio-inspector";
 import { StudioIcon } from "@/components/books/studio-icon";
+import { ReaderLink } from "@/components/books/reader-link";
 import { listBookNotes } from "@/lib/writing/notes";
 import { sectionGroup } from "@/lib/books/studio";
 import { flattenSectionTree } from "@/lib/books/section-tree";
@@ -204,14 +205,9 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
               {section.assignee ? ` · ${section.assignee.name}` : ""}
             </p>
             <div className="studio-chapter-meta">
-              <Link
-                className="studio-reader-link"
-                title="Lectura en voz alta"
+              <ReaderLink
                 href={`/books/${bookId}/reader?sectionId=${encodeURIComponent(section.id)}`}
-              >
-                <StudioIcon name="book" />
-                Abrir lector
-              </Link>
+              />
               <time dateTime={section.updatedAt.toISOString()}>
                 Última edición: {formatDateTime(section.updatedAt)}
               </time>

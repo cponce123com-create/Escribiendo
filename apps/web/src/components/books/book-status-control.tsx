@@ -49,9 +49,14 @@ export function BookStatusControl({ bookId, status }: BookStatusControlProps) {
       <select
         id="book-status-select"
         name="status"
-        className="field-input w-auto"
-        defaultValue={transitions[0]}
+        className="field-input w-auto min-w-40"
+        defaultValue=""
+        required
       >
+        {/* Sin preselección: un clic de más devolvía el libro a «Borrador». */}
+        <option value="" disabled>
+          Elige un estado
+        </option>
         {transitions.map((transition) => (
           <option key={transition} value={transition}>
             {BOOK_STATUS_LABELS[transition] ?? transition}

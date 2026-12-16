@@ -3,6 +3,7 @@ import type { BookStatus, Prisma } from "@escribiendo/database";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import { buildSectionTree, type SectionNode } from "./section-tree";
+import { editorialOrder } from "./reading-order";
 import { extractPlainText, parseTiptapDocument } from "@escribiendo/book-schema";
 import { getBookCovers, type BookCoverSummary } from "./covers";
 
@@ -411,16 +412,29 @@ export async function getRevisionContent(
 
 /** Una sola sección para las muestras. Nunca enviamos el capítulo completo al selector. */
 export async function chapterSample(session: SessionContext, bookId: string, sectionId?: string) {
+  const book = { workspaceId: session.workspace.id, deletedAt: null };
+  let id = sectionId;
+  if (!id) {
+    // El primer capítulo del libro, no el primero de una parte cualquiera.
+    const rows = await prisma.bookSection.findMany({
+      where: { bookId, deletedAt: null, book },
+      select: {
+        id: true,
+        title: true,
+        type: true,
+        parentId: true,
+        sortOrder: true,
+        includeInExport: true,
+        wordCount: true,
+      },
+    });
+    id = editorialOrder(rows, false).find(
+      (row) => row.type === "CHAPTER" && row.includeInExport && row.wordCount > 0,
+    )?.id;
+    if (!id) return null;
+  }
   const row = await prisma.bookSection.findFirst({
-    where: {
-      bookId,
-      deletedAt: null,
-      type: "CHAPTER",
-      includeInExport: true,
-      ...(sectionId ? { id: sectionId } : { wordCount: { gt: 0 } }),
-      book: { workspaceId: session.workspace.id, deletedAt: null },
-    },
-    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    where: { id, bookId, deletedAt: null, type: "CHAPTER", includeInExport: true, book },
     select: { id: true, title: true, content: true },
   });
   if (!row) return null;

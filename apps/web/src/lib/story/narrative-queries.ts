@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import { extractPlainText, wordCount } from "./engine/text";
+import { NARRATIVE_ANALYSIS_TYPES } from "@/lib/books/analysis-options";
 import { editorialOrder } from "@/lib/books/reading-order";
 import { dialogueBlocks, extractSpeaker } from "./dialogue-analysis";
 
@@ -18,6 +19,7 @@ export interface DialogueIntervention {
 
 export interface DialogueChapterMetric {
   sectionId: string;
+  type: string;
   title: string;
   narrativeOrder: number;
   words: number;
@@ -151,7 +153,13 @@ export async function getNarrativeDashboard(
   const appearanceMap = new Map<string, number>();
   const firstMap = new Map<string, string>();
   const lastMap = new Map<string, string>();
-  const orderedSections = editorialOrder(sections, false);
+  // Solo el texto narrado: la portada, la dedicatoria o la hoja de una parte no
+  // son capítulos y falseaban la cuenta y la tabla de diálogos.
+  const orderedSections = editorialOrder(sections, false).filter(
+    (section) =>
+      NARRATIVE_ANALYSIS_TYPES.has(section.type) &&
+      (section.type !== "PART" || section.wordCount > 0),
+  );
   const narrativeOrderById = new Map(
     orderedSections.map((section, index) => [section.id, index + 1]),
   );
@@ -194,6 +202,7 @@ export async function getNarrativeDashboard(
     }
     chapterMetrics.push({
       sectionId: section.id,
+      type: section.type,
       title: section.title,
       narrativeOrder: index + 1,
       words: chapterWords,
