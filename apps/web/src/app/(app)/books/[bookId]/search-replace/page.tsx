@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { SearchReplacePanel } from "@/components/books/search-replace-panel";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
+import { isManuscriptLocked } from "@/lib/books/writable-book";
+import { ApprovedNotice } from "@/components/books/approved-notice";
 import { getBook } from "@/lib/books/queries";
 
 export const metadata: Metadata = {
@@ -44,7 +46,13 @@ export default async function SearchReplacePage({ params }: SearchReplacePagePro
         </Link>
       </header>
 
-      {canEdit ? (
+      {isManuscriptLocked(book.status) ? (
+        <ApprovedNotice
+          bookId={book.id}
+          canReopen={canPerform(session.workspace.role, "book:changeStatus")}
+          className="panel p-5"
+        />
+      ) : canEdit ? (
         <SearchReplacePanel bookId={book.id} />
       ) : (
         <p className="panel p-5 text-sm text-ink-muted">

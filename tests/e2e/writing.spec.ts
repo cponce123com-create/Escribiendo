@@ -178,7 +178,12 @@ test.describe("Escritura asistida", () => {
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     await page.getByRole("link", { name: SECTION_TITLE }).click();
 
+    // El libro quedó aprobado: para escribir hay que devolverlo a escritura.
     const editor = page.locator(".ProseMirror");
+    await expect(editor).toHaveAttribute("contenteditable", "false");
+    await page.getByRole("button", { name: "Volver a escritura" }).click();
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+
     await editor.click();
     await page.keyboard.type("La primera versión del texto.");
     await page.getByRole("button", { name: "Guardar manuscrito" }).click();

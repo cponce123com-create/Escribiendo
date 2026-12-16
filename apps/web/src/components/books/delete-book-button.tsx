@@ -19,7 +19,7 @@ export function DeleteBookButton({ bookId, title }: DeleteBookButtonProps) {
       <ConfirmButton
         label="Eliminar borrador"
         confirmLabel="Sí, eliminar borrador"
-        description={`Eliminar el borrador «${title}»`}
+        description={`Enviar el borrador «${title}» a la papelera`}
         className="btn btn-ghost text-danger hover:bg-danger/10"
       />
       {state.status === "error" && state.message ? (

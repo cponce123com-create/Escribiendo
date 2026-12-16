@@ -2,7 +2,9 @@
 import { passageDocument } from "./leepe";
 import { remainingAutosaveDelay } from "@/lib/editor/autosave";
 import { compareEditorialSections } from "./reading-order";
-import { withSerializableRetry } from "./serializable";
+import { sectionGroup } from "./studio";
+import { isSerializationConflict, withSerializableRetry } from "./serializable";
+import { BookApprovedError, lockWritableBook } from "./writable-book";
 import { recomputeBookTotals } from "./statistics";
 import { appendChapter } from "./new-chapter";
 import { characterContentHash } from "@/lib/story/character-content";
@@ -100,13 +102,7 @@ async function persistSectionContent(
       async (transaction) => {
         // Serializa los guardados del mismo libro antes de recalcular sus totales.
         // Autores de libros distintos pueden confirmar sus cambios en paralelo.
-        const books = await transaction.$queryRaw<{ id: string }[]>`
-          SELECT id FROM books
-          WHERE id = ${section.bookId}::uuid AND "workspaceId" = ${session.workspace.id}::uuid
-            AND "deletedAt" IS NULL
-          FOR NO KEY UPDATE
-        `;
-        if (books.length !== 1) throw new Error("BOOK_UNAVAILABLE");
+        await lockWritableBook(transaction, session.workspace.id, section.bookId);
         await transaction.sectionRevision.create({
           data: {
             sectionId: section.id,
@@ -213,7 +209,9 @@ export async function createBookAction(
   if (startWriting) {
     try {
       firstChapterId = (
-        await prisma.$transaction((transaction) => appendChapter(transaction, bookId))
+        await prisma.$transaction((transaction) =>
+          appendChapter(transaction, session.workspace.id, bookId),
+        )
       ).id;
     } catch (error) {
       // El libro ya existe: se abre su ficha, desde donde se puede continuar.
@@ -487,16 +485,17 @@ export async function createSectionAction(
     }
   }
 
-  const last = await prisma.bookSection.findFirst({
-    where: { bookId: book.id, parentId: resolvedParentId, deletedAt: null },
-    orderBy: { sortOrder: "desc" },
-    select: { sortOrder: true },
-  });
-
   let sectionId: string;
 
   try {
     const section = await prisma.$transaction(async (transaction) => {
+      // Con el libro bloqueado, dos altas a la vez no repiten posición.
+      await lockWritableBook(transaction, session.workspace.id, book.id);
+      const last = await transaction.bookSection.findFirst({
+        where: { bookId: book.id, parentId: resolvedParentId, deletedAt: null },
+        orderBy: { sortOrder: "desc" },
+        select: { sortOrder: true },
+      });
       // La primera portada raíz abre el libro, también si se añade desde la ficha.
       const titlePage = type.data === "TITLE_PAGE";
       const prepend =
@@ -538,6 +537,7 @@ export async function createSectionAction(
 
     sectionId = section.id;
   } catch (error) {
+    if (error instanceof BookApprovedError) return errorState(error.message);
     logActionError("books.section_create_error", context, error);
     return errorState("No se ha podido crear la sección. Inténtalo de nuevo.");
   }
@@ -642,16 +642,20 @@ export async function renameSectionAction(
   }
 
   try {
-    await prisma.bookSection.update({
-      where: { id: section.id },
-      data: {
-        title: parsedTitle.data,
-        showTitle,
-        showSectionType,
-        showSectionNumber,
-      },
+    await prisma.$transaction(async (transaction) => {
+      await lockWritableBook(transaction, session.workspace.id, section.bookId);
+      await transaction.bookSection.update({
+        where: { id: section.id },
+        data: {
+          title: parsedTitle.data,
+          showTitle,
+          showSectionType,
+          showSectionNumber,
+        },
+      });
     });
   } catch (error) {
+    if (error instanceof BookApprovedError) return errorState(error.message);
     logActionError("books.section_rename_error", context, error);
     return errorState("No se ha podido guardar el titulo. Intentalo de nuevo.");
   }
@@ -680,6 +684,31 @@ export async function renameSectionAction(
   revalidatePath(`/books/${section.bookId}/export`);
 
   return successState("Titulo actualizado. La vista previa y las exportaciones ya lo incluyen.");
+}
+
+/** Las dos versiones de una sección, para que la persona elija cuál conservar. */
+async function sectionConflictState(section: {
+  id: string;
+  title: string;
+  version: number;
+  content: unknown;
+}): Promise<SectionSaveState> {
+  const revision = await prisma.sectionRevision.findFirst({
+    where: { sectionId: section.id },
+    orderBy: { version: "desc" },
+    select: { content: true, title: true, createdBy: { select: { name: true } } },
+  });
+
+  return {
+    status: "error",
+    message: "El servidor tiene una versión más reciente de esta sección. Elige cuál conservar.",
+    conflict: {
+      serverVersion: section.version,
+      serverContent: JSON.stringify(revision?.content ?? section.content),
+      serverTitle: revision?.title ?? section.title,
+      serverAuthor: revision?.createdBy.name ?? null,
+    },
+  };
 }
 
 export async function saveSectionAction(
@@ -756,22 +785,7 @@ export async function saveSectionAction(
   // versiones para que la persona elija cuál conservar. La única forma de
   // seguir adelante sin comparar es pedirlo expresamente.
   if (section.version !== expectedVersion.data && !force) {
-    const revision = await prisma.sectionRevision.findFirst({
-      where: { sectionId: section.id },
-      orderBy: { version: "desc" },
-      select: { content: true, title: true, createdBy: { select: { name: true } } },
-    });
-
-    return {
-      status: "error",
-      message: "El servidor tiene una versión más reciente de esta sección. Elige cuál conservar.",
-      conflict: {
-        serverVersion: section.version,
-        serverContent: JSON.stringify(revision?.content ?? section.content),
-        serverTitle: revision?.title ?? section.title,
-        serverAuthor: revision?.createdBy.name ?? null,
-      },
-    };
+    return sectionConflictState(section);
   }
 
   if (intent.data === "autosave" && !force) {
@@ -806,6 +820,14 @@ export async function saveSectionAction(
       intent.data === "autosave" ? "AUTO" : "MANUAL",
     );
   } catch (error) {
+    if (error instanceof BookApprovedError) return errorState(error.message);
+
+    // Otro guardado se adelantó mientras este estaba en camino. Es el mismo
+    // caso que llegar con una versión vieja: se enseñan las dos para elegir.
+    const current = await loadSectionForSession(session, section.id);
+
+    if (current && current.version !== section.version) return sectionConflictState(current);
+
     logActionError("books.section_save_error", context, error);
     return errorState("No se ha podido guardar el manuscrito. Inténtalo de nuevo.");
   }
@@ -919,6 +941,7 @@ export async function restoreRevisionAction(
   try {
     await persistSectionContent(session, section, document, "RESTORE");
   } catch (error) {
+    if (error instanceof BookApprovedError) return errorState(error.message);
     logActionError("books.revision_restore_error", context, error);
     return errorState("No se ha podido restaurar la revisión. Inténtalo de nuevo.");
   }
@@ -981,6 +1004,7 @@ export async function moveSectionAction(
   }
 
   const resolvedParentId = parentId.success ? parentId.data : null;
+  let moved = false;
   let lastError: unknown;
 
   // Dos movimientos simultáneos pueden chocar al recalcular el orden. La
@@ -988,11 +1012,16 @@ export async function moveSectionAction(
   // recalcular sobre el estado ya confirmado, nunca sobre una lectura vieja.
   for (let attempt = 0; attempt < SECTION_MOVE_ATTEMPTS; attempt += 1) {
     try {
-      await moveSectionWithinBook(section, resolvedParentId, position.data);
+      moved = await moveSectionWithinBook(
+        session.workspace.id,
+        section,
+        resolvedParentId,
+        position.data,
+      );
       lastError = undefined;
       break;
     } catch (error) {
-      if (error instanceof SectionMoveError) {
+      if (error instanceof SectionMoveError || error instanceof BookApprovedError) {
         return errorState(error.message);
       }
 
@@ -1008,6 +1037,8 @@ export async function moveSectionAction(
     logActionError("books.section_move_error", context, lastError);
     return errorState("No se ha podido reordenar la sección. Inténtalo de nuevo.");
   }
+
+  if (!moved) return successState("La sección ya está en esa posición.");
 
   await writeAuditLog(
     {
@@ -1035,16 +1066,6 @@ const SECTION_MOVE_ATTEMPTS = 3;
 /** Error de negocio del reordenamiento: no se reintenta. */
 class SectionMoveError extends Error {}
 
-/** Indica si el fallo es un conflicto de serialización/deadlock de Postgres. */
-function isSerializationConflict(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "P2034"
-  );
-}
-
 /**
  * Reordena una sección dentro de su libro en una transacción serializable.
  *
@@ -1052,18 +1073,29 @@ function isSerializationConflict(error: unknown): boolean {
  * transacción que la escritura: la sección no puede terminar colgando de otro
  * libro, de una descendiente suya ni con un orden basado en una lectura
  * obsoleta. Todas las escrituras se restringen por `bookId`.
+ *
+ * Devuelve `false` si la sección ya estaba en el sitio pedido.
  */
 async function moveSectionWithinBook(
+  workspaceId: string,
   section: { id: string; bookId: string },
   parentId: string | null,
   position: number,
-): Promise<void> {
-  await withSerializableRetry(() =>
+): Promise<boolean> {
+  return withSerializableRetry(() =>
     prisma.$transaction(
       async (transaction) => {
+        await lockWritableBook(transaction, workspaceId, section.bookId);
         const current = await transaction.bookSection.findFirst({
           where: { id: section.id, bookId: section.bookId, deletedAt: null },
-          select: { id: true, bookId: true, type: true },
+          select: {
+            id: true,
+            bookId: true,
+            type: true,
+            title: true,
+            parentId: true,
+            sortOrder: true,
+          },
         });
 
         if (!current) {
@@ -1102,7 +1134,29 @@ async function moveSectionWithinBook(
 
         siblings.sort(compareEditorialSections);
         const ordered = siblings.map((sibling) => sibling.id);
-        ordered.splice(Math.min(position, ordered.length), 0, current.id);
+        const target = Math.min(position, ordered.length);
+
+        if (current.parentId === parentId) {
+          const before = [...siblings, current].sort(compareEditorialSections);
+          const from = before.findIndex((sibling) => sibling.id === current.id);
+          if (target === from) return false;
+
+          // El libro se lee por grupos: preliminares, cuerpo y páginas finales.
+          // Si el sitio pedido cae fuera del suyo, la sección no se movería.
+          const after = [...siblings];
+          after.splice(target, 0, current);
+          const reordered = after
+            .map((sibling, sortOrder) => ({ ...sibling, sortOrder }))
+            .sort(compareEditorialSections);
+
+          if (reordered.every((sibling, index) => sibling.id === before[index]?.id)) {
+            throw new SectionMoveError(
+              `«${current.title}» no puede salir de su grupo: ${sectionGroup(current.type)}.`,
+            );
+          }
+        }
+
+        ordered.splice(target, 0, current.id);
 
         for (const [order, id] of ordered.entries()) {
           await transaction.bookSection.updateMany({
@@ -1115,6 +1169,8 @@ async function moveSectionWithinBook(
             },
           });
         }
+
+        return true;
       },
       { isolationLevel: "Serializable", timeout: 15_000 },
     ),
@@ -1162,6 +1218,7 @@ export async function deleteSectionAction(
 
   try {
     await prisma.$transaction(async (transaction) => {
+      await lockWritableBook(transaction, session.workspace.id, section.bookId);
       const descendants = await collectDescendants(transaction, section.id, section.bookId);
       affectedSections = descendants.length;
 
@@ -1179,6 +1236,7 @@ export async function deleteSectionAction(
       await recomputeBookTotals(transaction, section.bookId);
     });
   } catch (error) {
+    if (error instanceof BookApprovedError) return errorState(error.message);
     logActionError("books.section_delete_error", context, error);
     return errorState("No se ha podido eliminar la sección. Inténtalo de nuevo.");
   }
@@ -1292,7 +1350,8 @@ export async function changeBookStatusAction(
   );
 
   revalidatePath("/books");
-  revalidatePath(`/books/${book.id}`);
+  // El estado decide si se puede escribir: cambia en todas las páginas del libro.
+  revalidatePath(`/books/${book.id}`, "layout");
 
   return successState("Estado actualizado.");
 }
@@ -1391,17 +1450,21 @@ export async function updateSectionOptionsAction(
     startOnOddPage: formValue(formData, "startOnOddPage") === "on",
   };
   try {
-    const result = await prisma.bookSection.updateMany({
-      where: {
-        id: section.id,
-        bookId: section.bookId,
-        deletedAt: null,
-        book: { workspaceId: session.workspace.id, deletedAt: null },
-      },
-      data,
+    const result = await prisma.$transaction(async (transaction) => {
+      await lockWritableBook(transaction, session.workspace.id, section.bookId);
+      return transaction.bookSection.updateMany({
+        where: {
+          id: section.id,
+          bookId: section.bookId,
+          deletedAt: null,
+          book: { workspaceId: session.workspace.id, deletedAt: null },
+        },
+        data,
+      });
     });
     if (result.count !== 1) return errorState("La sección ya no está disponible.");
   } catch (error) {
+    if (error instanceof BookApprovedError) return errorState(error.message);
     logActionError("books.section_options_error", context, error);
     return errorState("No se han podido guardar las opciones.");
   }

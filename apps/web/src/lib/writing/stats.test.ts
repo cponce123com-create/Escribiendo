@@ -143,3 +143,56 @@ describe("describeGoalProgress", () => {
     expect(describeGoalProgress(1_200, 1_000)).toContain("Objetivo superado");
   });
 });
+
+describe("lo que no es escribir", () => {
+  const change = (
+    sectionId: string,
+    version: number,
+    wordCount: number,
+    time: string,
+    extra: Partial<RevisionSample> = {},
+  ): RevisionSample => ({
+    ...sample(sectionId, version, wordCount, `2026-12-16T${time}:00Z`),
+    bookId: "libro",
+    authorId: "ana",
+    reason: "MANUAL",
+    ...extra,
+  });
+  const total = (samples: RevisionSample[]) =>
+    computeWordsPerDay(samples).reduce((sum, day) => sum + day.words, 0);
+
+  it("no cuenta importar ni restaurar, pero sí lo que se añade después", () => {
+    expect(
+      total([
+        change("a", 1, 50_000, "12:00", { reason: "IMPORT" }),
+        change("a", 2, 50_100, "13:00"),
+        change("a", 3, 10, "14:00"),
+        change("a", 4, 50_100, "15:00", { reason: "RESTORE" }),
+        change("a", 5, 50_105, "16:00"),
+      ]),
+    ).toBe(105);
+  });
+
+  it("descuenta el texto que pasa de un capítulo a otro, en cualquier orden", () => {
+    const cut = [change("a", 1, 500, "12:00"), change("a", 2, 0, "12:20")];
+    expect(total([...cut, change("b", 1, 505, "12:21")])).toBe(505);
+    expect(total([...cut, change("b", 1, 500, "12:19")])).toBe(500);
+  });
+
+  it("no confunde con un traslado lo escrito en otro libro, por otra persona o más tarde", () => {
+    const cut = [change("a", 1, 500, "12:00"), change("a", 2, 0, "12:20")];
+    for (const other of [
+      change("b", 1, 500, "12:21", { bookId: "otro" }),
+      change("b", 1, 500, "12:21", { authorId: "beto" }),
+      change("b", 1, 500, "13:21"),
+      change("b", 1, 60, "12:21"),
+    ])
+      expect(total([...cut, other])).toBe(500 + other.wordCount);
+  });
+
+  it("usa la revisión anterior al periodo solo como punto de partida", () => {
+    expect(
+      total([change("a", 1, 900, "12:00", { baseline: true }), change("a", 2, 950, "13:00")]),
+    ).toBe(50);
+  });
+});

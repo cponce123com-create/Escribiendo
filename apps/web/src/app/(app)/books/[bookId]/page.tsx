@@ -8,6 +8,8 @@ import { BookStatusControl } from "@/components/books/book-status-control";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
+import { isManuscriptLocked } from "@/lib/books/writable-book";
+import { ApprovedNotice } from "@/components/books/approved-notice";
 import { getBook, getLastEditedSectionId, getSectionTree } from "@/lib/books/queries";
 import { computeWritingProgress } from "@/lib/books/progress";
 import { flattenSectionTree } from "@/lib/books/section-tree";
@@ -52,7 +54,9 @@ export default async function BookPage({ params }: BookPageProps) {
   const wordCount = sections.reduce((sum, section) => sum + section.wordCount, 0);
 
   const canEdit = canPerform(session.workspace.role, "book:update");
-  const canCreateSection = canPerform(session.workspace.role, "section:create");
+  const approved = isManuscriptLocked(book.status);
+  const canCreateSection = canPerform(session.workspace.role, "section:create") && !approved;
+  const canDeleteSection = canPerform(session.workspace.role, "section:delete");
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -124,7 +128,7 @@ export default async function BookPage({ params }: BookPageProps) {
             }
           >
             {sections.length
-              ? canEdit
+              ? canEdit && !approved
                 ? "Continuar escribiendo"
                 : "Leer manuscrito"
               : canCreateSection
@@ -138,6 +142,10 @@ export default async function BookPage({ params }: BookPageProps) {
       </header>
 
       <BookFlowNav bookId={book.id} current="draft" />
+
+      {approved ? (
+        <ApprovedNotice bookId={book.id} canReopen={canEdit} className="panel p-5" />
+      ) : null}
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen del libro">
         <div className="stat-card">
@@ -262,6 +270,14 @@ export default async function BookPage({ params }: BookPageProps) {
           <div className="mt-5">
             <SectionTree bookId={book.id} nodes={tree} />
           </div>
+          {canDeleteSection ? (
+            <Link
+              className="mt-5 inline-block text-sm text-ink-muted underline"
+              href={`/books/${book.id}/papelera`}
+            >
+              Papelera del libro
+            </Link>
+          ) : null}
         </section>
 
         {canCreateSection ? (

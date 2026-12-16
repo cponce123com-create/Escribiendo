@@ -11,8 +11,10 @@ import { writeAuditLog } from "@/lib/auth/audit";
 import { assertServerActionOrigin, type RequestContext } from "@/lib/security/request-context";
 import { errorState, formValue, successState } from "@/lib/form-helpers";
 import type { ActionState } from "@/lib/action-state";
-import { assertCanPerform } from "./permissions";
-import { withSerializableRetry } from "./serializable";
+import { logActionError } from "@/lib/action-logging";
+import { assertCanPerform, canPerform } from "./permissions";
+import { recomputeBookTotals } from "./statistics";
+import { BookApprovedError, lockWritableBook } from "./writable-book";
 import { buildGlossaryDocument } from "./glossary";
 
 const termSchema = z.object({
@@ -177,7 +179,7 @@ export async function deleteGlossaryTermAction(formData: FormData): Promise<void
     redirect("/login");
   }
 
-  if (!session || !canEdit(session.workspace.role)) {
+  if (!session || !canPerform(session.workspace.role, "section:update")) {
     return;
   }
 
@@ -202,14 +204,7 @@ export async function deleteGlossaryTermAction(formData: FormData): Promise<void
   revalidateGlossary(book.id);
 }
 
-function canEdit(role: Parameters<typeof assertCanPerform>[0]): boolean {
-  try {
-    assertCanPerform(role, "section:update");
-    return true;
-  } catch {
-    return false;
-  }
-}
+class GlossaryPermissionError extends Error {}
 
 /**
  * Crea o actualiza la sección GLOSSARY con los términos actuales.
@@ -265,79 +260,70 @@ export async function syncGlossarySectionAction(
 
   const document = buildGlossaryDocument(terms);
   const wordCount = countWordsInDocument(document);
-  const existing = await prisma.bookSection.findFirst({
-    where: { bookId: book.id, type: "GLOSSARY", deletedAt: null },
-    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-    select: { id: true, title: true, version: true },
-  });
-  let message: string;
+  const content = document as unknown as Prisma.InputJsonValue;
+  const canCreate = canPerform(session.workspace.role, "section:create");
+  let section: { id: string; created: boolean };
 
-  if (existing) {
-    const nextVersion = existing.version + 1;
+  try {
+    section = await prisma.$transaction(async (transaction) => {
+      await lockWritableBook(transaction, session.workspace.id, book.id);
+      const existing = await transaction.bookSection.findFirst({
+        where: { bookId: book.id, type: "GLOSSARY", deletedAt: null },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        select: { id: true, title: true, version: true },
+      });
 
-    try {
-      await withSerializableRetry(() =>
-        prisma.$transaction(async (transaction) => {
-          await transaction.sectionRevision.create({
-            data: {
-              sectionId: existing.id,
-              createdById: session.user.id,
-              version: nextVersion,
-              content: document as unknown as Prisma.InputJsonValue,
-              wordCount,
-              reason: "MANUAL",
-              title: existing.title,
-            },
+      if (!existing && !canCreate) throw new GlossaryPermissionError();
+
+      const version = (existing?.version ?? 0) + 1;
+      const last = existing
+        ? null
+        : await transaction.bookSection.aggregate({
+            where: { bookId: book.id, parentId: null, deletedAt: null },
+            _max: { sortOrder: true },
           });
-
-          const saved = await transaction.bookSection.updateMany({
-            where: {
-              id: existing.id,
+      const saved = existing
+        ? await transaction.bookSection.update({
+            where: { id: existing.id },
+            data: { content, wordCount, version },
+            select: { id: true, title: true },
+          })
+        : await transaction.bookSection.create({
+            data: {
               bookId: book.id,
-              version: existing.version,
-              deletedAt: null,
-            },
-            data: {
-              content: document as unknown as Prisma.InputJsonValue,
+              type: "GLOSSARY",
+              title: "Glosario",
+              content,
               wordCount,
-              version: nextVersion,
+              version,
+              sortOrder: (last?._max.sortOrder ?? -1) + 1,
             },
+            select: { id: true, title: true },
           });
 
-          if (saved.count !== 1) {
-            throw new Error("SECTION_VERSION_CONFLICT");
-          }
-        }),
-      );
-    } catch {
-      return errorState("Otra persona ha editado el glosario. Vuelve a intentarlo.");
-    }
+      await transaction.sectionRevision.create({
+        data: {
+          sectionId: saved.id,
+          createdById: session.user.id,
+          version,
+          content,
+          wordCount,
+          reason: "MANUAL",
+          title: saved.title,
+        },
+      });
+      await recomputeBookTotals(transaction, book.id);
 
-    message = "Sección de glosario actualizada.";
-  } else {
-    try {
-      assertCanPerform(session.workspace.role, "section:create");
-    } catch {
+      return { id: saved.id, created: !existing };
+    });
+  } catch (error) {
+    if (error instanceof BookApprovedError) return errorState(error.message);
+    if (error instanceof GlossaryPermissionError) {
       return errorState("No tienes permisos para crear la sección de glosario.");
     }
 
-    const last = await prisma.bookSection.aggregate({
-      where: { bookId: book.id, deletedAt: null },
-      _max: { sortOrder: true },
-    });
-
-    await prisma.bookSection.create({
-      data: {
-        bookId: book.id,
-        type: "GLOSSARY",
-        title: "Glosario",
-        content: document as unknown as Prisma.InputJsonValue,
-        wordCount,
-        sortOrder: (last._max.sortOrder ?? 0) + 1,
-      },
-    });
-
-    message = "Sección de glosario creada.";
+    logActionError("books.glossary_sync_error", context, error);
+    return errorState("No se ha podido generar el glosario. Inténtalo de nuevo.");
   }
 
   await writeAuditLog(
@@ -347,12 +333,14 @@ export async function syncGlossarySectionAction(
       entityId: book.id,
       workspaceId: session.workspace.id,
       actorId: session.user.id,
-      metadata: { terms: terms.length, sectionId: existing?.id ?? null },
+      metadata: { terms: terms.length, sectionId: section.id },
     },
     context,
   );
 
   revalidateGlossary(book.id);
 
-  return successState(message);
+  return successState(
+    section.created ? "Sección de glosario creada." : "Sección de glosario actualizada.",
+  );
 }

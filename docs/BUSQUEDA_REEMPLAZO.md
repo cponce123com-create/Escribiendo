@@ -6,8 +6,11 @@ cambiar una expresión en todo el manuscrito con revisión previa.
 
 ## Alcance
 
-- Recorre **todas las secciones** del libro y busca solo en los nodos de texto de
-  Tiptap. La estructura, las marcas (negrita, cursiva, enlaces) y los atributos
+- El panel lateral del editor usa el mismo código (`lib/books/manuscript-search.ts`),
+  así que encuentra y cambia exactamente lo mismo.
+- Recorre **todas las secciones** del libro, en orden de lectura, y busca en el texto
+  tal como se lee: una frase con una palabra en cursiva también se encuentra. Lo
+  nuevo toma el formato de la primera letra sustituida. La estructura, las marcas (negrita, cursiva, enlaces) y los atributos
   (notas al pie, imágenes, notas al margen) quedan intactos.
 - La búsqueda es **siempre literal**. Se retiró el modo regex (AUD-01) porque
   una expresión con retroceso catastrófico podía bloquear la única instancia.
@@ -16,8 +19,7 @@ cambiar una expresión en todo el manuscrito con revisión previa.
   El reemplazo inserta `$1` literalmente.
 - Opciones: distinguir mayúsculas y palabra completa (con límites Unicode, así
   que «Ana» no coincide dentro de «Anabel»).
-- Límite de **5 000 coincidencias** por operación. Si se alcanza, la vista
-  previa lo avisa y el reemplazo se rechaza: hay que acotar la búsqueda.
+- No hay límite de coincidencias: se cambian todas o ninguna.
 
 ## Seguridad
 
@@ -25,10 +27,10 @@ cambiar una expresión en todo el manuscrito con revisión previa.
 - El reemplazo se calcula en el servidor: no se confía en el recuento del
   cliente.
 - Cada sección modificada guarda una **revisión manual** (`reason: MANUAL`) con
-  su contenido anterior y el nuevo recuento de palabras.
-- El guardado usa comprobación de versión dentro de una transacción serializable:
-  si alguien editó una sección mientras se revisaba el resultado, la operación
-  completa se cancela.
+  su contenido y el nuevo recuento de palabras.
+- El reemplazo bloquea el libro y lee el texto en ese momento, dentro de una sola
+  transacción: nunca trabaja sobre una versión vieja ni deja el libro a medias.
+- Un libro aprobado no se modifica: antes hay que devolverlo a escritura.
 - Se registra en la auditoría como `BOOK_SEARCH_REPLACE` con consulta, reemplazo,
   opciones, secciones y número de cambios.
 

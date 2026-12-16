@@ -2,25 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import {
-  countWordsInDocument,
-  parseTiptapDocument,
-  type TiptapDocument,
-} from "@escribiendo/book-schema";
-import type { Prisma } from "@escribiendo/database";
 import { prisma } from "@/lib/db";
 import { getSession, type SessionContext } from "@/lib/auth/session";
 import { writeAuditLog } from "@/lib/auth/audit";
 import { assertServerActionOrigin, type RequestContext } from "@/lib/security/request-context";
 import { canPerform } from "./permissions";
-import { withSerializableRetry } from "./serializable";
 import {
-  buildSearchPattern,
-  MAX_MATCHES,
-  replaceDocument,
-  searchDocument,
-  type MatchExcerpt,
-} from "./search-replace";
+  ManuscriptReplaceError,
+  replaceInManuscript,
+  searchManuscript,
+  type SectionMatches,
+} from "./manuscript-search";
+import { buildSearchPattern } from "./search-replace";
+import { withSerializableRetry } from "./serializable";
+import { BookApprovedError } from "./writable-book";
+import { logActionError } from "@/lib/action-logging";
 
 const optionsSchema = z.object({
   query: z.string().trim().min(1).max(200),
@@ -30,16 +26,8 @@ const optionsSchema = z.object({
   replacement: z.string().max(200).optional(),
 });
 
-export interface SearchSectionResult {
-  sectionId: string;
-  sectionTitle: string;
-  count: number;
-  excerpts: MatchExcerpt[];
-}
-
 export type SearchBookResponse =
-  | { ok: true; total: number; sections: SearchSectionResult[]; truncated: boolean }
-  | { ok: false; error: string };
+  { ok: true; total: number; sections: SectionMatches[] } | { ok: false; error: string };
 
 export type ReplaceBookResponse =
   { ok: true; sections: number; replacements: number } | { ok: false; error: string };
@@ -110,54 +98,22 @@ export async function searchBook(
     return { ok: false, error: built.error };
   }
 
-  const sections = await prisma.bookSection.findMany({
-    where: { bookId: loaded.book.id, deletedAt: null },
-    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-    select: { id: true, title: true, content: true },
-  });
+  const sections = await searchManuscript(
+    prisma,
+    { workspaceId: loaded.session.workspace.id, bookId: loaded.book.id },
+    built.pattern,
+  );
 
-  const results: SearchSectionResult[] = [];
-  let total = 0;
-  let truncated = false;
-
-  for (const section of sections) {
-    let document: TiptapDocument;
-
-    try {
-      document = parseTiptapDocument(section.content);
-    } catch {
-      continue;
-    }
-
-    const found = searchDocument(document, built.pattern, {
-      maxMatches: Math.max(0, MAX_MATCHES - total),
-    });
-
-    if (found.count > 0) {
-      total += found.count;
-      results.push({
-        sectionId: section.id,
-        sectionTitle: section.title,
-        count: found.count,
-        excerpts: found.excerpts,
-      });
-    }
-
-    if (found.truncated) {
-      truncated = true;
-      break;
-    }
-  }
-
-  return { ok: true, total, sections: results, truncated };
+  return {
+    ok: true,
+    total: sections.reduce((sum, section) => sum + section.count, 0),
+    sections,
+  };
 }
 
 /**
- * Reemplaza en todas las secciones afectadas.
- *
- * Cada sección se guarda como una revisión manual nueva y con comprobación de
- * versión: si alguien editó una sección mientras se revisaba el resultado, la
- * operación completa se cancela en lugar de pisar su trabajo.
+ * Reemplaza en todo el libro de una vez: se cambian todas las coincidencias o
+ * ninguna. Cada sección cambiada guarda una revisión para poder volver atrás.
  */
 export async function replaceInBook(
   bookId: string,
@@ -182,104 +138,36 @@ export async function replaceInBook(
   }
 
   const replacement = parsed.data.replacement ?? "";
-  const sections = await prisma.bookSection.findMany({
-    where: { bookId: loaded.book.id, deletedAt: null },
-    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-    select: { id: true, title: true, content: true, version: true },
-  });
-
-  const planned: Array<{
-    section: (typeof sections)[number];
-    document: TiptapDocument;
-  }> = [];
-  let total = 0;
-
-  for (const section of sections) {
-    let document: TiptapDocument;
-
-    try {
-      document = parseTiptapDocument(section.content);
-    } catch {
-      continue;
-    }
-
-    const found = searchDocument(document, built.pattern, {
-      maxMatches: Math.max(0, MAX_MATCHES - total),
-    });
-
-    if (found.count === 0) {
-      continue;
-    }
-
-    total += found.count;
-
-    if (total > MAX_MATCHES) {
-      return {
-        ok: false,
-        error: `La búsqueda supera las ${MAX_MATCHES} coincidencias. Acota el texto antes de reemplazar.`,
-      };
-    }
-
-    planned.push({ section, document });
-  }
-
-  if (planned.length === 0) {
-    return { ok: true, sections: 0, replacements: 0 };
-  }
-
-  let replacements = 0;
+  const { session, book } = loaded;
+  let result: { sectionIds: string[]; replacements: number };
 
   try {
-    await withSerializableRetry(() =>
-      prisma.$transaction(async (transaction) => {
-        replacements = 0;
-
-        for (const { section, document } of planned) {
-          const replaced = replaceDocument(document, built.pattern, replacement, {
-            literal: true,
-          });
-          const wordCount = countWordsInDocument(replaced.document);
-          const nextVersion = section.version + 1;
-
-          await transaction.sectionRevision.create({
-            data: {
-              sectionId: section.id,
-              createdById: loaded.session.user.id,
-              version: nextVersion,
-              content: replaced.document as unknown as Prisma.InputJsonValue,
-              wordCount,
-              reason: "MANUAL",
-              title: section.title,
-            },
-          });
-
-          const saved = await transaction.bookSection.updateMany({
-            where: {
-              id: section.id,
-              bookId: loaded.book.id,
-              version: section.version,
-              deletedAt: null,
-            },
-            data: {
-              content: replaced.document as unknown as Prisma.InputJsonValue,
-              wordCount,
-              version: nextVersion,
-            },
-          });
-
-          if (saved.count !== 1) {
-            throw new Error("SECTION_VERSION_CONFLICT");
-          }
-
-          replacements += replaced.replacements;
-        }
-      }),
+    result = await withSerializableRetry(() =>
+      prisma.$transaction(
+        (transaction) =>
+          replaceInManuscript(
+            transaction,
+            { workspaceId: session.workspace.id, bookId: book.id, userId: session.user.id },
+            built.pattern,
+            replacement,
+          ),
+        { isolationLevel: "ReadCommitted", timeout: 30_000 },
+      ),
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof ManuscriptReplaceError || error instanceof BookApprovedError) {
+      return { ok: false, error: error.message };
+    }
+
+    logActionError("books.search_replace_error", loaded.context, error);
     return {
       ok: false,
-      error: "Otra persona ha editado una de las secciones. Vuelve a buscar y repite el reemplazo.",
+      error: "No se pudo completar el reemplazo. No se modificó ninguna sección.",
     };
+  }
+
+  if (result.sectionIds.length === 0) {
+    return { ok: true, sections: 0, replacements: 0 };
   }
 
   await writeAuditLog(
@@ -295,14 +183,23 @@ export async function replaceInBook(
         regex: false,
         caseSensitive: parsed.data.caseSensitive === true,
         wholeWord: parsed.data.wholeWord === true,
-        sections: planned.length,
-        replacements,
+        sections: result.sectionIds.length,
+        replacements: result.replacements,
       },
     },
     loaded.context,
   );
 
-  for (const path of ["", "/edit", "/review"]) revalidatePath(`/books/${loaded.book.id}${path}`);
+  for (const path of ["/books", "/dashboard"]) revalidatePath(path);
+  for (const path of [
+    "",
+    "/edit",
+    "/review",
+    "/preview",
+    "/export",
+    ...result.sectionIds.map((id) => `/sections/${id}`),
+  ])
+    revalidatePath(`/books/${book.id}${path}`);
 
-  return { ok: true, sections: planned.length, replacements };
+  return { ok: true, sections: result.sectionIds.length, replacements: result.replacements };
 }

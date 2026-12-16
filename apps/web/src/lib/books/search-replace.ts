@@ -3,13 +3,14 @@ import type { TiptapDocument, TiptapNode } from "@escribiendo/book-schema";
 /**
  * Búsqueda y reemplazo sobre el contenido de las secciones.
  *
- * Solo se tocan los nodos de texto: la estructura, las marcas y los atributos
- * (notas al pie, imágenes, notas al margen) quedan intactos. La búsqueda es
- * siempre es literal: nunca se ejecutan expresiones aportadas por el usuario.
+ * Solo se toca el texto: la estructura, las marcas y los atributos (notas al
+ * pie, imágenes, notas al margen) quedan intactos. Una negrita o una cursiva
+ * parten una frase en varios nodos; aquí se busca en la frase entera, tal como
+ * se lee. La búsqueda es siempre literal: nunca se ejecutan expresiones
+ * aportadas por el usuario.
  */
 
 export const MAX_QUERY_LENGTH = 200;
-export const MAX_MATCHES = 5_000;
 export const MAX_EXCERPTS_PER_SECTION = 3;
 
 const BACKSLASH = String.fromCharCode(92);
@@ -49,7 +50,6 @@ export interface MatchExcerpt {
 export interface DocumentSearchResult {
   count: number;
   excerpts: MatchExcerpt[];
-  truncated: boolean;
 }
 
 export interface DocumentReplaceResult {
@@ -118,51 +118,112 @@ function excerptAround(text: string, start: number, end: number): MatchExcerpt {
   };
 }
 
+function isText(node: TiptapNode | undefined): node is TiptapNode & { text: string } {
+  return node !== undefined && typeof node.text === "string";
+}
+
+/** Final (excluido) del tramo de nodos de texto seguidos que empieza en `start`. */
+function runEnd(content: readonly TiptapNode[], start: number): number {
+  let end = start;
+  while (isText(content[end])) end += 1;
+  return end;
+}
+
 /** Cuenta coincidencias y recoge extractos sin modificar el documento. */
 export function searchDocument(
   document: TiptapDocument,
   pattern: RegExp,
-  options: { maxMatches?: number; maxExcerpts?: number } = {},
+  options: { maxExcerpts?: number } = {},
 ): DocumentSearchResult {
-  const maxMatches = options.maxMatches ?? MAX_MATCHES;
   const maxExcerpts = options.maxExcerpts ?? MAX_EXCERPTS_PER_SECTION;
   const excerpts: MatchExcerpt[] = [];
   let count = 0;
-  let truncated = false;
 
-  const visit = (node: TiptapNode): void => {
-    if (truncated) {
-      return;
-    }
+  const visit = (content: readonly TiptapNode[]): void => {
+    for (let index = 0; index < content.length; index += 1) {
+      const end = runEnd(content, index);
 
-    if (typeof node.text === "string" && node.text.length > 0) {
-      for (const match of node.text.matchAll(clone(pattern))) {
-        if (count >= maxMatches) {
-          truncated = true;
-          return;
-        }
+      if (end === index) {
+        visit(content[index]?.content ?? []);
+        continue;
+      }
 
+      const text = content
+        .slice(index, end)
+        .map((node) => node.text)
+        .join("");
+
+      for (const match of text.matchAll(clone(pattern))) {
         count += 1;
 
         if (excerpts.length < maxExcerpts) {
-          const start = match.index ?? 0;
-          excerpts.push(excerptAround(node.text, start, start + match[0].length));
+          excerpts.push(excerptAround(text, match.index, match.index + match[0].length));
         }
       }
-    }
 
-    for (const child of node.content ?? []) {
-      visit(child);
+      index = end - 1;
     }
   };
 
-  visit(document);
+  visit(document.content);
 
-  return { count, excerpts, truncated };
+  return { count, excerpts };
 }
 
 /**
- * Reemplaza en los nodos de texto y devuelve un documento nuevo.
+ * Reemplaza en un tramo de texto.
+ *
+ * Lo nuevo toma el formato de la primera letra sustituida. Un nodo que se
+ * queda sin texto desaparece: el editor no admite nodos vacíos.
+ */
+function replaceRun(
+  run: readonly TiptapNode[],
+  pattern: RegExp,
+  replacement: string,
+): { nodes: TiptapNode[]; count: number } {
+  const matches = [
+    ...run
+      .map((node) => node.text ?? "")
+      .join("")
+      .matchAll(clone(pattern)),
+  ].map((match) => ({ from: match.index, to: match.index + match[0].length }));
+
+  if (matches.length === 0) return { nodes: [...run], count: 0 };
+
+  const nodes: TiptapNode[] = [];
+  let offset = 0;
+  let first = 0;
+
+  for (const node of run) {
+    const source = node.text ?? "";
+    const end = offset + source.length;
+    let text = "";
+    let cursor = offset;
+
+    // Las coincidencias van en orden: las que ya quedaron atrás no se repasan.
+    while (first < matches.length && matches[first]!.to <= offset) first += 1;
+
+    for (let index = first; index < matches.length; index += 1) {
+      const match = matches[index]!;
+      if (match.from >= end) break;
+
+      if (match.from >= offset) {
+        text += source.slice(cursor - offset, match.from - offset) + replacement;
+      }
+
+      cursor = Math.min(end, match.to);
+    }
+
+    text += source.slice(cursor - offset);
+    if (text.length > 0) nodes.push(text === source ? node : { ...node, text });
+    offset = end;
+  }
+
+  return { nodes, count: matches.length };
+}
+
+/**
+ * Reemplaza en el texto y devuelve un documento nuevo.
  *
  * El reemplazo se inserta siempre tal cual, sin interpretar referencias `$1`.
  */
@@ -170,44 +231,34 @@ export function replaceDocument(
   document: TiptapDocument,
   pattern: RegExp,
   replacement: string,
-  _options: { literal: boolean },
 ): DocumentReplaceResult {
   let replacements = 0;
 
-  const replaceText = (text: string): string => {
-    const matches = [...text.matchAll(clone(pattern))].length;
-
-    if (matches === 0) {
-      return text;
-    }
-
-    replacements += matches;
-
-    return text.replace(clone(pattern), () => replacement);
-  };
-
   const transform = (node: TiptapNode): TiptapNode => {
-    if (typeof node.text === "string") {
-      const text = replaceText(node.text);
-      return text === node.text ? node : { ...node, text };
-    }
+    if (!node.content) return node;
 
-    if (!node.content) {
-      return node;
-    }
-
+    const before = replacements;
     let changed = false;
-    const content = node.content.map((child) => {
-      const next = transform(child);
+    const content: TiptapNode[] = [];
 
-      if (next !== child) {
-        changed = true;
+    for (let index = 0; index < node.content.length; index += 1) {
+      const end = runEnd(node.content, index);
+
+      if (end === index) {
+        const child = node.content[index]!;
+        const next = transform(child);
+        if (next !== child) changed = true;
+        content.push(next);
+        continue;
       }
 
-      return next;
-    });
+      const replaced = replaceRun(node.content.slice(index, end), pattern, replacement);
+      replacements += replaced.count;
+      content.push(...replaced.nodes);
+      index = end - 1;
+    }
 
-    return changed ? { ...node, content } : node;
+    return changed || replacements !== before ? { ...node, content } : node;
   };
 
   return { document: transform(document) as TiptapDocument, replacements };

@@ -26,7 +26,7 @@ const { mockPrisma, mockSession, mockContext } = vi.hoisted(() => {
     characterAnalysisTask: {
       upsert: vi.fn(),
     },
-    $queryRaw: vi.fn().mockResolvedValue([{ id: "book" }]),
+    $queryRaw: vi.fn().mockResolvedValue([{ status: "DRAFT" }]),
     $transaction: vi.fn(),
   };
 
@@ -108,6 +108,68 @@ describe("books actions", () => {
     // aquí para que cada caso parta de una sesión y un contexto válidos.
     vi.mocked(getSession).mockResolvedValue(mockSession);
     vi.mocked(assertServerActionOrigin).mockResolvedValue(mockContext);
+    mockPrisma.$queryRaw.mockResolvedValue([{ status: "DRAFT" }]);
+  });
+
+  describe("libro aprobado", () => {
+    beforeEach(() => {
+      mockPrisma.$queryRaw.mockResolvedValue([{ status: "COMPLETE" }]);
+      mockPrisma.$transaction.mockImplementation(async (cb) => cb(mockPrisma));
+      mockPrisma.bookSection.findFirst.mockResolvedValue({
+        id: ids.section,
+        bookId: ids.book,
+        title: "Uno",
+        version: 1,
+        content: { type: "doc", content: [] },
+      });
+    });
+
+    it.each([
+      [
+        "guardar",
+        saveSectionAction,
+        { version: "1", content: JSON.stringify({ type: "doc", content: [] }) },
+      ],
+      ["mover", moveSectionAction, { position: "0" }],
+      ["eliminar", deleteSectionAction, {}],
+      ["cambiar opciones", updateSectionOptionsAction, {}],
+    ] as const)("no deja %s una sección", async (_name, action, extra) => {
+      const result = await (action as typeof deleteSectionAction)(
+        { status: "idle" },
+        makeFormData({ sectionId: ids.section, ...extra }),
+      );
+
+      expect(result).toMatchObject({
+        status: "error",
+        message: expect.stringContaining("aprobado"),
+      });
+      expect(mockPrisma.sectionRevision.create).not.toHaveBeenCalled();
+      expect(mockPrisma.bookSection.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  it("si otro guardado se adelanta, enseña las dos versiones en vez de un error", async () => {
+    const base = { id: ids.section, bookId: ids.book, title: "Uno", content: {} };
+    mockPrisma.bookSection.findFirst
+      .mockResolvedValueOnce({ ...base, version: 1 })
+      .mockResolvedValueOnce({ ...base, version: 2 });
+    mockPrisma.sectionRevision.findFirst.mockResolvedValue({
+      title: "Uno",
+      content: { type: "doc", content: [] },
+      createdBy: { name: "Beto" },
+    });
+    mockPrisma.$transaction.mockRejectedValue(Object.assign(new Error(), { code: "P2002" }));
+
+    const result = await saveSectionAction(
+      { status: "idle" } as never,
+      makeFormData({
+        sectionId: ids.section,
+        version: "1",
+        content: JSON.stringify({ type: "doc", content: [] }),
+      }),
+    );
+
+    expect(result.conflict).toMatchObject({ serverVersion: 2, serverAuthor: "Beto" });
   });
 
   function makeFormData(data: Record<string, string>): FormData {
@@ -228,6 +290,7 @@ describe("books actions", () => {
     it("guarda opciones solo en el libro y espacio de trabajo autorizados", async () => {
       mockPrisma.bookSection.findFirst.mockResolvedValue({ id: ids.section, bookId: ids.book });
       mockPrisma.bookSection.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.$transaction.mockImplementation(async (cb) => cb(mockPrisma));
       const result = await updateSectionOptionsAction(
         { status: "idle" },
         makeFormData({

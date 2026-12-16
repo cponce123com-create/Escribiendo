@@ -44,6 +44,7 @@ const fixture = vi.hoisted(() => ({
     },
   ],
 }));
+vi.mock("@/components/books/approved-notice", () => ({ ApprovedNotice: () => null }));
 vi.mock("@/lib/auth/session", () => ({
   requireSession: vi.fn().mockResolvedValue({ workspace: { id: "w", role: "OWNER" } }),
 }));

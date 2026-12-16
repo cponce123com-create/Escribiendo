@@ -11,7 +11,7 @@ it("numera el capítulo siguiente sin repetir un nombre", () => {
 it("continúa dentro de la última parte, detrás de su último capítulo", async () => {
   const create = vi.fn().mockResolvedValue({ id: "nuevo", title: "Capítulo 3" });
   const transaction = {
-    $queryRaw: vi.fn(),
+    $queryRaw: vi.fn().mockResolvedValue([{ status: "DRAFT" }]),
     bookSection: {
       create,
       findMany: vi.fn().mockResolvedValue([
@@ -23,7 +23,7 @@ it("continúa dentro de la última parte, detrás de su último capítulo", asyn
       ]),
     },
   };
-  await appendChapter(transaction as never, "libro");
+  await appendChapter(transaction as never, "estudio", "libro");
   expect(create.mock.calls[0]![0].data).toMatchObject({
     parentId: "p2",
     sortOrder: 5,

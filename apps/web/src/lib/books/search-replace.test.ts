@@ -65,7 +65,6 @@ describe("searchDocument", () => {
     expect(result.excerpts).toHaveLength(2);
     expect(result.excerpts[0]?.match).toBe("Marta");
     expect(result.excerpts[0]?.after).toContain("cerró la puerta");
-    expect(result.truncated).toBe(false);
   });
 
   it("respeta mayúsculas cuando se pide", () => {
@@ -87,15 +86,41 @@ describe("searchDocument", () => {
     expect(result.excerpts[0]?.match).toBe("Ana");
   });
 
-  it("limita el número de coincidencias", () => {
-    const result = searchDocument(doc("eco eco eco eco"), pattern({ query: "eco" }), {
-      maxMatches: 2,
-    });
+  it("cuenta todas las coincidencias aunque solo enseñe algunas", () => {
+    const result = searchDocument(doc("eco ".repeat(9_000)), pattern({ query: "eco" }));
 
-    expect(result.count).toBe(2);
-    expect(result.truncated).toBe(true);
+    expect(result.count).toBe(9_000);
+    expect(result.excerpts).toHaveLength(3);
+  });
+
+  it("encuentra una frase aunque parte de ella lleve formato", () => {
+    expect(searchDocument(styled, pattern({ query: "Lucía Pérez" })).count).toBe(1);
+    expect(
+      searchDocument(styled, pattern({ query: "cía", wholeWord: true })).count,
+      "una palabra partida sigue siendo una palabra",
+    ).toBe(0);
+  });
+
+  it("no une el texto de párrafos distintos ni lo que separa un salto de línea", () => {
+    expect(searchDocument(doc("Lucía ", "Pérez"), pattern({ query: "Lucía Pérez" })).count).toBe(0);
   });
 });
+
+/** «Lucía Pérez llegó», con la mitad del nombre en negrita y la otra en cursiva. */
+const styled: TiptapDocument = {
+  type: "doc",
+  content: [
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Lu" },
+        { type: "text", text: "cía", marks: [{ type: "bold" }] },
+        { type: "text", text: " Pérez", marks: [{ type: "italic" }] },
+        { type: "text", text: " llegó" },
+      ],
+    },
+  ],
+};
 
 describe("replaceDocument", () => {
   it("reemplaza solo el texto y conserva marcas y estructura", () => {
@@ -112,9 +137,7 @@ describe("replaceDocument", () => {
       ],
     };
 
-    const result = replaceDocument(original, pattern({ query: "Marta" }), "Elena", {
-      literal: true,
-    });
+    const result = replaceDocument(original, pattern({ query: "Marta" }), "Elena");
     const first = result.document.content[0]?.content?.[0];
 
     expect(result.replacements).toBe(1);
@@ -137,27 +160,63 @@ describe("replaceDocument", () => {
       ],
     };
 
-    const result = replaceDocument(original, pattern({ query: "Marta" }), "Elena", {
-      literal: true,
-    });
+    const result = replaceDocument(original, pattern({ query: "Marta" }), "Elena");
 
     expect(result.replacements).toBe(0);
     expect(result.document).toEqual(original);
   });
 
   it("en modo literal el reemplazo no interpreta $1", () => {
-    const result = replaceDocument(doc("Marta"), pattern({ query: "Marta" }), "$1", {
-      literal: true,
-    });
+    const result = replaceDocument(doc("Marta"), pattern({ query: "Marta" }), "$1");
 
     expect(result.document.content[0]?.content?.[0]?.text).toBe("$1");
   });
 
   it("permite borrar el texto encontrado", () => {
-    const result = replaceDocument(doc("Hola mundo"), pattern({ query: " mundo" }), "", {
-      literal: true,
-    });
+    const result = replaceDocument(doc("Hola mundo"), pattern({ query: " mundo" }), "");
 
     expect(result.document.content[0]?.content?.[0]?.text).toBe("Hola");
+  });
+
+  it("reemplaza una frase partida por el formato", () => {
+    const result = replaceDocument(styled, pattern({ query: "Lucía Pérez" }), "Elena");
+
+    expect(result.replacements).toBe(1);
+    expect(result.document.content[0]?.content).toEqual([
+      { type: "text", text: "Elena" },
+      { type: "text", text: " llegó" },
+    ]);
+  });
+
+  it("no deja nodos de texto vacíos al borrar una palabra con formato", () => {
+    const result = replaceDocument(styled, pattern({ query: "cía" }), "");
+
+    expect(result.document.content[0]?.content?.map((node) => node.text)).toEqual([
+      "Lu",
+      " Pérez",
+      " llegó",
+    ]);
+  });
+
+  it("cambia varias coincidencias repartidas entre nodos", () => {
+    const original: TiptapDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "ana y a" },
+            { type: "text", text: "na y ana", marks: [{ type: "bold" }] },
+          ],
+        },
+      ],
+    };
+    const result = replaceDocument(original, pattern({ query: "ana" }), "eva");
+
+    expect(result.replacements).toBe(3);
+    expect(result.document.content[0]?.content?.map((node) => node.text)).toEqual([
+      "eva y eva",
+      " y eva",
+    ]);
   });
 });

@@ -93,6 +93,11 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
 
         {canCreate ? (
           <div className="flex flex-wrap gap-3">
+            {canDelete ? (
+              <Link className="btn btn-ghost" href="/books/papelera">
+                Papelera
+              </Link>
+            ) : null}
             <Link className="btn btn-secondary" href="/books/import">
               Importar libro
             </Link>

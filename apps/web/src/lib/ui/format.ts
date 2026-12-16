@@ -27,6 +27,16 @@ export function formatDate(value: Date): string {
   return DATE_FORMATTER.format(value);
 }
 
+const CALENDAR_DATE_FORMATTER = new Intl.DateTimeFormat("es-ES", {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
+
+/** Fecha elegida en un calendario: es un día, no un instante, y no se traslada de zona. */
+export function formatCalendarDate(value: Date): string {
+  return CALENDAR_DATE_FORMATTER.format(value);
+}
+
 export const WORKSPACE_ROLE_LABELS: Record<string, string> = {
   OWNER: "Propietario/a",
   ADMIN: "Administración",
@@ -93,6 +103,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   AUTH_PASSWORD_RESET_COMPLETED: "Contraseña restablecida",
   AUTH_PASSWORD_RESET_ISSUED_CLI: "Enlace de recuperación emitido",
   AUTH_OTHER_SESSIONS_REVOKED: "Otras sesiones cerradas",
+  BOOK_RESTORED: "Libro recuperado de la papelera",
+  BOOK_SECTION_RESTORED: "Sección recuperada de la papelera",
   ACCOUNT_PROFILE_UPDATED: "Perfil actualizado",
   STORY_PLAN_ITEM_CREATED: "Idea de planificación creada",
   STORY_PLAN_ITEM_UPDATED: "Idea de planificación actualizada",

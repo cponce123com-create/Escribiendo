@@ -4,6 +4,7 @@ import { WritingPreferencesPanel } from "@/components/writing/writing-preference
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getWorkspaceStats, listGoals } from "@/lib/writing/goals";
+import { calendarKey, dayKey } from "@/lib/writing/stats";
 import { formatNumber } from "@/lib/ui/format";
 
 export const metadata: Metadata = {
@@ -25,6 +26,10 @@ export default async function StatsPage() {
     }),
   ]);
 
+  const today = dayKey(new Date());
+  const activeGoals = goals.filter(
+    (goal) => calendarKey(goal.periodStart) <= today && calendarKey(goal.periodEnd) >= today,
+  ).length;
   const maxWords = stats.days.reduce((max, day) => Math.max(max, day.words), 0);
 
   return (
@@ -34,7 +39,7 @@ export default async function StatsPage() {
           Estadísticas y objetivos
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Contamos las palabras añadidas en cada revisión.
+          Aquí suma todo el estudio. Importar, restaurar o mover texto no cuenta como escribir.
         </p>
       </header>
 
@@ -58,7 +63,7 @@ export default async function StatsPage() {
         <div className="stat-card">
           <p className="meta-label">Objetivos activos</p>
           <p className="mt-4 font-serif text-3xl tabular-nums text-ink">
-            {formatNumber(goals.length)}
+            {formatNumber(activeGoals)}
           </p>
           <p className="mt-1 text-xs text-ink-muted">Propios de tu cuenta</p>
         </div>

@@ -12,6 +12,8 @@ import { writeAuditLog } from "@/lib/auth/audit";
 import { assertServerActionOrigin } from "@/lib/security/request-context";
 import { assertCanPerform } from "@/lib/books/permissions";
 import { recomputeBookTotals } from "@/lib/books/statistics";
+import { withSerializableRetry } from "@/lib/books/serializable";
+import { BookApprovedError, lockWritableBook } from "@/lib/books/writable-book";
 import { prisma } from "@/lib/db";
 import { prepareTitleLogo } from "@escribiendo/export-engine";
 import { titleDesign, type TitleDesign } from "./cover-design";
@@ -108,148 +110,151 @@ export async function savePart(input: {
     };
   }
   try {
-    const result = await prisma.$transaction(
-      async (tx) => {
-        const book = await tx.book.findFirstOrThrow({
-          where: { id: bookId, workspaceId, deletedAt: null },
-          select: { id: true },
-        });
-        const where = { bookId: book.id, type, deletedAt: null };
-        const old = await tx.bookSection.findFirst({
-          where: { ...where, ...(id ? { id } : {}) },
-          select: { id: true, title: true, version: true, content: true },
-        });
-        if ((old?.id ?? null) !== id || (old?.version ?? 0) !== version)
-          throw new Error("CONFLICT");
-        const previous = old ? parseTiptapDocument(old.content) : null;
-        const nodes = previous?.content ?? [];
-        const cover = part === "title" || part === "half";
-        const document = parseTiptapDocument({
-          type: "doc",
-          ...(cover && data.data.design
-            ? { attrs: { ...previous?.attrs, coverDesign: data.data.design } }
-            : previous?.attrs
-              ? { attrs: previous.attrs }
-              : {}),
-          content: cover
-            ? titlePageContent(nodes, lines, logoFile === null ? null : logo, logoWidth)
-            : partParagraphs(lines, nodes),
-        });
-        if (
-          cover &&
-          !document.content.some((node) => node.type !== "paragraph" || node.content?.length)
-        )
-          throw new Error("EMPTY");
-        const content = document as unknown as Prisma.InputJsonValue;
-        const wordCount = countWordsInDocument(document);
-        const next = { content, wordCount, version: version + 1 };
-        let position = 0;
-        if (!old) {
-          const roots = await tx.bookSection.findMany({
-            where: { bookId, parentId: null, deletedAt: null },
-            select: { type: true, sortOrder: true },
-            orderBy: { sortOrder: "asc" },
+    const result = await withSerializableRetry(() =>
+      prisma.$transaction(
+        async (tx) => {
+          await lockWritableBook(tx, workspaceId, bookId);
+          const book = await tx.book.findFirstOrThrow({
+            where: { id: bookId, workspaceId, deletedAt: null },
+            select: { id: true },
           });
-          const boundary = preliminaryKeys.some((k) => k === part)
-            ? roots.find((r) => preliminaryRank(r.type) > preliminaryRank(type))
-            : undefined;
-          position = boundary?.sortOrder ?? (roots.at(-1)?.sortOrder ?? -1) + 1;
-          if (boundary)
-            await tx.bookSection.updateMany({
-              where: { bookId, parentId: null, deletedAt: null, sortOrder: { gte: position } },
-              data: { sortOrder: { increment: 1 } },
+          const where = { bookId: book.id, type, deletedAt: null };
+          const old = await tx.bookSection.findFirst({
+            where: { ...where, ...(id ? { id } : {}) },
+            select: { id: true, title: true, version: true, content: true },
+          });
+          if ((old?.id ?? null) !== id || (old?.version ?? 0) !== version)
+            throw new Error("CONFLICT");
+          const previous = old ? parseTiptapDocument(old.content) : null;
+          const nodes = previous?.content ?? [];
+          const cover = part === "title" || part === "half";
+          const document = parseTiptapDocument({
+            type: "doc",
+            ...(cover && data.data.design
+              ? { attrs: { ...previous?.attrs, coverDesign: data.data.design } }
+              : previous?.attrs
+                ? { attrs: previous.attrs }
+                : {}),
+            content: cover
+              ? titlePageContent(nodes, lines, logoFile === null ? null : logo, logoWidth)
+              : partParagraphs(lines, nodes),
+          });
+          if (
+            cover &&
+            !document.content.some((node) => node.type !== "paragraph" || node.content?.length)
+          )
+            throw new Error("EMPTY");
+          const content = document as unknown as Prisma.InputJsonValue;
+          const wordCount = countWordsInDocument(document);
+          const next = { content, wordCount, version: version + 1 };
+          let position = 0;
+          if (!old) {
+            const roots = await tx.bookSection.findMany({
+              where: { bookId, parentId: null, deletedAt: null },
+              select: { type: true, sortOrder: true },
+              orderBy: { sortOrder: "asc" },
             });
-        }
-        const section = old
-          ? await tx.bookSection.update({
-              where: { id: old.id, version },
-              data: { ...next, includeInExport: include },
-              select: { id: true, title: true },
-            })
-          : await tx.bookSection.create({
-              data: {
-                bookId,
-                type,
-                title: partLabels[part],
-                sortOrder: position,
-                includeInExport: include,
-                ...next,
-                showTitle: ["prologue", "thanks", "notes", "bio", "books"].includes(part),
-                showInToc: part === "prologue",
-                pageBreakBefore: true,
-              },
-              select: { id: true, title: true },
+            const boundary = preliminaryKeys.some((k) => k === part)
+              ? roots.find((r) => preliminaryRank(r.type) > preliminaryRank(type))
+              : undefined;
+            position = boundary?.sortOrder ?? (roots.at(-1)?.sortOrder ?? -1) + 1;
+            if (boundary)
+              await tx.bookSection.updateMany({
+                where: { bookId, parentId: null, deletedAt: null, sortOrder: { gte: position } },
+                data: { sortOrder: { increment: 1 } },
+              });
+          }
+          const section = old
+            ? await tx.bookSection.update({
+                where: { id: old.id, version },
+                data: { ...next, includeInExport: include },
+                select: { id: true, title: true },
+              })
+            : await tx.bookSection.create({
+                data: {
+                  bookId,
+                  type,
+                  title: partLabels[part],
+                  sortOrder: position,
+                  includeInExport: include,
+                  ...next,
+                  showTitle: ["prologue", "thanks", "notes", "bio", "books"].includes(part),
+                  showInToc: part === "prologue",
+                  pageBreakBefore: true,
+                },
+                select: { id: true, title: true },
+              });
+          await tx.sectionRevision.create({
+            data: {
+              ...next,
+              sectionId: section.id,
+              title: section.title,
+              createdById: session.user.id,
+              reason: "MANUAL",
+            },
+          });
+          if (part === "legal") {
+            const edition = await tx.bookEdition.findFirst({
+              where: { bookId },
+              orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+              select: { id: true, settings: true },
             });
-        await tx.sectionRevision.create({
-          data: {
-            ...next,
-            sectionId: section.id,
-            title: section.title,
-            createdById: session.user.id,
-            reason: "MANUAL",
-          },
-        });
-        if (part === "legal") {
-          const edition = await tx.bookEdition.findFirst({
-            where: { bookId },
-            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-            select: { id: true, settings: true },
-          });
-          if (edition)
-            await tx.bookEdition.update({
-              where: { id: edition.id },
-              data: {
-                settings: {
-                  ...settingsRecord(edition.settings),
-                  legalPageMode: include ? "MANUAL" : "DISABLED",
-                  legalPageSectionId: section.id,
-                } as Prisma.InputJsonObject,
-              },
+            if (edition)
+              await tx.bookEdition.update({
+                where: { id: edition.id },
+                data: {
+                  settings: {
+                    ...settingsRecord(edition.settings),
+                    legalPageMode: include ? "MANUAL" : "DISABLED",
+                    legalPageSectionId: section.id,
+                  } as Prisma.InputJsonObject,
+                },
+              });
+            const rows = await tx.editorialMatter.findMany({
+              where: { bookId, kind: "COPYRIGHT", deletedAt: null },
+              select: { id: true, data: true },
             });
-          const rows = await tx.editorialMatter.findMany({
-            where: { bookId, kind: "COPYRIGHT", deletedAt: null },
-            select: { id: true, data: true },
-          });
-          const row = rows.find((r) => settingsRecord(r.data).editionId === edition?.id);
-          const matter = {
-            sectionId: section.id,
-            enabled: include,
-            includeInExport: include,
-            mode: include ? ("MANUAL" as const) : ("DISABLED" as const),
-          };
-          if (row) await tx.editorialMatter.update({ where: { id: row.id }, data: matter });
-          else
-            await tx.editorialMatter.create({
-              data: {
-                bookId,
-                kind: "COPYRIGHT",
-                ...matter,
-                showInToc: false,
-                data: edition ? { editionId: edition.id } : {},
-              },
+            const row = rows.find((r) => settingsRecord(r.data).editionId === edition?.id);
+            const matter = {
+              sectionId: section.id,
+              enabled: include,
+              includeInExport: include,
+              mode: include ? ("MANUAL" as const) : ("DISABLED" as const),
+            };
+            if (row) await tx.editorialMatter.update({ where: { id: row.id }, data: matter });
+            else
+              await tx.editorialMatter.create({
+                data: {
+                  bookId,
+                  kind: "COPYRIGHT",
+                  ...matter,
+                  showInToc: false,
+                  data: edition ? { editionId: edition.id } : {},
+                },
+              });
+          }
+          if (part === "title" && data.data.remember && data.data.design) {
+            const key = { workspaceId, userId: session.user.id };
+            const seal = document.content.find(
+              (n) => n.type === "image" && n.attrs?.alt === LOGO_ALT,
+            );
+            const coverDefaults = JSON.stringify({
+              design: { ...data.data.design, artTitle: undefined },
+              imprint: lines[2] ?? "",
+              logo: seal?.attrs?.src,
+              width: seal?.attrs?.widthPercent,
             });
-        }
-        if (part === "title" && data.data.remember && data.data.design) {
-          const key = { workspaceId, userId: session.user.id };
-          const seal = document.content.find(
-            (n) => n.type === "image" && n.attrs?.alt === LOGO_ALT,
-          );
-          const coverDefaults = JSON.stringify({
-            design: { ...data.data.design, artTitle: undefined },
-            imprint: lines[2] ?? "",
-            logo: seal?.attrs?.src,
-            width: seal?.attrs?.widthPercent,
-          });
-          await tx.editorialPreference.upsert({
-            where: { workspaceId_userId: key },
-            create: { ...key, coverDefaults },
-            update: { coverDefaults },
-          });
-        }
-        await recomputeBookTotals(tx, bookId);
-        return { id: section.id, version: next.version };
-      },
-      { isolationLevel: "Serializable" },
+            await tx.editorialPreference.upsert({
+              where: { workspaceId_userId: key },
+              create: { ...key, coverDefaults },
+              update: { coverDefaults },
+            });
+          }
+          await recomputeBookTotals(tx, bookId);
+          return { id: section.id, version: next.version };
+        },
+        { isolationLevel: "Serializable" },
+      ),
     );
     await writeAuditLog(
       {
@@ -264,7 +269,8 @@ export async function savePart(input: {
     );
     revalidatePath(`/books/${bookId}`, "layout");
     return result;
-  } catch {
+  } catch (error) {
+    if (error instanceof BookApprovedError) return { error: error.message };
     return {
       error: "No se guardó. Comprueba si hay una versión más reciente antes de reintentar.",
     };

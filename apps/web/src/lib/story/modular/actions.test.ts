@@ -34,6 +34,7 @@ vi.mock("@/lib/db", () => ({
         },
         bookSection: { findMany: m.sections, create: m.createSection, updateMany: m.updateSection },
         $executeRaw: m.raw,
+        $queryRaw: async () => [{ status: "DRAFT" }],
         bookAsset: { findFirst: m.asset },
       }),
   },

@@ -12,6 +12,7 @@ import { assertServerActionOrigin, type RequestContext } from "@/lib/security/re
 import type { LibraryActionState } from "./action-state";
 import { appendChapter } from "./new-chapter";
 import { assertCanPerform } from "./permissions";
+import { BookApprovedError } from "./writable-book";
 
 /** Crea el capítulo siguiente y lo abre, sin formularios de por medio. */
 export async function createNextChapterAction(
@@ -49,9 +50,12 @@ export async function createNextChapterAction(
   let sectionId: string;
 
   try {
-    sectionId = (await prisma.$transaction((transaction) => appendChapter(transaction, book.id)))
-      .id;
+    const chapter = await prisma.$transaction((transaction) =>
+      appendChapter(transaction, session.workspace.id, book.id),
+    );
+    sectionId = chapter.id;
   } catch (error) {
+    if (error instanceof BookApprovedError) return errorState(error.message);
     logActionError("books.next_chapter_error", context, error);
     return errorState("No se ha podido crear el capítulo. Inténtalo de nuevo.");
   }
