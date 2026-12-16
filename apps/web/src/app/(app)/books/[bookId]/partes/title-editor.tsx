@@ -1,4 +1,5 @@
 "use client";
+import { SealShelf } from "./seal-shelf";
 import { coverSize, type TitleDesign } from "@/lib/editorial/cover-design";
 /* eslint-disable @next/next/no-img-element -- Vista local de archivos blob y JPEG incrustados, sin peticiones al optimizador. */
 import { useRef, useState } from "react";
@@ -113,7 +114,7 @@ export function TitleEditor({
     setDirty(true);
     setMessage("Cambios sin guardar");
   }
-  function selectFile(file: File) {
+  function selectFile(file: File, savedWidth?: number) {
     if (!logoFormats.includes(file.type) || !file.size || file.size > MAX_LOGO_BYTES) {
       setMessage("Usa PNG, JPG o WebP de hasta 4 MB.");
       return;
@@ -131,6 +132,7 @@ export function TitleEditor({
         setMessage("Reduce el logotipo a 16 megapíxeles como máximo.");
         return;
       }
+      if (savedWidth !== undefined) setWidth(savedWidth);
       setRatio(image.naturalHeight / image.naturalWidth);
       setLogo({ src: image.src, file });
       change();
@@ -368,6 +370,15 @@ export function TitleEditor({
                   )}
                 </div>
               </div>
+              {!half && editable && (
+                <SealShelf
+                  key={ownerKey}
+                  owner={ownerKey}
+                  source={logo.src ? () => logo.file || readDraftLogo(logo.src) : undefined}
+                  width={width}
+                  apply={selectFile}
+                />
+              )}
               {!half && logo.src && (
                 <label>
                   Tamaño del logotipo
@@ -385,6 +396,9 @@ export function TitleEditor({
                           Original · {initialLogo.widthPercent} %
                         </option>
                       )}
+                    {width !== initialLogo?.widthPercent && ![16, 24, 36].includes(width) && (
+                      <option value={width}>Sello · {width} %</option>
+                    )}
                     <option value={16}>Pequeño · 16 %</option>
                     <option value={24}>Mediano · 24 %</option>
                     <option value={36}>Grande · 36 %</option>
