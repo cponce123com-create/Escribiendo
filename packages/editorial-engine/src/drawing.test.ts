@@ -79,3 +79,32 @@ describe("inicial capitular", () => {
     );
   });
 });
+
+describe("justificación", () => {
+  it.each(["standard", "editorial", "strict"] as const)(
+    "lleva al margen los renglones abiertos con el control %s",
+    (control) => {
+      const justified: LaidOutBlock = {
+        ...block,
+        firstLineIndentMm: 0,
+        style: { ...block.style, alignment: "justify", balanced: true, control },
+      };
+      const natural = textLinePlacement(justified, 0, 80, 0).naturalWidthMm;
+      // Un hueco de 0,6 em: por encima de los antiguos topes, que dejaban el
+      // renglón corto y el margen derecho irregular.
+      const gapMm = (6 * 25.4) / 72;
+      const line = textLinePlacement(justified, 0, natural + gapMm, 0);
+
+      expect(line.wordSpacingPt).toBeCloseTo(6, 5);
+    },
+  );
+
+  it("no abre un hueco mayor que el cuerpo de la letra", () => {
+    const justified: LaidOutBlock = {
+      ...block,
+      style: { ...block.style, alignment: "justify", balanced: true },
+    };
+
+    expect(textLinePlacement(justified, 0, 200, 0).wordSpacingPt).toBe(10);
+  });
+});

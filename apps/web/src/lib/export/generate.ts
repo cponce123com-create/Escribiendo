@@ -423,7 +423,13 @@ export async function generateFile(input: GenerateInput): Promise<GeneratedFile>
           ? pdfPages.map((page) => ({ ...page, cropMarks: true }))
           : pdfPages,
       ...(pdfFonts
-        ? { fonts: pdfFonts.programs, serifStrokeEm: input.runningHeadTemplate?.serifStrokeEm ?? 0 }
+        ? {
+            fonts: pdfFonts.programs,
+            // El refuerzo del trazo es para el papel: en pantalla los lectores
+            // lo redondean a un píxel entero y el cuerpo parece negrita.
+            serifStrokeEm:
+              input.format === "PDF_PRINT" ? (input.runningHeadTemplate?.serifStrokeEm ?? 0) : 0,
+          }
         : {}),
     });
 

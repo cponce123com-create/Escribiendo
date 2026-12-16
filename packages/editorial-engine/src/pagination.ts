@@ -435,6 +435,9 @@ export function paginate(
   const numberingStyle = geometry.pageNumbering?.style ?? "arabic";
   const minAtBottom = typography.widowOrphan.minLinesAtBottom;
   const minAtTop = typography.widowOrphan.minLinesAtTop;
+  // Mínimo profesional al que se puede ceder para no dejar un hueco al pie.
+  // El control estricto lo ha pedido expresamente el editor y no cede.
+  const relaxedMinimum = typography.body.control === "strict" ? Infinity : 2;
 
   let currentBlocks: LaidOutBlock[] = [];
   let usedHeightMm = 0;
@@ -1085,7 +1088,15 @@ export function paginate(
       }
 
       // El bloque no cabe entero: hay que partirlo.
-      const minimum = isFirstChunk && dropCap ? Math.max(minAtBottom, dropCap.lines) : minAtBottom;
+      // Si con los mínimos de la edición el párrafo entero saltaría de página y
+      // dejaría renglones vacíos al pie, se reparte con dos y dos líneas.
+      const splits = (bottom: number, top: number): boolean =>
+        capacity >= bottom && pending.length - bottom >= top;
+      const relax =
+        !splits(minAtBottom, minAtTop) && splits(relaxedMinimum, relaxedMinimum) && !dropCap;
+      const bottomLines = relax ? Math.min(minAtBottom, relaxedMinimum) : minAtBottom;
+      const topLines = relax ? Math.min(minAtTop, relaxedMinimum) : minAtTop;
+      const minimum = isFirstChunk && dropCap ? Math.max(minAtBottom, dropCap.lines) : bottomLines;
       if (capacity < minimum && usedHeightMm > 0) {
         // Huérfana: quedan menos líneas de las mínimas al pie de la página.
         diagnostics.push({
@@ -1104,9 +1115,9 @@ export function paginate(
       let take = capacity;
       const rest = pending.length - take;
 
-      if (rest > 0 && rest < minAtTop) {
+      if (rest > 0 && rest < topLines) {
         // Viuda: la continuación quedaría con muy pocas líneas arriba.
-        take = Math.max(1, pending.length - minAtTop);
+        take = Math.max(1, pending.length - topLines);
         diagnostics.push({
           code: "WIDOW",
           severity: "warning",

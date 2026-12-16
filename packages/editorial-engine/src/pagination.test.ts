@@ -907,3 +907,38 @@ it("refuerza el cierre con párrafos completos y respeta los saltos manuales", (
   expect(b.blocks.map((x) => x.id)).toEqual(["2", "3"]);
   expect(a.usedHeightMm + b.usedHeightMm).toBeCloseTo(82);
 });
+
+describe("huecos al pie con mínimos de tres líneas", () => {
+  const lineas = (control: "editorial" | "strict", min: number) =>
+    paginate(
+      [
+        // Quedan cuatro renglones libres y el párrafo siguiente tiene cinco.
+        bloque("a", palabrasiguales(PALABRAS_POR_LINEA * (LINEAS_POR_PAGINA - 4))),
+        bloque("b", palabrasiguales(PALABRAS_POR_LINEA * 5)),
+        bloque("c", palabrasiguales(PALABRAS_POR_LINEA * 6)),
+      ],
+      GEOMETRY,
+      {
+        ...TIPOGRAFIA,
+        body: { ...ESTILO, control },
+        widowOrphan: { minLinesAtBottom: min, minLinesAtTop: min },
+      },
+    ).pages.map((page) => page.blocks.map((block) => [block.id, block.lines.length]));
+
+  it("reparte el párrafo en lugar de dejar cuatro renglones vacíos", () => {
+    expect(lineas("editorial", 3)).toEqual([
+      [
+        ["a", LINEAS_POR_PAGINA - 4],
+        ["b", 3],
+      ],
+      [
+        ["b", 2],
+        ["c", 6],
+      ],
+    ]);
+  });
+
+  it("respeta el control estricto elegido por el editor", () => {
+    expect(lineas("strict", 4)[0]).toEqual([["a", LINEAS_POR_PAGINA - 4]]);
+  });
+});

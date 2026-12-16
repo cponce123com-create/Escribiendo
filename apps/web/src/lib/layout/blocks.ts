@@ -121,6 +121,58 @@ export interface BookBlocksOptions {
   sectionMasters?: Record<string, string>;
 }
 
+/**
+ * Piezas que siempre ocupan su propia página.
+ *
+ * La portadilla, la dedicatoria o los agradecimientos nunca comparten hoja con
+ * la pieza anterior. No depende de `pageBreakBefore`: ese campo vale `false`
+ * por defecto y una dedicatoria creada a mano acababa al pie de la portadilla.
+ */
+const PRELIMINARY_SECTION_TYPES = new Set([
+  "HALF_TITLE",
+  "TITLE_PAGE",
+  "COPYRIGHT",
+  "DEDICATION",
+  "EPIGRAPH",
+  "TABLE_OF_CONTENTS",
+]);
+const OWN_PAGE_SECTION_TYPES = new Set([
+  ...PRELIMINARY_SECTION_TYPES,
+  "FOREWORD",
+  "ACKNOWLEDGMENTS",
+  "AUTHOR_NOTES",
+  "ABOUT_AUTHOR",
+  "BIBLIOGRAPHY",
+  "GLOSSARY",
+  "APPENDIX",
+  "OTHER_BOOKS",
+]);
+
+/**
+ * Aplica el salto de página que exige cada pieza del libro.
+ *
+ * También abre página lo que sigue a un preliminar, sea del tipo que sea. Un
+ * epígrafe situado dentro del cuerpo acompaña a su capítulo y conserva la
+ * elección del autor.
+ */
+export function withEditorialPageBreaks<
+  T extends Pick<PreviewSection, "type" | "isChapter" | "pageBreakBefore">,
+>(sections: readonly T[]): T[] {
+  let inBody = false;
+  let afterPreliminary = false;
+
+  return sections.map((section) => {
+    const type = section.type.toUpperCase();
+    const inlineEpigraph = type === "EPIGRAPH" && inBody;
+    const opensPage = (OWN_PAGE_SECTION_TYPES.has(type) && !inlineEpigraph) || afterPreliminary;
+
+    inBody ||= section.isChapter;
+    afterPreliminary = PRELIMINARY_SECTION_TYPES.has(type) && !inlineEpigraph;
+
+    return opensPage && !section.pageBreakBefore ? { ...section, pageBreakBefore: true } : section;
+  });
+}
+
 /** Indica si el tipo de sección presenta el título guardado. */
 export function sectionShowsTitle(type: string, title: string): boolean {
   return SECTION_TYPES_WITH_TITLE.has(type.toUpperCase()) && title.trim().length > 0;
@@ -450,9 +502,10 @@ function composeSectionBlocks(
  * tipo de sección no lo presenta (dedicatoria, cubierta, créditos).
  */
 export function bookToBlocks(
-  sections: readonly PreviewSection[],
+  sourceSections: readonly PreviewSection[],
   options: BookBlocksOptions = {},
 ): LayoutBlock[] {
+  const sections = withEditorialPageBreaks(sourceSections);
   const blocks: LayoutBlock[] = [];
   const footnotes: FootnoteCounter = { next: 1 };
   const titles = sectionDisplayTitles(sections);

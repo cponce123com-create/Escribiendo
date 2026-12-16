@@ -41,7 +41,7 @@ export function readingStyle(value?: z.infer<typeof readingSchema>) {
   if (value === "dense")
     return {
       fontSizePt: 11.6,
-      lineHeight: 1.12,
+      lineHeight: 1.2,
       letterSpacingPt: 0.08,
       serifStrokeEm: 0.012,
       serifFace: "garamond" as const,

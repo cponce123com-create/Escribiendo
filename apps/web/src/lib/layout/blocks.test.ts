@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { paginate } from "@escribiendo/editorial-engine";
 import {
   bookToBlocks,
   repeatsSectionTitle,
   sectionShowsTitle,
   seccionesExportables,
   sectionToBlocks,
+  withEditorialPageBreaks,
   type MatterLayout,
   type PreviewSection,
 } from "./blocks";
@@ -507,7 +509,7 @@ describe("bookToBlocks", () => {
     expect(bloques[1]?.text).toBe("Para Ana,\nque siempre lee.");
   });
 
-  it("conserva la dedicatoria anterior si la edición no configuró una", () => {
+  it("compone la dedicatoria en página propia aunque la sección no pida el salto", () => {
     const dedication: PreviewSection = {
       ...seccion(
         documento({ type: "paragraph", content: [{ type: "text", text: "Para Ana." }] }),
@@ -519,8 +521,11 @@ describe("bookToBlocks", () => {
     const bloques = bookToBlocks([dedication]);
 
     expect(bloques.map((bloque) => bloque.kind)).toEqual(["body"]);
-    expect(bloques[0]?.alignment).toBe("right");
-    expect(bloques[0]?.styleOverride).toBeUndefined();
+    expect(bloques[0]).toMatchObject({
+      alignment: "right",
+      breaksBefore: true,
+      styleOverride: { firstLineIndentMm: 0, spaceBeforePt: 64 },
+    });
   });
 
   it("marca el salto de página propio de la sección", () => {
@@ -798,4 +803,68 @@ it("limita el interlineado importado en la narrativa y conserva la dedicatoria",
       ?.styleOverride?.lineHeight,
   ).toBe(1.5);
   expect(sectionToBlocks(chapter)[0]?.styleOverride?.lineHeight).toBeUndefined();
+});
+
+describe("páginas propias de los preliminares", () => {
+  const texto = (value: string) =>
+    documento({ type: "paragraph", content: [{ type: "text", text: value }] });
+  const pieza = (id: string, type: string, value: string): PreviewSection => ({
+    ...seccion(texto(value)),
+    id,
+    type,
+    isChapter: ["CHAPTER", "PROLOGUE"].includes(type),
+    pageBreakBefore: false,
+  });
+
+  it("no mezcla la dedicatoria con la portadilla ni con lo que sigue", () => {
+    const portadilla = {
+      ...pieza("portadilla", "HALF_TITLE", ""),
+      content: {
+        type: "doc",
+        content: ["Donde la vida vuelve a empezar", "Editorial Sur - Lima 2026"].map((value) => ({
+          type: "paragraph",
+          content: [{ type: "text", text: value }],
+        })),
+      },
+    };
+    const blocks = bookToBlocks([
+      portadilla,
+      pieza("dedicatoria", "DEDICATION", "A ti."),
+      pieza("libre", "CUSTOM", "Nota previa."),
+      pieza("capitulo", "CHAPTER", "Empieza."),
+      pieza("gracias", "ACKNOWLEDGMENTS", "Gracias."),
+    ]);
+    const pages = paginate(
+      blocks,
+      {
+        pageWidthMm: 127,
+        pageHeightMm: 203.2,
+        marginTopMm: 22,
+        marginBottomMm: 22,
+        marginInnerMm: 25,
+        marginOuterMm: 16.5,
+        chapterStartsRecto: false,
+      },
+      {},
+    ).pages;
+
+    expect(pages.map((page) => [...new Set(page.blocks.map((block) => block.sectionId))])).toEqual([
+      ["portadilla"],
+      ["dedicatoria"],
+      ["libre"],
+      ["capitulo"],
+      ["gracias"],
+    ]);
+  });
+
+  it("deja el epígrafe del cuerpo junto a su capítulo si el autor no pide salto", () => {
+    const sections = withEditorialPageBreaks([
+      pieza("inicial", "EPIGRAPH", "Cita."),
+      pieza("capitulo", "CHAPTER", "Texto."),
+      pieza("interior", "EPIGRAPH", "Otra cita."),
+      pieza("sub", "CUSTOM", "Más texto."),
+    ]);
+
+    expect(sections.map((section) => section.pageBreakBefore)).toEqual([true, true, false, false]);
+  });
 });

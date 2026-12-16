@@ -47,6 +47,9 @@ export function dropCapCorrectionPt(
   );
 }
 
+/** Espacio añadido máximo entre palabras, en fracciones del cuerpo. */
+const MAX_WORD_SPACING_EM = 1;
+
 export interface TextLinePlacement {
   xMm: number;
   widthMm: number;
@@ -118,16 +121,11 @@ export function textLinePlacement(
             )
           : 0;
       wordSpacingPt = (Math.max(0, widthMm + hang - naturalWidthMm) / spaces) * (72 / 25.4);
-      if (block.style.balanced)
-        wordSpacingPt = Math.min(
-          wordSpacingPt,
-          block.style.fontSizePt *
-            (block.style.control === "strict"
-              ? 0.32
-              : block.style.control === "editorial"
-                ? 0.39
-                : 0.45),
-        );
+      // Un renglón justificado llega siempre al margen. Solo se deja corto el
+      // caso extremo (una o dos palabras muy largas), donde estirar abriría un
+      // hueco mayor que el propio cuerpo de la letra.
+      if (block.style.balanced && wordSpacingPt > block.style.fontSizePt * MAX_WORD_SPACING_EM)
+        wordSpacingPt = block.style.fontSizePt * MAX_WORD_SPACING_EM;
     }
   }
 
