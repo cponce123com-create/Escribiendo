@@ -168,6 +168,7 @@ export interface BreakOptions extends MeasureOptions {
   firstLineIndentMm?: number;
   /** Sangrías específicas por línea, para componer una inicial capitular. */
   lineIndentsMm?: readonly number[];
+  control?: "standard" | "editorial" | "strict";
   balanced?: boolean;
   hyphenation?: boolean;
 }
@@ -222,6 +223,7 @@ function breakParagraph(text: string, options: BreakOptions, lineOffset: number)
           (lineOffset + n === 0 ? (options.firstLineIndentMm ?? 0) : 0)),
       spaceWidth,
       hyphenation,
+      options.control,
     );
     if (plan)
       return plan.map(({ start, offset, end, cut }) => {

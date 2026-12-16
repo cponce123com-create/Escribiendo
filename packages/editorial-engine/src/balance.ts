@@ -75,8 +75,10 @@ export function balanceParagraph(
   width: (line: number) => number,
   space: number,
   hyphenate: boolean,
+  control: "standard" | "editorial" | "strict" = "standard",
 ): Span[] | undefined {
   if (!words.length || words.length > 1400 || space <= 0) return;
+  const strength = control === "strict" ? 3 : control === "editorial" ? 2 : 1;
   const lengths = words.map((w, i) => measure(i, 0, w.length, false));
   const cuts = words.map((w) => (hyphenate ? spanishBreaks(w) : []));
   const states = Array.from({ length: words.length + 1 }, () => new Map<number, Step>());
@@ -103,9 +105,9 @@ export function balanceParagraph(
         const cost =
           from.cost +
           4 +
-          (isolated ? 45 : loose ? 35 : 0) +
+          (isolated ? 45 * strength : loose ? 35 * strength : 0) +
           badness +
-          (offset ? 4 + from.consecutive * 15 : 0);
+          (offset ? 4 + from.consecutive * 15 * strength : 0);
         const bucket = states[index]!;
         const previous = bucket.get(offset);
         if (previous && previous.cost <= cost) return;
@@ -113,7 +115,7 @@ export function balanceParagraph(
           !last && gaps > 0 && gaps <= 60
             ? alignedSpaces(ends, max, space + slack / gaps, from.spaces)
             : undefined;
-        const adjusted = cost + Math.min(12, (gapsInfo?.rivers ?? 0) * 4);
+        const adjusted = cost + Math.min(12, (gapsInfo?.rivers ?? 0) * 4) * strength;
         if (!previous || previous.cost > adjusted)
           bucket.set(offset, {
             index,
@@ -131,7 +133,7 @@ export function balanceParagraph(
         const start = j === i ? from.offset : 0;
         const next = used + (start ? measure(j, start, w.length, false) : lengths[j]!);
         if (next > max) {
-          if (from.consecutive < 2 && !start && j < words.length - 1) {
+          if (from.consecutive < (control === "strict" ? 1 : 2) && !start && j < words.length - 1) {
             for (const cut of cuts[j]!) {
               const partial = used + measure(j, 0, cut, true);
               if (partial <= max) offer(j, cut, partial, j - i);

@@ -5,6 +5,8 @@ import {
   isHeadingKind,
   lineHeightMm,
   paginate,
+  balanceSpreads,
+  balanceEndings,
   textBlockSize,
   type LaidOutPage,
   type LayoutBlock,
@@ -868,4 +870,40 @@ it("no deja una huérfana al corregir la viuda del párrafo siguiente", () => {
   ).pages;
   expect(pages[0]!.blocks).toHaveLength(1);
   expect(pages[1]!.blocks[0]!.lines).toHaveLength(3);
+});
+it("alinea las bases de un pliego equilibrado sin cambiar los saltos ni estirar cierres breves", () => {
+  const page = (side: LaidOutPage["side"], usedHeightMm: number): LaidOutPage => ({
+    ...paginate([bloque("p", "texto")], GEOMETRY, TIPOGRAFIA).pages[0]!,
+    side,
+    usedHeightMm,
+    totalHeightMm: 80,
+    blocks: Array.from({ length: 6 }, (_, i) => ({
+      ...paginate([bloque(String(i), "texto")], GEOMETRY, TIPOGRAFIA).pages[0]!.blocks[0]!,
+      style: { ...ESTILO, balanced: true },
+    })),
+  });
+  const a = page("verso", 77),
+    b = page("recto", 79),
+    end = page("verso", 50);
+  balanceSpreads([a, b, end, b]);
+  expect(a.usedHeightMm).toBe(79);
+  expect(a.blocks[1]?.spaceBeforeMm).toBeCloseTo(0.4);
+  expect(a.blocks[0]?.spaceBeforeMm).toBe(0);
+  expect(end.usedHeightMm).toBe(50);
+});
+it("refuerza el cierre con párrafos completos y respeta los saltos manuales", () => {
+  const original = paginate([bloque("a", "Hola")], GEOMETRY, TIPOGRAFIA).pages[0]!;
+  const paragraph = (id: string) => ({
+    ...original.blocks[0]!,
+    sectionId: "cap",
+    id,
+    firstOfSection: false,
+  });
+  const a = { ...original, usedHeightMm: 78, blocks: [paragraph("1"), paragraph("2")] };
+  const b = { ...original, usedHeightMm: 4, blocks: [paragraph("3")] };
+  balanceEndings([a, b], 4, new Set(["3"]));
+  expect(b.blocks).toHaveLength(1);
+  balanceEndings([a, b], 4);
+  expect(b.blocks.map((x) => x.id)).toEqual(["2", "3"]);
+  expect(a.usedHeightMm + b.usedHeightMm).toBeCloseTo(82);
 });

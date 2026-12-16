@@ -31,6 +31,7 @@ export const typographyStyleSchema = z
     letterSpacingPt: z.number().min(-2).max(10).default(0),
     uppercase: z.boolean().default(false),
     smallCaps: z.boolean().default(false),
+    control: z.enum(["standard", "editorial", "strict"]).optional(),
     balanced: z.boolean().optional(),
     hyphenation: z.boolean().default(false),
     /** El bloque no debe quedar separado del bloque siguiente. */

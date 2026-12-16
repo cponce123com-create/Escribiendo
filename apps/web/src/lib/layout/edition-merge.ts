@@ -3,6 +3,10 @@ import type { EditionSummary } from "./profiles";
 import { appliedTrim, trimChoices } from "./trim";
 import {
   chapterFromSettings,
+  controlSchema,
+  controls,
+  readingSchema,
+  readingLabels,
   chapterSchema,
   chapterLabels,
   ornamentFromSettings,
@@ -19,6 +23,8 @@ export const designSchema = z.object({
   chapter: chapterSchema,
   scene: sceneSchema,
   ornament: ornamentSchema,
+  control: controlSchema.optional(),
+  reading: readingSchema.optional(),
   balanced: z.boolean(),
   overrides: overridesSchema,
 });
@@ -46,6 +52,8 @@ export const designLabels = {
   scene: "Separador de escenas",
   chapter: "Títulos de capítulo",
   ornament: "Adorno de capítulo",
+  control: "Control tipográfico",
+  reading: "Cuerpo del texto",
   balanced: "Justificación",
   overrides: "Estilo del capítulo",
 };
@@ -55,6 +63,10 @@ export function describeValue(
   names: Map<string, string>,
 ) {
   if (value === undefined) return "Heredado";
+  if (field === "control" && typeof value === "string" && Object.hasOwn(controls, value))
+    return controls[value as keyof typeof controls].label;
+  if (field === "reading" && typeof value === "string" && Object.hasOwn(readingLabels, value))
+    return readingLabels[value as keyof typeof readingLabels];
   if (typeof value === "boolean") return value ? "Sí" : "No";
   if (value === "template" && field === "size") return "De la plantilla";
   if (field === "size" && Object.hasOwn(trimChoices, value))
@@ -117,6 +129,8 @@ export function mergeDesign(
     chapter: pick("chapter", base.chapter, mine.chapter, current.chapter),
     ornament: pick("ornament", base.ornament, mine.ornament, current.ornament),
     scene: pick("scene", base.scene, mine.scene, current.scene),
+    control: pick("control", base.control, mine.control, current.control),
+    reading: pick("reading", base.reading, mine.reading, current.reading),
     balanced: pick("balanced", base.balanced, mine.balanced, current.balanced),
     overrides,
   };

@@ -119,7 +119,15 @@ export function textLinePlacement(
           : 0;
       wordSpacingPt = (Math.max(0, widthMm + hang - naturalWidthMm) / spaces) * (72 / 25.4);
       if (block.style.balanced)
-        wordSpacingPt = Math.min(wordSpacingPt, block.style.fontSizePt * 0.45);
+        wordSpacingPt = Math.min(
+          wordSpacingPt,
+          block.style.fontSizePt *
+            (block.style.control === "strict"
+              ? 0.32
+              : block.style.control === "editorial"
+                ? 0.39
+                : 0.45),
+        );
     }
   }
 

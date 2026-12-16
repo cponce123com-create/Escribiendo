@@ -112,6 +112,8 @@ describe("vista previa paginada", () => {
     expect(preview?.dropCaps).toBe(true);
     expect(mockBookToBlocks).toHaveBeenCalledWith(expect.any(Array), {
       preservePdfSpacing: false,
+      explicitLeading: false,
+      reuseSection: expect.any(Function),
       dropCaps: true,
       dropCapLines: 3,
       frontMatter: [],
@@ -127,6 +129,8 @@ describe("vista previa paginada", () => {
     expect(preview?.dropCaps).toBe(false);
     expect(mockBookToBlocks).toHaveBeenCalledWith(expect.any(Array), {
       preservePdfSpacing: false,
+      explicitLeading: false,
+      reuseSection: expect.any(Function),
       dropCaps: false,
       dropCapLines: 3,
       frontMatter: [],
@@ -189,6 +193,8 @@ describe("vista previa paginada", () => {
     expect(preview?.dropCapLines).toBe(2);
     expect(mockBookToBlocks).toHaveBeenCalledWith(expect.any(Array), {
       preservePdfSpacing: false,
+      explicitLeading: false,
+      reuseSection: expect.any(Function),
       dropCaps: true,
       dropCapLines: 2,
       frontMatter: [],

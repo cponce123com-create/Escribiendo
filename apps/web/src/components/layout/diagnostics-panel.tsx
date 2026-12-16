@@ -38,7 +38,8 @@ export function DiagnosticsPanel({ diagnostics }: DiagnosticsPanelProps) {
     (d) => d.severity === "error" || !automatic.some((code) => code === d.code),
   );
   const errors = review.filter((d) => d.severity === "error");
-  const rest = review.filter((d) => d.severity !== "error");
+  const rest = review.filter((d) => d.severity === "warning");
+  const notes = review.filter((d) => d.severity === "info");
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       <h2 className="font-semibold">
@@ -57,9 +58,19 @@ export function DiagnosticsPanel({ diagnostics }: DiagnosticsPanelProps) {
       )}
       {rest.length > 0 && (
         <details>
-          <summary className="cursor-pointer">Avisos y notas ({rest.length})</summary>
+          <summary className="cursor-pointer">Avisos por revisar ({rest.length})</summary>
           <ul className="mt-2 space-y-2">
             {rest.map((diagnostic, i) => (
+              <DiagnosticRow key={i} diagnostic={diagnostic} />
+            ))}
+          </ul>
+        </details>
+      )}
+      {notes.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-ink-soft">Notas ({notes.length})</summary>
+          <ul className="mt-2 space-y-2">
+            {notes.map((diagnostic, i) => (
               <DiagnosticRow key={i} diagnostic={diagnostic} />
             ))}
           </ul>
@@ -80,7 +91,7 @@ export function DiagnosticsPanel({ diagnostics }: DiagnosticsPanelProps) {
                         : "Páginas en blanco para abrir a la derecha"}{" "}
                     ({items.length})
                   </strong>{" "}
-                  · Págs. {Array.from(new Set(items.map((d) => d.page))).join(", ")}
+                  · Págs. {pageRanges(items.map((d) => d.page))}
                 </p>
               ),
           )}
@@ -109,4 +120,17 @@ function DiagnosticRow({ diagnostic }: { diagnostic: LayoutDiagnostic }) {
       <p className="mt-1 text-sm leading-relaxed text-ink-soft">{diagnostic.message}</p>
     </li>
   );
+}
+
+function pageRanges(pages: (number | undefined)[]) {
+  const sorted = [...new Set(pages.filter((n): n is number => typeof n === "number"))].sort(
+    (a, b) => a - b,
+  );
+  const labels: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const start = sorted[i]!;
+    while (i + 1 < sorted.length && sorted[i + 1] === sorted[i]! + 1) i++;
+    labels.push(start === sorted[i] ? String(start) : start + "–" + sorted[i]);
+  }
+  return labels.join(", ") || "—";
 }
