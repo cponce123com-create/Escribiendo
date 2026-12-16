@@ -223,7 +223,9 @@ describe("buildPdf", () => {
     expect(text).toContain("/Title <FEFF");
     // Cada marcador apunta a su página, y el primero enlaza con el segundo.
     const pages = [...text.matchAll(/(\d+) 0 obj\s*<< \/Type \/Page \//gu)].map((m) => m[1]);
-    const items = [...text.matchAll(/(\d+) 0 obj\s*<< \/Title <FEFF/gu)].map((m) => m[1]);
+    const items = [...text.matchAll(/(\d+) 0 obj\s*<< \/Title <[0-9A-F]+> \/Parent/gu)].map(
+      (m) => m[1],
+    );
     expect([...text.matchAll(/\/Dest \[(\d+) 0 R \/Fit\]/gu)].map((m) => m[1])).toEqual(pages);
     expect(text).toContain(`/Next ${items[1]} 0 R`);
   });
