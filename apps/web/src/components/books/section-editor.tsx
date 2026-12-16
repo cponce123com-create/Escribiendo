@@ -1,5 +1,6 @@
 "use client";
 import { AUTOSAVE_MIN_INTERVAL_MS } from "@/lib/editor/autosave";
+import { expectOwnVersion, forgetOwnVersion, isOwnVersion } from "@/lib/editor/own-versions";
 import { draftRecoveryDecision } from "@/lib/editor/draft-recovery";
 import { FOOTNOTE_EDIT_EVENT, parseFootnoteEdit } from "@/lib/editor/footnote-edit";
 
@@ -146,7 +147,25 @@ function textoBorrador(record: DraftRecord): string {
   }
 }
 
-export function SectionEditor({
+/**
+ * Mantiene vivo el editor entre guardados.
+ *
+ * Solo lo reconstruye cuando la versión nueva viene de fuera de esta pestaña.
+ */
+export function SectionEditor(props: SectionEditorProps) {
+  const [mounted, setMounted] = useState({ version: props.version, generation: 0 });
+
+  if (mounted.version !== props.version) {
+    setMounted({
+      version: props.version,
+      generation: mounted.generation + (isOwnVersion(props.sectionId, props.version) ? 0 : 1),
+    });
+  }
+
+  return <MountedSectionEditor key={mounted.generation} {...props} />;
+}
+
+function MountedSectionEditor({
   sectionId,
   sectionTitle,
   bookId,
@@ -635,6 +654,9 @@ export function SectionEditor({
       requestRef.current = peticion;
 
       const versionLocalAlEnviar = localVersionRef.current;
+      const versionEsperada = versionRef.current + 1;
+      let confirmada = false;
+      expectOwnVersion(sectionId, versionEsperada);
 
       dispatch({ type: "sync-start" });
 
@@ -692,6 +714,8 @@ export function SectionEditor({
         autosaveNotBeforeRef.current = 0;
         const versionGuardada = resultado.savedVersion ?? versionRef.current;
         versionRef.current = versionGuardada;
+        expectOwnVersion(sectionId, versionGuardada);
+        confirmada = versionGuardada === versionEsperada;
 
         // Si se ha escrito mientras la petición estaba en curso, lo guardado
         // es una versión anterior: el texto nuevo sigue pendiente.
@@ -717,11 +741,9 @@ export function SectionEditor({
               selectedDraftKey,
             );
           }
-          // No se refresca la ruta aquí. La página monta este editor con una
-          // clave que incluye la versión de la sección: un refresco tras
-          // guardar lo desmontaría y se perderían la confirmación visible, el
-          // cursor y el historial de deshacer. La acción ya revalida la ruta,
-          // así que el refresco llega al navegar o al restaurar una revisión.
+          // No se refresca la ruta aquí: la acción ya la revalida. La versión
+          // que llega con ese refresco está anotada como propia y no
+          // reconstruye el editor.
         }
       } catch {
         if (peticion !== requestRef.current) {
@@ -730,6 +752,7 @@ export function SectionEditor({
 
         dispatch({ type: "sync-offline" });
       } finally {
+        if (!confirmada) forgetOwnVersion(sectionId, versionEsperada);
         requestInFlightRef.current = false;
         if (flushAfterRequestRef.current && peticion === requestRef.current) {
           flushAfterRequestRef.current = false;

@@ -44,3 +44,37 @@ test("del título a la primera frase sin formularios intermedios", async ({ page
     new URL(firstChapter).pathname,
   );
 });
+
+test("guardar no reconstruye el editor ni borra lo que se sigue escribiendo", async ({ page }) => {
+  await page.goto("/books/new");
+  await page.getByLabel("Título", { exact: true }).fill("Continuo " + randomUUID());
+  await page.getByLabel("Autoría").fill("Ana Torres");
+  await page.getByRole("button", { name: "Crear y empezar a escribir" }).click();
+
+  const editor = page.locator(".ProseMirror");
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  await editor.click();
+  await editor.evaluate((element) => element.setAttribute("data-mismo", "si"));
+
+  let text = "";
+  for (let round = 1; round <= 4; round++) {
+    const sentence = `Frase ${round}. `;
+    await page.keyboard.type(sentence);
+    text += sentence;
+    await page.keyboard.press("ControlOrMeta+s");
+    // Se sigue tecleando sin volver a hacer clic, mientras el guardado viaja.
+    const more = `Sigo ${round}. `;
+    await page.keyboard.type(more, { delay: 30 });
+    text += more;
+    await expect(page.getByText("Guardado en el servidor.")).toBeVisible({ timeout: 15_000 });
+    await expect(editor).toHaveText(text.trim());
+  }
+  await expect(editor).toHaveAttribute("data-mismo", "si");
+  // La recarga espera a que el último guardado esté confirmado.
+  await page.getByRole("button", { name: "Guardar manuscrito" }).click();
+  await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false", {
+    timeout: 15_000,
+  });
+  await page.reload();
+  await expect(editor).toHaveText(text.trim());
+});

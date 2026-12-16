@@ -1,0 +1,273 @@
+{
+  "numTotalTestSuites": 4,
+  "numPassedTestSuites": 2,
+  "numFailedTestSuites": 2,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 21,
+  "numPassedTests": 20,
+  "numFailedTests": 1,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1797442083497,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf produce un archivo que empieza por la cabecera PDF",
+          "status": "passed",
+          "title": "produce un archivo que empieza por la cabecera PDF",
+          "duration": 2.9596600000000137,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf declara el número de páginas del documento",
+          "status": "passed",
+          "title": "declara el número de páginas del documento",
+          "duration": 1.1657199999999932,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf declara solo las fuentes estándar que usa el texto",
+          "status": "passed",
+          "title": "declara solo las fuentes estándar que usa el texto",
+          "duration": 1.0943309999999826,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf escribe el texto de cada página",
+          "status": "passed",
+          "title": "escribe el texto de cada página",
+          "duration": 0.9635040000000004,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf escapa los paréntesis y las barras invertidas del texto",
+          "status": "passed",
+          "title": "escapa los paréntesis y las barras invertidas del texto",
+          "duration": 1.047138000000018,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf conserva los metadatos del documento",
+          "status": "passed",
+          "title": "conserva los metadatos del documento",
+          "duration": 0.6941869999999994,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf cierra el diccionario de metadatos con sintaxis PDF válida",
+          "status": "passed",
+          "title": "cierra el diccionario de metadatos con sintaxis PDF válida",
+          "duration": 0.5987989999999854,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf usa la caja de la hoja acabada como CropBox y TrimBox",
+          "status": "passed",
+          "title": "usa la caja de la hoja acabada como CropBox y TrimBox",
+          "duration": 0.7050089999999898,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf añade el sangrado a la hoja física y marca la caja de sangre",
+          "status": "passed",
+          "title": "añade el sangrado a la hoja física y marca la caja de sangre",
+          "duration": 1.0157389999999964,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf no incluye marcas de corte cuando no se piden",
+          "status": "passed",
+          "title": "no incluye marcas de corte cuando no se piden",
+          "duration": 0.7066910000000064,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf genera el mismo archivo para el mismo documento",
+          "status": "passed",
+          "title": "genera el mismo archivo para el mismo documento",
+          "duration": 1.0482470000000035,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf posiciona el texto en la línea base indicada",
+          "status": "passed",
+          "title": "posiciona el texto en la línea base indicada",
+          "duration": 0.6835010000000068,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf escribe los marcadores de navegacion y los enlaza con sus paginas",
+          "status": "failed",
+          "title": "escribe los marcadores de navegacion y los enlaza con sus paginas",
+          "duration": 12.865140999999994,
+          "failureMessages": [
+            "AssertionError: expected '%PDF-1.4\\n%âãÏÓ\\n1 0 obj\\n<< /Type /C…' to contain '/Next 11 0 R'\n    at /home/claude/escribiendo/packages/export-engine/src/pdf.test.ts:228:18\n    at file:///home/claude/escribiendo/node_modules/.pnpm/vitest@5.0.5_@types+node@24.10.0_@vitest+coverage-v8@5.0.5_vite@8.3.4_@types+node@24.10_8604f6ddbe852ab3b127baa32d9a539b/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35\n    at file:///home/claude/escribiendo/node_modules/.pnpm/vitest@5.0.5_@types+node@24.10.0_@vitest+coverage-v8@5.0.5_vite@8.3.4_@types+node@24.10_8604f6ddbe852ab3b127baa32d9a539b/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26\n    at file:///home/claude/escribiendo/node_modules/.pnpm/vitest@5.0.5_@types+node@24.10.0_@vitest+coverage-v8@5.0.5_vite@8.3.4_@types+node@24.10_8604f6ddbe852ab3b127baa32d9a539b/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/claude/escribiendo/node_modules/.pnpm/vitest@5.0.5_@types+node@24.10.0_@vitest+coverage-v8@5.0.5_vite@8.3.4_@types+node@24.10_8604f6ddbe852ab3b127baa32d9a539b/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)\n    at file:///home/claude/escribiendo/node_modules/.pnpm/vitest@5.0.5_@types+node@24.10.0_@vitest+coverage-v8@5.0.5_vite@8.3.4_@types+node@24.10_8604f6ddbe852ab3b127baa32d9a539b/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/claude/escribiendo/node_modules/.pnpm/vitest@5.0.5_@types+node@24.10.0_@vitest+coverage-v8@5.0.5_vite@8.3.4_@types+node@24.10_8604f6ddbe852ab3b127baa32d9a539b/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3276:10)\n    at file:///home/claude/escribiendo/node_modules/.pnpm/vitest@5.0.5_@types+node@24.10.0_@vitest+coverage-v8@5.0.5_vite@8.3.4_@types+node@24.10_8604f6ddbe852ab3b127baa32d9a539b/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3904:64"
+          ],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["buildPdf"],
+          "fullName": "buildPdf aplica el espaciado entre caracteres y lo reinicia en cada tramo",
+          "status": "passed",
+          "title": "aplica el espaciado entre caracteres y lo reinicia en cada tramo",
+          "duration": 2.2924480000000074,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["toWinAnsi"],
+          "fullName": "toWinAnsi conserva los signos tipográficos del español",
+          "status": "passed",
+          "title": "conserva los signos tipográficos del español",
+          "duration": 1.0874230000000011,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["toWinAnsi"],
+          "fullName": "toWinAnsi conserva los signos de apertura y cierre en español",
+          "status": "passed",
+          "title": "conserva los signos de apertura y cierre en español",
+          "duration": 0.15847899999999981,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["toWinAnsi"],
+          "fullName": "toWinAnsi informa de los caracteres que no puede representar",
+          "status": "passed",
+          "title": "informa de los caracteres que no puede representar",
+          "duration": 0.31591500000001815,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["toWinAnsi"],
+          "fullName": "toWinAnsi no pierde caracteres en el PDF con acentos y eñes",
+          "status": "passed",
+          "title": "no pierde caracteres en el PDF con acentos y eñes",
+          "duration": 0.9623690000000238,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["formato en línea en el PDF"],
+          "fullName": "formato en línea en el PDF declara la negrita cursiva además de las tres fuentes anteriores",
+          "status": "passed",
+          "title": "declara la negrita cursiva además de las tres fuentes anteriores",
+          "duration": 0.14974300000000085,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["formato en línea en el PDF"],
+          "fullName": "formato en línea en el PDF dibuja el subrayado y el tachado como trazos",
+          "status": "passed",
+          "title": "dibuja el subrayado y el tachado como trazos",
+          "duration": 0.05732100000000173,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["formato en línea en el PDF"],
+          "fullName": "formato en línea en el PDF desplaza la línea base de los superíndices",
+          "status": "passed",
+          "title": "desplaza la línea base de los superíndices",
+          "duration": 0.038191000000011854,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797442083707,
+      "endTime": 1797442083739.1497,
+      "status": "failed",
+      "message": "",
+      "name": "/home/claude/escribiendo/packages/export-engine/src/pdf.test.ts"
+    }
+  ]
+}
