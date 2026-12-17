@@ -166,6 +166,15 @@ test("la cubierta guarda sus datos, dice qué falta y se descarga a medida", asy
       (await page.locator("#cubierta-pages-ayuda").textContent()) ?? "",
     )![1],
   );
+
+  // Quitar la foto la borra también de la base de datos.
+  await page.getByText("Autor y solapas", { exact: true }).click();
+  await page.getByRole("button", { name: "Quitar foto" }).click();
+  await expect(drawing.locator("image")).toHaveCount(1);
+  expect(
+    await prisma.asset.count({ where: { publicId: { startsWith: `print-cover/${bookId}/` } } }),
+  ).toBe(0);
+
   await page.goto(`/books/${bookId}/export`);
   await page.getByLabel("Formato de salida").selectOption({ label: "PDF de imprenta" });
   await page.getByRole("button", { name: /^Generar/ }).click();

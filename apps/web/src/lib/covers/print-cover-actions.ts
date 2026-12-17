@@ -145,14 +145,14 @@ export async function savePrintCoverPicture(
     }
 
     await prisma.$transaction(async (transaction) => {
-      await transaction.asset.updateMany({
-        where: {
-          workspaceId: session.workspace.id,
-          deletedAt: null,
-          publicId: { startsWith: coverPicturePrefix(bookId, role) },
-        },
-        data: { deletedAt: new Date() },
-      });
+      // Van dentro de la base de datos: la anterior se borra para no acumularlas.
+      const previous = {
+        workspaceId: session.workspace.id,
+        provider: "EMBEDDED_JPEG" as const,
+        publicId: { startsWith: coverPicturePrefix(bookId, role) },
+      };
+      await transaction.bookAsset.deleteMany({ where: { bookId, asset: previous } });
+      await transaction.asset.deleteMany({ where: previous });
       if (image)
         await transaction.asset.create({
           data: {
