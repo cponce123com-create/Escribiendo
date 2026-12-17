@@ -1,0 +1,51 @@
+.editorial-studio .writing-tools .editor-toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: 6px;
+}
+.writing-tools .editor-toolbar__button[aria-label="Imagen"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+}
+.writing-tools .image-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.writing-tools .editor-toolbar__button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px currentColor;
+}
+.writing-tools :is(button, select, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.editorial-studio .writing-tools .paragraph-choice {
+  width: 110px;
+}
+.writing-tools .studio-toolbar-more > div {
+  max-width: calc(100vw - 32px);
+  max-height: min(62vh, 440px);
+  overflow: auto;
+}
+.writing-tools .studio-toolbar-more .editor-toolbar__button {
+  width: 100%;
+  justify-content: start;
+}
+.writing-tools .studio-toolbar-more select {
+  color: inherit;
+  background: var(--surface-raised);
+}
+@media (max-width: 760px) {
+  .writing-tools .image-label {
+    display: none;
+  }
+  .editorial-studio .writing-tools .studio-toolbar-more {
+    position: static;
+    margin-left: auto;
+  }
+  .writing-tools .studio-toolbar-more > div {
+    right: 0;
+    top: 100%;
+  }
+}

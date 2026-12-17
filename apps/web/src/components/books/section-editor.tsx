@@ -228,6 +228,7 @@ function MountedSectionEditor({
   const draftReadyRef = useRef(false);
   const [assets, setAssets] = useState<BookAssetSummary[]>(() => bookAssets);
 
+  const picker = useRef<HTMLInputElement>(null);
   const [imageToolsOpen, setImageToolsOpen] = useState(false);
   const preferences = useWritingPreferences();
   const [focusOverride, setFocused] = useState<boolean | null>(null);
@@ -314,6 +315,43 @@ function MountedSectionEditor({
         // debe sacar al autor de la página.
         link: { openOnClick: false },
       }),
+      Extension.create({
+        name: "bookParagraph",
+        addGlobalAttributes() {
+          return [
+            {
+              types: ["paragraph"],
+              attributes: {
+                bookAlign: {
+                  default: null,
+                  parseHTML: (el) => el.getAttribute("data-book-align"),
+                  renderHTML: (attrs) =>
+                    ["left", "center", "right", "justify"].includes(attrs.bookAlign)
+                      ? {
+                          "data-book-align": attrs.bookAlign,
+                          style: "text-align:" + attrs.bookAlign,
+                        }
+                      : {},
+                },
+                bookIndent: {
+                  default: null,
+                  parseHTML: (el) =>
+                    el.hasAttribute("data-book-indent")
+                      ? Number(el.getAttribute("data-book-indent"))
+                      : null,
+                  renderHTML: (attrs) =>
+                    [0, 4, 8].includes(attrs.bookIndent)
+                      ? {
+                          "data-book-indent": attrs.bookIndent,
+                          style: "text-indent:" + attrs.bookIndent + "mm",
+                        }
+                      : {},
+                },
+              },
+            },
+          ];
+        },
+      }),
       SpanishTypography,
       EditorialImage,
       EditorialCrossReference,
@@ -329,6 +367,31 @@ function MountedSectionEditor({
     // No aceptar ediciones hasta terminar de leer el borrador local.
     editable: false,
     editorProps: {
+      transformPastedHTML(html) {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        for (const item of doc.querySelectorAll("script,style,meta,link,iframe,object,embed"))
+          item.remove();
+        for (const el of doc.body.querySelectorAll("*")) {
+          if (el.namespaceURI !== "http://www.w3.org/1999/xhtml") {
+            el.remove();
+            continue;
+          }
+
+          if (el.hasAttribute("style")) {
+            const s = (el as HTMLElement).style;
+            const keep = [
+              "font-weight",
+              "font-style",
+              "text-decoration",
+              "text-decoration-line",
+            ].map((k) => [k, s.getPropertyValue(k)] as const);
+            el.removeAttribute("style");
+            for (const [key, value] of keep) if (value) s.setProperty(key, value);
+          }
+          el.removeAttribute("class");
+        }
+        return doc.body.innerHTML;
+      },
       handleDOMEvents: {
         // ProseMirror restaura la selección 20 ms después de recibir foco.
         // Sincronizamos primero el rango visible si selectionchange aún no llegó.
@@ -1253,7 +1316,11 @@ function MountedSectionEditor({
           onMarginNote={abrirNotaMargen}
           onGlossaryTerm={abrirGlosario}
           onCrossReference={abrirReferencia}
-          onImage={() => setImageToolsOpen((value) => !value)}
+          onImage={() => {
+            setImageToolsOpen(true);
+            picker.current?.click();
+          }}
+          onLibrary={() => setImageToolsOpen((v) => !v)}
           onProofread={revisarTextoLocal}
         />
       ) : null}
@@ -1354,8 +1421,12 @@ function MountedSectionEditor({
         </section>
       ) : null}
 
-      {canEdit && (imageToolsOpen || liveStats?.imageSelected) ? (
+      {canEdit ? (
         <SectionImageControls
+          picker={picker}
+          close={() => setImageToolsOpen(false)}
+          open={imageToolsOpen || !!liveStats?.imageSelected}
+          show={() => setImageToolsOpen(true)}
           editor={editor}
           bookId={bookId}
           assets={assets}

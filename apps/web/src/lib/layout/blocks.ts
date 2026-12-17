@@ -354,6 +354,16 @@ export function sectionToBlocks(
         pushRuns("body", inlineRuns(node, counter, inlineOptions));
         const lineHeight = node.attrs?.pdfLineHeight;
         const block = blocks[before];
+        const align = node.attrs?.bookAlign,
+          indent = node.attrs?.bookIndent;
+        if (
+          block &&
+          (align === "left" || align === "center" || align === "right" || align === "justify")
+        )
+          block.alignment = align;
+        if (block && (indent === 0 || indent === 4 || indent === 8))
+          block.styleOverride = { ...block.styleOverride, firstLineIndentMm: indent };
+
         if (
           preservePdfSpacing &&
           block &&
