@@ -59,6 +59,7 @@ import {
 } from "@/components/editor/manuscript-search-highlights";
 import { SpanishTypography } from "@/components/editor/spanish-typography";
 import { EditorialImage } from "@/components/editor/editorial-image";
+import { DraftBackupPanel } from "@/components/editor/draft-backup-panel";
 import {
   currentSearchHighlight,
   rememberSearchHighlight,
@@ -1898,6 +1899,41 @@ function MountedSectionEditor({
                 contenidoDescartado,
                 selectedDraftKey,
               );
+            }
+          }}
+        />
+      ) : null}
+
+      {canEdit && (draftReady || draftChoices.length > 1) ? (
+        <DraftBackupPanel
+          userId={userId}
+          bookId={bookId}
+          sectionId={sectionId}
+          getCurrentDraft={() => {
+            if (!draftReadyRef.current || !editor || !hasUnsavedWork(machineRef.current))
+              return null;
+            return {
+              ...draftIdentity(),
+              userId,
+              bookId,
+              sectionId,
+              baseVersion: versionRef.current,
+              serverVersion: versionRef.current,
+              localVersion: localVersionRef.current,
+              content: JSON.stringify(editor.getJSON()),
+              updatedAt: new Date().toISOString(),
+              syncState: "local",
+            };
+          }}
+          onImported={() => {
+            if (draftChoiceResolver.current) {
+              void listSectionDrafts(userId, bookId, sectionId)
+                .then((drafts) => {
+                  if (draftChoiceResolver.current) setDraftChoices(drafts);
+                })
+                .catch(() => {
+                  /* El respaldo ya se importó; se puede revisar al reabrir. */
+                });
             }
           }}
         />
