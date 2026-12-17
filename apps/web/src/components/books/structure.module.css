@@ -1,0 +1,66 @@
+.organize {
+  color: var(--accent-strong);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 600;
+  padding: 7px;
+  width: 100%;
+  font-size: 13px;
+}
+.fold,
+.free {
+  font-size: 11px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  padding: 3px;
+  white-space: nowrap;
+}
+.fold {
+  min-width: 30px;
+  min-height: 28px;
+}
+.row[data-kind="PART"] + ul {
+  border-inline-start: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  margin-inline-start: 6px;
+}
+.row[data-slot="inside"] {
+  outline: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.row[data-slot="before"] {
+  margin-top: 13px;
+}
+.row[data-slot="after"] {
+  margin-bottom: 13px;
+}
+.row[data-slot="before"]:before,
+.row[data-slot="after"]:after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 5px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.row[data-slot="before"]:before {
+  top: -7px;
+}
+.row[data-slot="after"]:after {
+  bottom: -7px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row[data-slot] {
+    transition:
+      margin 155ms ease,
+      background-color 155ms ease;
+  }
+}
+.row[data-dragging="true"] {
+  opacity: 0.65;
+  box-shadow: 0 3px 10px #0002;
+}
+.row[data-dragging="true"] button {
+  cursor: grabbing;
+}

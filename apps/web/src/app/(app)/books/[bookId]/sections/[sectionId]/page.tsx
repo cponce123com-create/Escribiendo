@@ -22,11 +22,7 @@ import { canPerform } from "@/lib/books/permissions";
 import { isManuscriptLocked } from "@/lib/books/writable-book";
 import { getSection, getSectionTree, listRevisions } from "@/lib/books/queries";
 import { listBookAssets } from "@/lib/books/assets";
-import {
-  emptyTiptapDocument,
-  parseTiptapDocument,
-  type TiptapDocument,
-} from "@escribiendo/book-schema";
+import { parseTiptapDocument, type TiptapDocument } from "@escribiendo/book-schema";
 import { SECTION_TYPE_LABELS, formatDateTime } from "@/lib/ui/format";
 import { AssignSelect } from "@/components/team/assign-select";
 import { listAssignableMembers } from "@/lib/team/members";
@@ -161,8 +157,8 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
           ) : null}
           {content === null ? (
             <p className="alert alert-error" role="alert">
-              El texto guardado de esta sección está dañado. Para no borrarlo, la edición está
-              bloqueada. Abre el historial y restaura una versión anterior.
+              No se pudo leer el contenido. Para conservarlo, la edición está bloqueada. Abre el
+              historial y restaura una versión anterior.
             </p>
           ) : null}
           {guided || matterKind ? (
@@ -232,27 +228,57 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
               </details>
             </div>
           </header>
-          <SectionEditor
-            key={`${section.id}:${canEdit}`}
-            sectionId={section.id}
-            sectionTitle={section.title}
-            bookId={section.bookId}
-            userId={session.user.id}
-            content={content ?? emptyTiptapDocument}
-            version={section.version}
-            wordCount={section.wordCount}
-            canEdit={canEdit}
-            bookAssets={imagenes}
-            sections={
-              canEdit
-                ? flatSections.map((node) => ({
-                    id: node.id,
-                    title: node.title,
-                  }))
-                : []
-            }
-            findingRange={findingRange}
-          />
+          {section.type === "PART" && (
+            <section className="panel p-5" aria-label="Estructura de la parte">
+              <p className="text-sm">
+                Capítulos vinculados ·{" "}
+                {
+                  flatSections.filter((n) => n.parentId === section.id && n.type === "CHAPTER")
+                    .length
+                }
+              </p>
+              {flatSections
+                .filter((n) => n.parentId === section.id && n.type === "CHAPTER")
+                .map((n) => (
+                  <Link
+                    key={n.id}
+                    className="block py-1 underline"
+                    href={sectionNavigationHref(bookId, n)}
+                  >
+                    {n.title}
+                  </Link>
+                ))}
+              {canMove && (
+                <p className="mt-2 text-sm">
+                  En el menú de la parte, elige «Editar parte y asignar» para organizar los
+                  capítulos.
+                </p>
+              )}
+            </section>
+          )}
+          {content !== null && (
+            <SectionEditor
+              key={`${section.id}:${canEdit}`}
+              sectionId={section.id}
+              sectionTitle={section.title}
+              bookId={section.bookId}
+              userId={session.user.id}
+              content={content}
+              version={section.version}
+              wordCount={section.wordCount}
+              canEdit={canEdit}
+              bookAssets={imagenes}
+              sections={
+                canEdit
+                  ? flatSections.map((node) => ({
+                      id: node.id,
+                      title: node.title,
+                    }))
+                  : []
+              }
+              findingRange={findingRange}
+            />
+          )}
           <nav className="studio-chapter-pager" aria-label="Pasar de sección">
             {previousSection ? (
               <Link href={sectionNavigationHref(bookId, previousSection)}>

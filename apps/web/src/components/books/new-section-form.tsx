@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { BOOK_SECTION_TYPES } from "@escribiendo/book-schema";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -17,6 +17,7 @@ interface NewSectionFormProps {
 
 /** Alta de una sección dentro de un libro. */
 export function NewSectionForm({ bookId, parents }: NewSectionFormProps) {
+  const [chapter, setChapter] = useState(true);
   const [state, formAction] = useActionState(createSectionAction, initialLibraryActionState);
 
   return (
@@ -42,6 +43,7 @@ export function NewSectionForm({ bookId, parents }: NewSectionFormProps) {
             name="type"
             className="field-input"
             defaultValue="CHAPTER"
+            onChange={(e) => setChapter(e.target.value === "CHAPTER")}
           >
             {BOOK_SECTION_TYPES.filter(
               (type) => type !== "TABLE_OF_CONTENTS" && type !== "COPYRIGHT",
@@ -55,13 +57,13 @@ export function NewSectionForm({ bookId, parents }: NewSectionFormProps) {
         </div>
       </div>
 
-      {parents.length > 0 ? (
+      {chapter && parents.length > 0 ? (
         <div>
           <label className="field-label" htmlFor="field-section-parent">
-            Sección padre
+            Parte
           </label>
           <select id="field-section-parent" name="parentId" className="field-input" defaultValue="">
-            <option value="">Sin padre (nivel superior)</option>
+            <option value="">Sin parte asignada</option>
             {parents.map((parent) => (
               <option key={parent.id} value={parent.id}>
                 {parent.title}
