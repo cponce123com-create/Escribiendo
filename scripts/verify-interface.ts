@@ -14,6 +14,7 @@ import * as modularStructure from "../apps/web/src/lib/story/modular/structure";
 import * as planArchive from "../apps/web/src/lib/story/modular/archive";
 import * as planPresentation from "../apps/web/src/lib/story/modular/presentation";
 import * as storyLabels from "../apps/web/src/lib/story/labels";
+import * as uiFormat from "../apps/web/src/lib/ui/format";
 
 const webRequire = createRequire(path.resolve("apps/web/package.json"));
 const React = webRequire("react") as typeof ReactModule;
@@ -122,6 +123,7 @@ vm.runInNewContext(modularSource, {
     if (id === "@/lib/story/modular/presentation") return planPresentation;
     if (id === "@/lib/story/modular/chapter-prompt") return { buildPlannedChapterPrompt: () => "" };
     if (id === "@/lib/story/labels") return storyLabels;
+    if (id === "@/lib/ui/format") return uiFormat;
     if (id === "@/lib/story/modular/structure") return modularStructure;
     if (id === "@/components/forms/dialog") return { Dialog: () => null };
     if (id === "@/components/forms/form-message") return { FormMessage: () => null };

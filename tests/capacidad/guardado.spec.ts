@@ -6,7 +6,10 @@ import { E2E_USER_EMAIL, E2E_INITIAL_PASSWORD } from "../e2e/support/session";
 
 function serverMemoryKb() {
   const rows = execFileSync("ps", ["-eo", "rss=,args="], { encoding: "utf8" });
-  const server = rows.split("\n").find((row) => /^\s*\d+\s+next-server\b/.test(row));
+  // La aplicación arranca con `node server.mjs`, que sirve Next en su proceso.
+  const server = rows
+    .split("\n")
+    .find((row) => /^\s*\d+\s+(?:next-server\b|(?:\S*\/)?node\s+server\.mjs\b)/.test(row));
   if (!server) throw new Error("No se encontró el proceso Next de la prueba");
   return Number(server.trim().split(/\s+/)[0]);
 }
