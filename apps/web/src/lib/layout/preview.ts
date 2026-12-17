@@ -101,6 +101,8 @@ export interface PreviewCover {
 }
 
 export interface PreviewResult {
+  /** Si la edición se compone con Garamond. */
+  garamond: boolean;
   pageCount: number;
   pages: PreviewPage[];
   diagnostics: LayoutDiagnostic[];
@@ -260,8 +262,10 @@ export async function buildPreview(
     ...pageGeometryFromProfile(profile),
     physicalPageOffset: cover ? 1 : 0,
     firstPageNumber: cover && sections[0]?.type === "TITLE_PAGE" ? 2 : 1,
+    pageNumbering: { style: effectiveTemplate?.config.pageNumbering ?? "arabic" },
   };
   const crossReferences = {
+    numbering: geometry.pageNumbering.style,
     pageMap: new Map<string, number>(),
     titles: sectionDisplayTitles(sections),
   };
@@ -416,6 +420,7 @@ export async function buildPreview(
     dropCapLines,
     sectionCount: sections.length,
     wordCount,
+    garamond: effectiveTemplate?.config.serifFace === "garamond",
     usingDefaultProfile: !edition?.profile,
     realMetrics: Boolean(fuentes),
   };
@@ -423,6 +428,8 @@ export async function buildPreview(
 
 /** Lo mínimo que necesita una miniatura: páginas ya compuestas con su hoja. */
 export interface MatterPreview {
+  /** Si el libro se compone con Garamond: la hoja tiene que dibujarse con ella. */
+  garamond: boolean;
   pages: PreviewPage[];
   profile: LayoutProfileSummary;
   typography: TypographyConfig;
@@ -514,6 +521,7 @@ export async function buildLegalMatterPreview(
     profile,
     typography,
     diagnostics: result.diagnostics,
+    garamond: edition?.template?.config.serifFace === "garamond",
   };
 }
 
@@ -558,7 +566,14 @@ export async function buildChapterPreview(
     chapterStartsRecto: false,
     physicalPageOffset: cover ? 1 : 0,
   };
+  // Los mismos ajustes que el libro: si no, la hoja de muestra enseñaba un
+  // título o un interlineado que la vista previa y el PDF no tienen.
+  const config = effectiveTemplateOf(edition)?.config;
   const blocks = bookToBlocks([section], {
+    overrides: config?.overrides,
+    ornament: config?.ornament,
+    explicitLeading: config?.explicitLeading ?? false,
+    preservePdfSpacing: config?.preservePdfSpacing ?? config?.serifFace === "garamond",
     dropCaps: options.dropCaps,
     dropCapLines: options.dropCapLines,
     ...(options.dropCapOverrides ? { dropCapOverrides: options.dropCapOverrides } : {}),
@@ -578,5 +593,6 @@ export async function buildChapterPreview(
     profile,
     typography,
     diagnostics: result.diagnostics,
+    garamond: edition?.template?.config.serifFace === "garamond",
   };
 }

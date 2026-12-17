@@ -15,6 +15,7 @@ import {
   getInitials,
   USER_ROLE_LABELS,
   WORKSPACE_ROLE_LABELS,
+  plural,
 } from "@/lib/ui/format";
 
 export const metadata: Metadata = {
@@ -93,7 +94,9 @@ export default async function AccountPage() {
             <span className="phase-chip phase-chip-static">
               {WORKSPACE_ROLE_LABELS[session.workspace.role] ?? session.workspace.role}
             </span>
-            <span className="phase-chip phase-chip-static">{activeSessions} sesiones activas</span>
+            <span className="phase-chip phase-chip-static">
+              {plural(activeSessions, "sesión activa", "sesiones activas")}
+            </span>
           </div>
         </div>
         <dl className="grid shrink-0 gap-3 text-xs sm:text-right">
@@ -194,8 +197,7 @@ export default async function AccountPage() {
 
         <p className="mt-4 text-xs leading-relaxed text-ink-muted">
           Si detectas una sesión que no reconoces, cambia la contraseña y cierra las demás sesiones.
-          Las sesiones caducan automáticamente según{" "}
-          <code className="font-mono">SESSION_TTL_DAYS</code>.
+          Las sesiones que dejas de usar caducan solas.
         </p>
       </section>
     </div>

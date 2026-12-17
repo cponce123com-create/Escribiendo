@@ -96,3 +96,8 @@ export function cloudinaryPdfCoverUrl(
 export function isCloudinarySecureUrl(url: string): boolean {
   return isCloudinaryUrl(url);
 }
+
+/** Miniatura para listas y fichas: la proporción original, sin ampliarla. */
+export function coverThumbnailUrl(url: string): string {
+  return withCloudinaryTransformation(url, "c_limit,w_480,f_auto,q_auto");
+}

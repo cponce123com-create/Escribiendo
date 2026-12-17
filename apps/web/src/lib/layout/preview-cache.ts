@@ -1,6 +1,6 @@
 import type { SectionResult } from "./blocks";
 import { createHash } from "node:crypto";
-import type { LaidOutLine } from "@escribiendo/editorial-engine";
+import type { LaidOutLine, PageNumberingStyle } from "@escribiendo/editorial-engine";
 import type { StabilizedComposition } from "../editorial/toc-stabilization";
 
 // Solo en este proceso. Sin texto en claves, disco ni registros.
@@ -53,11 +53,18 @@ const books = new PreviewCache<{ stabilized: StabilizedComposition; wordCount: n
 export function previewCache(scope: string) {
   return {
     sectionsFor: (references: {
+      numbering?: PageNumberingStyle;
       pageMap: ReadonlyMap<string, number>;
       titles: ReadonlyMap<string, string | null>;
     }) => {
       const revision = createHash("sha256")
-        .update(JSON.stringify([Array.from(references.pageMap), Array.from(references.titles)]))
+        .update(
+          JSON.stringify([
+            references.numbering ?? "arabic",
+            Array.from(references.pageMap),
+            Array.from(references.titles),
+          ]),
+        )
         .digest("hex");
       return (input: unknown, compute: () => SectionResult) => {
         const serialized = JSON.stringify(input);

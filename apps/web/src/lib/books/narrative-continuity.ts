@@ -1,4 +1,6 @@
 import "server-only";
+import { NARRATIVE_ANALYSIS_TYPES } from "@/lib/books/analysis-options";
+import { editorialOrder } from "@/lib/books/reading-order";
 import { createHash } from "node:crypto";
 import type { NarrativeFindingStatus } from "@escribiendo/database";
 import {
@@ -81,11 +83,19 @@ export async function loadNarrativeContinuity(
   });
   if (!book) return null;
 
-  const [sections, storedFacts, storedDecisions, storedAnalyses] = await Promise.all([
+  const [rows, storedFacts, storedDecisions, storedAnalyses] = await Promise.all([
     prisma.bookSection.findMany({
       where: { bookId, deletedAt: null, isHidden: false },
-      orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
-      select: { id: true, title: true, type: true, version: true, content: true },
+      select: {
+        id: true,
+        title: true,
+        type: true,
+        parentId: true,
+        sortOrder: true,
+        version: true,
+        wordCount: true,
+        content: true,
+      },
     }),
     prisma.narrativeFact.findMany({
       where: { workspaceId: session.workspace.id, bookId, reviewStatus: { not: "STALE" } },
@@ -145,6 +155,7 @@ export async function loadNarrativeContinuity(
       },
     }),
   ]);
+  const sections = editorialOrder(rows, false);
 
   const currentHashes = new Map(
     sections.map((section) => [section.id, hashNarrativeContent(section.content)]),
@@ -219,6 +230,13 @@ export async function loadNarrativeContinuity(
       sections.find((section) => section.id === item.sectionId)?.version === item.contentVersion &&
       item.ruleVersion === NARRATIVE_FACT_RULE_VERSION,
   );
+  // La portada o la dedicatoria no cuentan como capítulos pendientes; si alguna
+  // vez se analizaron, se conservan para no ocultar sus hechos.
+  const narrative = sections.filter(
+    (section) =>
+      (NARRATIVE_ANALYSIS_TYPES.has(section.type) && section.wordCount > 0) ||
+      currentAnalyses.some((item) => item.sectionId === section.id),
+  );
   const analysisBySection = new Map(currentAnalyses.map((item) => [item.sectionId, item]));
   const open = findingRows.filter(
     (finding) => !finding.decision || finding.decision.status === "OPEN",
@@ -226,7 +244,7 @@ export async function loadNarrativeContinuity(
 
   return {
     book,
-    sections: sections.map((section) => ({
+    sections: narrative.map((section) => ({
       id: section.id,
       title: section.title,
       type: section.type,
@@ -240,8 +258,8 @@ export async function loadNarrativeContinuity(
       facts: facts.length,
       findings: findingRows.length,
       open,
-      chaptersAnalyzed: currentAnalyses.length,
-      totalChapters: sections.length,
+      chaptersAnalyzed: narrative.filter((section) => analysisBySection.has(section.id)).length,
+      totalChapters: narrative.length,
     },
   };
 }

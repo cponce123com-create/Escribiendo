@@ -6,6 +6,7 @@ import { assertServerActionOrigin } from "@/lib/security/request-context";
 import { controlSchema, readingSchema, chapterSchema, sceneSchema, ornamentSchema } from "./studio";
 
 import { chapterSample } from "@/lib/books/queries";
+import { editorialOrder } from "@/lib/books/reading-order";
 const design = z.object({
   control: controlSchema.optional(),
   reading: readingSchema.optional(),
@@ -57,16 +58,26 @@ export async function selectSample(bookId: string, id: string) {
 }
 export async function layoutChapters(bookId: string) {
   const { workspaceId } = await identity();
-  return prisma.bookSection.findMany({
-    where: {
-      bookId,
-      book: { workspaceId, deletedAt: null },
-      deletedAt: null,
-      OR: [{ type: "TITLE_PAGE" }, { type: { in: ["CHAPTER", "PART"] }, includeInExport: true }],
+  const rows = await prisma.bookSection.findMany({
+    where: { bookId, book: { workspaceId, deletedAt: null }, deletedAt: null },
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      parentId: true,
+      sortOrder: true,
+      includeInExport: true,
     },
-    select: { id: true, title: true, type: true },
-    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
   });
+  // `sortOrder` solo ordena entre hermanas: con capítulos dentro de partes hay
+  // que recorrer el árbol, y para eso hacen falta también las secciones madre.
+  return editorialOrder(rows, false)
+    .filter(
+      (row) =>
+        row.type === "TITLE_PAGE" ||
+        ((row.type === "CHAPTER" || row.type === "PART") && row.includeInExport),
+    )
+    .map(({ id, title, type }) => ({ id, title, type }));
 }
 const savedSchema = z
   .array(z.object({ name: z.string().trim().min(1).max(50), choice: design }))

@@ -256,6 +256,24 @@ function MountedSectionEditor({
   }, [sectionTitle]);
   const latestContentRef = useRef(JSON.stringify(content));
   const flushPendingRef = useRef<() => void>(() => undefined);
+  /**
+   * Búsqueda de personajes pendiente.
+   *
+   * Relee el libro entero, así que no acompaña a cada guardado automático: se
+   * lanza al guardar a mano, al cambiar de pestaña y al salir del capítulo.
+   */
+  const pendingScanRef = useRef<string | null>(null);
+  const runPendingScan = useCallback(() => {
+    const taskId = pendingScanRef.current;
+    if (!taskId) return;
+    pendingScanRef.current = null;
+    void fetch("/api/story-analysis/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taskId }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, []);
   const flushAfterRequestRef = useRef(false);
   const localVersionRef = useRef(0);
   /** Número de la petición en curso: descarta respuestas fuera de orden. */
@@ -716,12 +734,8 @@ function MountedSectionEditor({
         }
 
         if (resultado.analysisTaskId) {
-          void fetch("/api/story-analysis/process", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ taskId: resultado.analysisTaskId }),
-            keepalive: true,
-          }).catch(() => undefined);
+          pendingScanRef.current = resultado.analysisTaskId;
+          if (intent === "manual") runPendingScan();
         }
 
         autosaveNotBeforeRef.current = 0;
@@ -780,7 +794,7 @@ function MountedSectionEditor({
         }
       }
     },
-    [bookId, canEdit, dispatch, draftIdentity, editor, sectionId, userId],
+    [bookId, canEdit, dispatch, draftIdentity, editor, runPendingScan, sectionId, userId],
   );
 
   // --- Programación de las tareas ------------------------------------------
@@ -904,16 +918,19 @@ function MountedSectionEditor({
 
   useEffect(() => {
     const onHidden = () => {
-      if (document.visibilityState === "hidden") flushPendingRef.current();
+      if (document.visibilityState !== "hidden") return;
+      flushPendingRef.current();
+      runPendingScan();
     };
     document.addEventListener("visibilitychange", onHidden);
     return () => document.removeEventListener("visibilitychange", onHidden);
-  }, []);
+  }, [runPendingScan]);
 
   // Limpieza de los temporizadores al desmontar.
   useEffect(
     () => () => {
       flushPendingRef.current();
+      runPendingScan();
       if (localTimer.current !== null) {
         window.clearTimeout(localTimer.current);
       }
@@ -926,7 +943,7 @@ function MountedSectionEditor({
         window.clearTimeout(retryTimer.current);
       }
     },
-    [],
+    [runPendingScan],
   );
 
   useEffect(() => {

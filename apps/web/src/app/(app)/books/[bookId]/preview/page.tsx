@@ -9,6 +9,7 @@ import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
 import { getBookHeading } from "@/lib/books/queries";
 import { buildPreview } from "@/lib/layout/preview";
+import { preloadGaramond } from "@/lib/layout/preload-fonts";
 import { formatNumber } from "@/lib/ui/format";
 
 export const metadata: Metadata = {
@@ -50,6 +51,9 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
   }
 
   const { pages, diagnostics, profile, template } = preview;
+  // Las hojas que no están a la vista no piden su fuente: sin precargarla, al
+  // bajar se veían un momento con otra letra y otros cortes de línea.
+  if (template?.config.serifFace === "garamond") preloadGaramond();
   const offset = preview.cover ? 1 : 0;
   const pageCount = preview.pageCount;
   const { current, last, start, end } = previewWindow(pageCount, group);

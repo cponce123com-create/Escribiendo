@@ -773,7 +773,7 @@ export function EditionSelector({
             <summary className="cursor-pointer py-3 text-sm font-semibold">
               Comparar plantillas
             </summary>
-            <div className="grid max-h-96 overflow-y-auto grid-cols-2 gap-2 pb-3 sm:grid-cols-3">
+            <div className="grid max-h-96 grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2 overflow-y-auto pb-3">
               {templates.map((t) => (
                 <button
                   type="button"

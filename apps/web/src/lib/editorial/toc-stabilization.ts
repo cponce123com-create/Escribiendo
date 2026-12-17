@@ -1,4 +1,5 @@
 import {
+  formatPageNumber,
   paginate,
   type LayoutBlock,
   type LayoutDiagnostic,
@@ -6,6 +7,7 @@ import {
   type MeasureText,
   type PageGeometry,
   type PageMasterMap,
+  type PageNumberingStyle,
   type PaginationResult,
   type TypographyConfig,
 } from "@escribiendo/editorial-engine";
@@ -80,14 +82,16 @@ export function assertTocReliable(stability: TocStability): void {
   }
 }
 
-function digits(value: string): string {
-  return value.replace(/\D/gu, "");
+/** El folio sin puntos guía ni espacios; las cifras romanas también cuentan. */
+function printedFolio(value: string): string {
+  return value.replace(/[^\divxlcdm]/giu, "");
 }
 
 /** Coteja cada folio anunciado con la página en la que empieza su sección. */
 export function tocMismatches(
   composed: ComposedMatter,
   pages: readonly LaidOutPage[],
+  numbering: PageNumberingStyle = "arabic",
 ): TocMismatch[] {
   const folios = pageFolioBySection(pages);
   const mismatches: TocMismatch[] = [];
@@ -100,9 +104,9 @@ export function tocMismatches(
     }
 
     const folio = folios.get(entry.sourceId);
-    const actual = folio === undefined ? "—" : String(folio);
+    const actual = folio === undefined ? "—" : formatPageNumber(folio, numbering);
 
-    if (folio === undefined || digits(entry.label) !== digits(actual)) {
+    if (folio === undefined || printedFolio(entry.label) !== printedFolio(actual)) {
       mismatches.push({ sectionId: entry.sourceId, expected: entry.label, actual });
     }
   }
@@ -118,8 +122,9 @@ export function tocMismatches(
  */
 export function stabilizeComposition(input: StabilizeCompositionInput): StabilizedComposition {
   const maxPasses = Math.max(1, input.maxPasses ?? MAX_TOC_PASSES);
+  const numbering = input.geometry.pageNumbering?.style ?? "arabic";
 
-  let composed = input.matter ? composeMatter(input.matter, new Map()) : EMPTY_MATTER;
+  let composed = input.matter ? composeMatter(input.matter, new Map(), numbering) : EMPTY_MATTER;
   const build = (matter: ComposedMatter): PaginationResult =>
     paginate(
       input.compose(matter.front, matter.back),
@@ -173,7 +178,7 @@ export function stabilizeComposition(input: StabilizeCompositionInput): Stabiliz
     passes += 1;
 
     const next = input.matter
-      ? composeMatter(input.matter, pageFolioBySection(composition.pages))
+      ? composeMatter(input.matter, pageFolioBySection(composition.pages), numbering)
       : composed;
     const stable = next.signature === composed.signature;
     // Sin cambios de índice ni folios pendientes, repetir paginate produciría la misma maqueta.
@@ -215,7 +220,7 @@ export function stabilizeComposition(input: StabilizeCompositionInput): Stabiliz
       converged,
       passes,
       maxPasses,
-      mismatches: tocMismatches(composed, composition.pages),
+      mismatches: tocMismatches(composed, composition.pages, numbering),
     },
   };
 }

@@ -91,6 +91,8 @@ it("carga las expresiones Unicode y analiza diálogos con comillas", async () =>
     {
       id: "section",
       title: "Capítulo",
+      type: "CHAPTER",
+      parentId: null,
       sortOrder: 1,
       wordCount: 5,
       content: {
@@ -113,6 +115,8 @@ it("trata los metacaracteres de los nombres como texto literal", async () => {
     {
       id: "section",
       title: "Capítulo",
+      type: "CHAPTER",
+      parentId: null,
       sortOrder: 1,
       wordCount: 9,
       content: {
@@ -138,6 +142,8 @@ it("no cuenta un nombre dentro de otra palabra", async () => {
     {
       id: "section",
       title: "Capítulo",
+      type: "CHAPTER",
+      parentId: null,
       sortOrder: 1,
       wordCount: 6,
       content: {
@@ -196,4 +202,34 @@ it("usa el orden editorial para las apariciones y conserva las fechas guardadas"
     endsOn: "2001-01-01",
     datePrecision: "APPROXIMATE",
   });
+});
+
+it("sigue el orden de lectura entre partes y deja fuera lo que no es narración", async () => {
+  const texto = {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "—Hola, dijo." }] }],
+  };
+  const fila = (id: string, type: string, parentId: string | null, sortOrder: number) => ({
+    id,
+    title: id,
+    type,
+    parentId,
+    sortOrder,
+    wordCount: type === "PART" ? 0 : 2,
+    content: type === "PART" ? { type: "doc", content: [] } : texto,
+  });
+  mocks.sections.mockResolvedValue([
+    fila("cap-3", "CHAPTER", "parte-2", 0),
+    fila("cap-1", "CHAPTER", "parte-1", 0),
+    fila("portada", "TITLE_PAGE", null, 0),
+    fila("cap-2", "CHAPTER", "parte-1", 1),
+    fila("parte-2", "PART", null, 2),
+    fila("parte-1", "PART", null, 1),
+  ]);
+  const dashboard = await getNarrativeDashboard(session, "book");
+  expect(dashboard?.chapters.map((chapter) => chapter.sectionId)).toEqual([
+    "cap-1",
+    "cap-2",
+    "cap-3",
+  ]);
 });

@@ -39,6 +39,9 @@
   .studio-filters-compact {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   }
+  .studio-filter-actions {
+    flex-wrap: nowrap;
+  }
 }
 #contenido {
   min-width: 0;

@@ -369,6 +369,8 @@
     gap: 0.5rem;
   }
   .plan-page-nav a {
+    display: inline-flex;
+    align-items: center;
     border: 1px solid var(--line);
     border-radius: 99px;
     padding: 0.5rem 0.9rem;

@@ -14,6 +14,7 @@ import { getBook, getLastEditedSectionId, getSectionTree } from "@/lib/books/que
 import { computeWritingProgress } from "@/lib/books/progress";
 import { flattenSectionTree } from "@/lib/books/section-tree";
 import { coverObjectPosition } from "@/lib/books/covers";
+import { coverThumbnailUrl } from "@/lib/covers/cloudinary-url";
 import {
   BOOK_STATUS_LABELS,
   SECTION_TYPE_LABELS,
@@ -76,9 +77,9 @@ export default async function BookPage({ params }: BookPageProps) {
               {book.cover ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={book.cover.url}
-                  alt={`Portada de ${book.title}`}
+                  src={coverThumbnailUrl(book.cover.url)}
                   style={{ objectPosition: coverObjectPosition(book.cover.crop) }}
+                  alt={`Portada de ${book.title}`}
                 />
               ) : (
                 <span>

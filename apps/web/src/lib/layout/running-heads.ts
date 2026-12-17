@@ -107,7 +107,9 @@ export function resolvePageDecorations(
 
   return pages.map((page, index) => {
     const chapterTitle = chapterTitleOf(page);
-    const folioLabel = page.folioLabel ?? formatPageNumber(page.folio, numbering);
+    // La paginación entrega el folio en arábigo; la numeración elegida para la
+    // edición se aplica aquí, que es lo que leen la vista previa y el PDF.
+    const folioLabel = formatPageNumber(page.folio, numbering);
     const config = template?.marginBoxes ?? derivedConfig(template, page, showNumbers);
 
     const marginBoxes =

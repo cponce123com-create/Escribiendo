@@ -122,6 +122,16 @@ describe("estabilización del índice", () => {
     expect(mismatches[0]?.expected).toBe("99");
     expect(mismatches[0]?.actual).not.toBe("99");
   });
+
+  it("numera el índice en romanos igual que las páginas", () => {
+    const composed = composeMatter(MATTER, new Map([["chapter", 14]]), "roman-lower");
+    const labels = composed.front.flatMap((item) =>
+      item.blocks.flatMap((block) => (block.tocEntry ? [block.tocEntry.label] : [])),
+    );
+
+    expect(labels).toContain("xiv");
+    expect(labels).not.toContain("14");
+  });
 });
 
 describe("bloqueo de exportación", () => {
@@ -188,4 +198,20 @@ it("evita recomponer una firma estable sin referencias pendientes", () => {
     compose: build,
   });
   expect(build).toHaveBeenCalledTimes(1);
+});
+
+it("admite folios romanos: el índice y las páginas dicen lo mismo", () => {
+  const { composedMatter, stability } = stabilizeComposition({
+    matter: MATTER,
+    geometry: { ...GEOMETRY, pageNumbering: { style: "roman-lower" } },
+    typography: TYPOGRAPHY,
+    compose,
+  });
+  const labels = composedMatter.front.flatMap((item) =>
+    item.blocks.flatMap((block) => (block.tocEntry ? [block.tocEntry.label] : [])),
+  );
+  expect(labels.length).toBeGreaterThan(0);
+  expect(labels.every((label) => /^[ivxlcdm]+$/u.test(label))).toBe(true);
+  expect(stability.mismatches).toEqual([]);
+  expect(() => assertTocReliable(stability)).not.toThrow();
 });

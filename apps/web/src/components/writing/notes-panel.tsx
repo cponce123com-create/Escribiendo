@@ -130,7 +130,7 @@ function NoteCard({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
             Editar
           </button>
@@ -259,6 +259,7 @@ function DeleteButton({
     <form action={action}>
       <input type="hidden" name="noteId" value={note.id} />
       <ConfirmButton
+        className="btn btn-ghost btn-sm"
         label="Eliminar"
         confirmLabel="Sí, eliminar"
         description="Eliminar la nota de trabajo"

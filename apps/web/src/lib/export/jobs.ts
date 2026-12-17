@@ -11,7 +11,12 @@ import { resolveExportJobInput } from "./reproduce";
 import { currentSectionSnapshots, loadManuscriptFromSnapshot, manuscriptHash } from "./manuscript";
 import { trabajoInterrumpido } from "./job-estado";
 import { EXPORT_ENGINE_VERSION } from "./engine-version";
-import { liberarHuecoDeExportacion, reservarHuecoDeExportacion } from "./slot";
+import {
+  hayExportacionEnCurso,
+  liberarHuecoDeExportacion,
+  reservarHuecoDeExportacion,
+} from "./slot";
+import { AppError } from "@/lib/errors";
 import { getBookCover } from "@/lib/books/covers";
 
 /**
@@ -149,6 +154,15 @@ export async function getExportJob(
   return job ? toSummary(job) : null;
 }
 
+/** Se enseña tal cual: antes llegaba como «no se ha podido generar el archivo». */
+function exportacionOcupada(): AppError {
+  return new AppError(
+    "CONFLICT",
+    "Ya hay una exportación en marcha en este estudio. Espera a que termine antes de pedir otra.",
+    409,
+  );
+}
+
 /**
  * Pide una exportación.
  *
@@ -227,6 +241,10 @@ export async function requestExport(
     });
   }
 
+  // Antes de crear el trabajo: si no, quedaba una fila «pendiente» que nadie
+  // iba a procesar.
+  if (hayExportacionEnCurso()) throw exportacionOcupada();
+
   const job =
     existing ??
     (await prisma.exportJob.create({
@@ -261,9 +279,7 @@ export async function processExportJob(
   // Free sin memoria.
   const reserva = reservarHuecoDeExportacion();
   if (reserva === null) {
-    throw new Error(
-      "Ya hay una exportación en marcha en este estudio. Espera a que termine antes de pedir otra.",
-    );
+    throw exportacionOcupada();
   }
 
   try {

@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/ui/format";
 import { useCallback, useState } from "react";
 import { getBookEntityMentions } from "@/lib/story/entity-mentions-actions";
 
@@ -70,8 +71,9 @@ export function BookMentionsPanel({ bookId }: { bookId: string }) {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <strong className="text-sm text-ink">{mention.entityName}</strong>
                     <span className="text-xs text-ink-muted">
-                      {KIND_LABELS[mention.kind] ?? mention.kind} · {mention.total} menciones en{" "}
-                      {mention.sectionCount} secciones
+                      {KIND_LABELS[mention.kind] ?? mention.kind} ·{" "}
+                      {plural(mention.total, "mención", "menciones")} en{" "}
+                      {plural(mention.sectionCount, "sección", "secciones")}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-ink-muted">

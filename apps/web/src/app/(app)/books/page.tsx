@@ -8,6 +8,7 @@ import { LibraryIcon } from "@/components/icons";
 import { LibraryView } from "@/components/books/library-view";
 import { DeleteBookButton } from "@/components/books/delete-book-button";
 import { coverObjectPosition } from "@/lib/books/covers";
+import { coverThumbnailUrl } from "@/lib/covers/cloudinary-url";
 
 export const metadata: Metadata = {
   title: "Biblioteca",
@@ -201,13 +202,13 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
                     <div className="library-row grid gap-4 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
                       <div className="book-cover-thumb">
                         {book.cover ? (
-                          // Cloudinary entrega la imagen ya optimizada; no necesita otra transformación.
+                          // Miniatura: antes se descargaba la imagen original.
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={book.cover.url}
+                            src={coverThumbnailUrl(book.cover.url)}
+                            style={{ objectPosition: coverObjectPosition(book.cover.crop) }}
                             alt={`Portada de ${book.title}`}
                             className="book-cover-thumb-image"
-                            style={{ objectPosition: coverObjectPosition(book.cover.crop) }}
                             loading="lazy"
                           />
                         ) : (
@@ -231,7 +232,7 @@ export default async function BooksPage({ searchParams }: BooksPageProps) {
                           </p>
                         </div>
 
-                        <dl className="grid shrink-0 grid-cols-3 gap-5 text-right">
+                        <dl className="grid shrink-0 grid-cols-[repeat(3,auto)] justify-between gap-x-4 gap-y-2 text-right sm:gap-5">
                           <div>
                             <dt className="meta-label">Palabras</dt>
                             <dd className="mt-1 font-serif text-lg tabular-nums text-ink">

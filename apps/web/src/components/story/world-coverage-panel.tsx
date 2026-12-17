@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/ui/format";
 import { useCallback, useState } from "react";
 import { getBookWorldCoverage } from "@/lib/story/world-coverage-actions";
 
@@ -67,7 +68,8 @@ export function WorldCoveragePanel({ bookId }: { bookId: string }) {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <strong className="text-sm text-ink">{world.name}</strong>
                     <span className="text-xs text-ink-muted">
-                      {world.total} menciones en {world.sections.length} secciones ·{" "}
+                      {plural(world.total, "mención", "menciones")} en{" "}
+                      {plural(world.sections.length, "sección", "secciones")} ·{" "}
                       {Math.round(world.timeline.coverage * 100)}% del libro
                     </span>
                   </div>

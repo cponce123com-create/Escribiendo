@@ -326,6 +326,7 @@ export function ManuscriptBookReader({
     return (
       <main className={styles.unavailable}>
         <p>El lector con voz está disponible en la aplicación Android.</p>
+        <Link href={`/books/${bookId}/preview`}>Leer el libro en la vista previa</Link>
         <Link href={`/books/${bookId}/sections/${currentSectionId}`}>Volver al manuscrito</Link>
       </main>
     );

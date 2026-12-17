@@ -97,7 +97,7 @@ export interface BookAnalysisDashboardProps {
 }
 
 function number(value: number, maximumFractionDigits = 0): string {
-  return new Intl.NumberFormat("es-PE", { maximumFractionDigits }).format(value);
+  return new Intl.NumberFormat("es-ES", { maximumFractionDigits }).format(value);
 }
 
 function findingHref(bookId: string, target: AnalysisTarget): string {
@@ -338,8 +338,7 @@ export function BookAnalysisDashboard({
                         </ul>
                       ) : null}
                       <p className="mt-3 text-xs text-ink-muted">
-                        {finding.category} · Confianza heurística{" "}
-                        {number(finding.confidence * 100, 0)}%
+                        Confianza orientativa: {number(finding.confidence * 100, 0)}%
                       </p>
                       <p className="mt-2 text-sm">
                         <TargetLink bookId={bookId} target={finding} label="Ir al texto" />
