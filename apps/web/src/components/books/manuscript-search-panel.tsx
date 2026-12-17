@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Dialog } from "@/components/forms/dialog";
 import {
@@ -11,6 +12,8 @@ import type { ManuscriptMatch } from "@/lib/books/manuscript-search";
 import { rememberSearchHighlight } from "@/components/editor/search-highlight-state";
 
 export function ManuscriptSearchPanel({ bookId, canEdit }: { bookId: string; canEdit: boolean }) {
+  const router = useRouter();
+  const [refresh, bump] = useState(0);
   const [query, setQuery] = useState("");
   const [replacement, setReplacement] = useState("");
   const [matches, setMatches] = useState<ManuscriptMatch[]>([]);
@@ -49,7 +52,7 @@ export function ManuscriptSearchPanel({ bookId, canEdit }: { bookId: string; can
       window.clearTimeout(timer);
       searchRequest.current += 1;
     };
-  }, [bookId, query]);
+  }, [bookId, query, refresh]);
 
   const replaceAll = (): void => {
     const activeEditor = document.querySelector('.manuscript-editor[data-dirty="true"]');
@@ -67,7 +70,10 @@ export function ManuscriptSearchPanel({ bookId, canEdit }: { bookId: string; can
           result.error ?? `Se reemplazaron ${result.count} coincidencias en todo el libro.`,
         );
         if (!result.error) setReplacement("");
-        if (result.count > 0 && !result.error) window.location.reload();
+        if (result.count > 0 && !result.error) {
+          bump((x) => x + 1);
+          router.refresh();
+        }
       } catch {
         setMessage(
           "No se pudo confirmar el reemplazo. Vuelve a buscar antes de intentarlo otra vez.",

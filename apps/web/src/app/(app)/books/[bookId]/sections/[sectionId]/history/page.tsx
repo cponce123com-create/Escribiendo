@@ -103,7 +103,11 @@ export default async function HistoryPage({ params, searchParams }: HistoryPageP
                     </p>
                     {canPerform(session.workspace.role, "revision:restore") &&
                     revision.version !== section.version ? (
-                      <RestoreRevisionForm sectionId={section.id} revisionId={revision.id} />
+                      <RestoreRevisionForm
+                        currentVersion={section.version}
+                        sectionId={section.id}
+                        revisionId={revision.id}
+                      />
                     ) : null}
                   </li>
                 );

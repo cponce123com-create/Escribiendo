@@ -947,6 +947,8 @@ export async function restoreRevisionAction(
     return errorState("La sección no existe en este espacio de trabajo.");
   }
 
+  if (Number(formValue(formData, "expectedVersion")) !== section.version)
+    return errorState("Esta sección cambió. Actualiza el historial antes de restaurar.");
   const revision = await prisma.sectionRevision.findFirst({
     where: {
       id: revisionId.data,
@@ -1598,7 +1600,16 @@ export async function updateSectionOptionsAction(
   return successState("Opciones de sección guardadas.");
 }
 
-export async function undoStructureAction(bookId: string): Promise<LibraryActionState> {
+export async function undoStructureAction(
+  bookId: string,
+  redo: boolean,
+  expected?: string,
+  activeId?: string,
+): Promise<LibraryActionState & { changeId?: string }> {
+  let target: string | undefined;
+  let result: LibraryActionState & { changeId?: string } = errorState(
+    "No hay cambios disponibles.",
+  );
   try {
     await assertServerActionOrigin();
     const session = await getSession();
@@ -1606,13 +1617,53 @@ export async function undoStructureAction(bookId: string): Promise<LibraryAction
     const ok = await prisma.$transaction(
       async (tx) => {
         await lockWritableBook(tx, session.workspace.id, bookId);
+        const active =
+          expected && activeId && uuidSchema.safeParse(activeId).success
+            ? await tx.bookSection.findFirst({
+                where: { bookId, id: activeId, deletedAt: null },
+                select: { id: true },
+              })
+            : null;
         const undone = await undoStructure(
           tx,
           { workspaceId: session.workspace.id, actorId: session.user.id, entityId: bookId },
           (deletion) =>
             assertCanPerform(session.workspace.role, deletion ? "section:delete" : "section:move"),
+          redo,
+          expected,
+          expected
+            ? undefined
+            : (changeId, count, deletion) => {
+                result = {
+                  status: "success",
+                  changeId,
+                  message:
+                    (redo ? "Rehacer" : "Deshacer") +
+                    (deletion ? " la eliminación" : " el movimiento") +
+                    " · Secciones afectadas: " +
+                    count +
+                    ".",
+                };
+              },
         );
-        if (undone) await recomputeBookTotals(tx, bookId);
+        if (undone && expected) {
+          await recomputeBookTotals(tx, bookId);
+          if (active) {
+            const current = await tx.bookSection.findFirst({
+              where: { bookId, id: active.id, deletedAt: null },
+            });
+            if (!current) {
+              const next = await tx.bookSection.findFirst({
+                where: { bookId, deletedAt: null },
+                orderBy: { sortOrder: "asc" },
+                select: { id: true },
+              });
+              target = next
+                ? `/books/${bookId}/sections/${next.id}`
+                : `/books/${bookId}/partes?tipo=legal`;
+            }
+          }
+        }
         return undone;
       },
       { isolationLevel: "Serializable", timeout: 15000 },
@@ -1621,9 +1672,11 @@ export async function undoStructureAction(bookId: string): Promise<LibraryAction
       return errorState(
         "No hay cambios recientes que se puedan deshacer o la estructura ha cambiado.",
       );
+    if (!expected) return result;
     revalidatePath("/books/" + bookId, "layout");
-    return successState("Estructura anterior recuperada.");
   } catch {
-    return errorState("No se pudo deshacer. Revisa los permisos y el estado del libro.");
+    return errorState("Revisa los permisos y el estado del libro.");
   }
+  if (target) redirect(target, RedirectType.replace);
+  return successState(redo ? "Cambio reaplicado." : "Estructura anterior recuperada.");
 }

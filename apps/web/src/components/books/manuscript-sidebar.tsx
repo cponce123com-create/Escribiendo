@@ -72,6 +72,8 @@ export function ManuscriptSidebar({
   const [message, setMessage] = useState<ActionState>(initialActionState);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [panel, openPanel] = useState<SectionNode | null | undefined>();
+  const [filter, setFilter] = useState("");
+  const query = filter.trim().toLocaleLowerCase("es");
   const [folded, fold] = useState<string[]>([]);
   const [slot, mark] = useState("");
   useEffect(() => {
@@ -91,6 +93,18 @@ export function ManuscriptSidebar({
       document.removeEventListener("keydown", cancel);
     };
   }, [slot, draggedId]);
+  const foldKey = "studio-fold:" + bookId;
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(foldKey) ?? "[]");
+      if (Array.isArray(stored)) {
+        const frame = requestAnimationFrame(() =>
+          fold(stored.filter((id) => typeof id === "string")),
+        );
+        return () => cancelAnimationFrame(frame);
+      }
+    } catch {}
+  }, [foldKey]);
   const [adding, setAdding] = useState(false);
   const [deletingNode, setDeletingNode] = useState<SectionNode | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -193,8 +207,32 @@ export function ManuscriptSidebar({
       }
     });
   };
+  function history(redo: boolean) {
+    if (pending || deletePending) return;
+    startTransition(async () => {
+      const preview = await undoStructureAction(bookId, redo);
+      if (!preview.changeId) {
+        setMessage(preview);
+        return;
+      }
+      if (!window.confirm(preview.message + " ¿Continuar?")) return;
+      const result = await undoStructureAction(bookId, redo, preview.changeId, activeSectionId);
+      setMessage(result);
+      if (result.status === "success") {
+        fold([]);
+        router.refresh();
+      }
+    });
+  }
   const confirmDelete = (formData: FormData): void => {
     if (!deletingNode || deletePending) return;
+    if (document.querySelector('.manuscript-editor[data-dirty="true"]')) {
+      setMessage({
+        status: "error",
+        message: "Guarda los cambios del capítulo antes de eliminar.",
+      });
+      return;
+    }
     formData.set("activeSectionId", activeSectionId);
     formData.set("remember", "on");
     formData.set("sectionId", deletingNode.id);
@@ -211,6 +249,14 @@ export function ManuscriptSidebar({
   const renderNodes = (list: SectionNode[], depth: number): ReactNode => (
     <ul className="studio-section-list">
       {list.map((node, groupIndex) => {
+        const containsActive = node.children.some((c) => c.id === activeSectionId);
+        const hidden = !query && folded.includes(node.id);
+        if (
+          query &&
+          !node.title.toLocaleLowerCase("es").includes(query) &&
+          !node.children.some((c) => c.title.toLocaleLowerCase("es").includes(query))
+        )
+          return null;
         const siblings = depth === 0 ? nodes : list;
         const movable = canMove && node.type !== "TITLE_PAGE" && node.type !== "HALF_TITLE";
         const part = node.type === "PART";
@@ -313,15 +359,21 @@ export function ManuscriptSidebar({
                   <button
                     className={styles.fold}
                     aria-label={`Capítulos de ${label}`}
-                    aria-expanded={!folded.includes(node.id)}
+                    aria-expanded={!hidden}
+                    disabled={!!query}
                     onClick={() =>
-                      fold((s) =>
-                        s.includes(node.id) ? s.filter((x) => x !== node.id) : [...s, node.id],
-                      )
+                      (() => {
+                        const next = hidden
+                          ? folded.filter((x) => x !== node.id)
+                          : [...folded, node.id];
+                        fold(next);
+                        try {
+                          localStorage.setItem(foldKey, JSON.stringify(next));
+                        } catch {}
+                      })()
                     }
                   >
-                    {folded.includes(node.id) ? "▸" : "▾"}{" "}
-                    {node.children.filter((c) => c.type === "CHAPTER").length}
+                    {hidden ? "▸" : "▾"} {node.children.filter((c) => c.type === "CHAPTER").length}
                   </button>
                 )}
                 <Link
@@ -419,6 +471,7 @@ export function ManuscriptSidebar({
                             type="button"
                             onClick={() => {
                               setOpenMenuId(null);
+                              setMessage(initialActionState);
                               openPanel(node);
                             }}
                           >
@@ -432,7 +485,17 @@ export function ManuscriptSidebar({
                             onClick={() => {
                               setOpenMenuId(null);
                               const parent = nodes.findIndex((n) => n.id === node.parentId);
-                              move(node, parent < 0 ? nodes.length : parent + 1, null);
+                              const position =
+                                parent < 0 ? nodes.length : parent + Number(groupIndex > 0);
+                              if (
+                                groupIndex > 0 &&
+                                groupIndex < list.length - 1 &&
+                                !window.confirm(
+                                  "Este capítulo quedará después de los capítulos que siguen en la parte. ¿Continuar?",
+                                )
+                              )
+                                return;
+                              move(node, position, null);
                             }}
                           >
                             Desvincular
@@ -466,9 +529,16 @@ export function ManuscriptSidebar({
                   </div>
                 ) : null}
               </div>
-              {node.children.length && !folded.includes(node.id)
-                ? renderNodes(node.children, depth + 1)
-                : null}
+              {hidden && containsActive && (
+                <button
+                  type="button"
+                  className="block truncate text-xs font-bold w-full text-left py-1"
+                  onClick={() => fold(folded.filter((id) => id !== node.id))}
+                >
+                  ● En edición · {node.children.find((c) => c.id === activeSectionId)?.title}
+                </button>
+              )}
+              {node.children.length && !hidden ? renderNodes(node.children, depth + 1) : null}
             </li>
           </Fragment>
         );
@@ -518,28 +588,76 @@ export function ManuscriptSidebar({
               <StudioIcon name="search" /> Laboratorio editorial
             </Link>
             {canMove && (
-              <button type="button" className={styles.organize} onClick={() => openPanel(null)}>
+              <button
+                type="button"
+                className={styles.organize}
+                onClick={() => {
+                  setMessage(initialActionState);
+                  openPanel(null);
+                }}
+              >
                 Organizar manuscrito
               </button>
             )}
             {(canMove || canDelete) && (
-              <button
-                type="button"
-                title="Último movimiento o eliminación de los últimos 15 minutos"
-                disabled={pending || deletePending}
-                onClick={() =>
-                  startTransition(async () => {
-                    const result = await undoStructureAction(bookId);
-                    setMessage(result);
-                    if (result.status === "success") {
-                      router.refresh();
-                    }
-                  })
-                }
-              >
-                ↶ Deshacer cambio de estructura
-              </button>
+              <div className="flex gap-3 text-xs">
+                <button
+                  type="button"
+                  disabled={pending || deletePending}
+                  onClick={() => history(false)}
+                >
+                  ↶ Deshacer
+                </button>
+                <button
+                  type="button"
+                  disabled={pending || deletePending}
+                  onClick={() => history(true)}
+                >
+                  ↷ Rehacer
+                </button>
+              </div>
             )}
+            <label className="index-width text-xs">
+              Ancho
+              <input
+                aria-label="Ancho del manuscrito"
+                type="range"
+                min="220"
+                max="380"
+                step="10"
+                defaultValue="250"
+                onChange={(e) => {
+                  const width = e.currentTarget.value;
+                  e.currentTarget
+                    .closest<HTMLElement>(".studio-workspace")
+                    ?.style.setProperty("--index-width", width + "px");
+                  try {
+                    localStorage.setItem("studio-index-width", width);
+                  } catch {}
+                }}
+                ref={(el) => {
+                  if (el)
+                    try {
+                      const width = Number(localStorage.getItem("studio-index-width"));
+                      if (width >= 220 && width <= 380) {
+                        el.value = String(width);
+                        el.closest<HTMLElement>(".studio-workspace")?.style.setProperty(
+                          "--index-width",
+                          width + "px",
+                        );
+                      }
+                    } catch {}
+                }}
+              />
+            </label>
+            <input
+              type="search"
+              aria-label="Filtrar secciones"
+              className="field-input"
+              value={filter}
+              placeholder="Filtrar secciones…"
+              onChange={(e) => setFilter(e.target.value)}
+            />
           </nav>
           <div id="studio-chapter-tree" ref={treeRef} className="studio-chapter-tree">
             {groupSections(nodes).map((group) => (
@@ -605,6 +723,7 @@ export function ManuscriptSidebar({
       ) : null}
       {panel !== undefined && (
         <StructurePanel
+          error={message.status === "error" ? message.message : undefined}
           initial={panel}
           nodes={nodes}
           busy={pending || deletePending}
@@ -638,6 +757,7 @@ export function ManuscriptSidebar({
             if (!deletePending) setDeletingNode(null);
           }}
         >
+          {message.status === "error" && <p role="alert">{message.message}</p>}
           <form action={confirmDelete} className="flex flex-wrap justify-end gap-2">
             <input type="hidden" name="sectionId" value={deletingNode.id} />
             <input type="hidden" name="stayInEditor" value="on" />

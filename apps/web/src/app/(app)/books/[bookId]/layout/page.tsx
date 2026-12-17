@@ -74,7 +74,7 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
         </p>
       </header>
 
-      <BookFlowNav bookId={book.id} current="layout" />
+      <BookFlowNav userId={session.user.id} bookId={book.id} current="layout" />
 
       {mensaje ? (
         <p className="alert alert-success" role="status">

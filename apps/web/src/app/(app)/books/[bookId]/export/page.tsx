@@ -85,7 +85,7 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
         )}
       </header>
 
-      <BookFlowNav bookId={book.id} current="export" />
+      <BookFlowNav userId={session.user.id} bookId={book.id} current="export" />
 
       <section className="panel p-6" aria-label="generar archivo">
         <p className="meta-label">Generar</p>
