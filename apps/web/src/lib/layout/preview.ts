@@ -201,6 +201,8 @@ export interface PreviewOptions {
   group?: string;
   bookTitle?: string;
   tocOnly?: boolean;
+  /** Interior de imprenta: sin la portada, que se imprime aparte. */
+  interior?: boolean;
   /** Compone la inicial capitular del primer párrafo, como el PDF. */
   dropCaps?: boolean;
   matterOverride?: BookMatter;
@@ -217,12 +219,13 @@ export async function buildPreview(
   bookId: string,
   options: PreviewOptions = {},
 ): Promise<PreviewResult | null> {
-  const [persisted, sections, cover, tituloLibro] = await Promise.all([
+  const [persisted, sections, savedCover, tituloLibro] = await Promise.all([
     loadPreviewEdition(session, bookId),
     loadPreviewSections(session, bookId),
     loadPreviewCover(session, bookId),
     options.bookTitle ?? previewBookTitle(session, bookId),
   ]);
+  const cover = options.interior ? null : savedCover;
   const edition = options.trial ?? persisted;
   const profile = edition?.profile ?? (await previewDefaultProfile(session));
 

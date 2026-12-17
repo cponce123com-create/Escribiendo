@@ -99,3 +99,12 @@ it("con sesión también reclama el token antes de añadir al miembro", async ()
   expect(m.member).not.toHaveBeenCalled();
   expect(m.switch).not.toHaveBeenCalled();
 });
+it("no acepta una contraseña con el nombre de quien entra", async () => {
+  const data = form();
+  data.set("password", "Ana-Torres-2026!");
+  expect(await acceptInvitationAction({ status: "idle" }, data)).toMatchObject({
+    status: "error",
+    message: expect.stringContaining("no debe contener tu nombre"),
+  });
+  expect(m.transaction).not.toHaveBeenCalled();
+});

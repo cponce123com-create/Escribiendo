@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
-vi.mock("@/lib/env", () => ({ getServerEnv: () => ({ TRUSTED_PROXY_HOPS: 1 }) }));
+const m = vi.hoisted(() => ({ headers: new Headers(), secret: "uno" }));
+vi.mock("next/headers", () => ({ headers: vi.fn(async () => m.headers) }));
+vi.mock("@/lib/env", () => ({
+  getServerEnv: () => ({ TRUSTED_PROXY_HOPS: 1, EXPORT_SIGNING_SECRET: m.secret }),
+}));
 import { resolveProxyIp, getRequestContext } from "./request-context";
 describe("IP del proxy", () => {
   it("cuenta desde la derecha y no confía en un prefijo del cliente", () => {
@@ -22,5 +25,13 @@ describe("IP del proxy", () => {
   });
   it("sin cabecera no fabrica una IP", async () => {
     expect(await getRequestContext()).toMatchObject({ ip: null, ipHash: null });
+  });
+  it("la huella de la IP depende del secreto: no se puede deshacer probando direcciones", async () => {
+    m.headers = new Headers({ "x-forwarded-for": "9.9.9.9" });
+    const first = (await getRequestContext()).ipHash;
+    expect(first).toMatch(/^[0-9a-f]{64}$/u);
+    expect((await getRequestContext()).ipHash).toBe(first);
+    m.secret = "dos";
+    expect((await getRequestContext()).ipHash).not.toBe(first);
   });
 });

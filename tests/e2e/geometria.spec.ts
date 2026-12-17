@@ -84,6 +84,7 @@ test("ninguna pantalla del libro aplasta el texto ni desborda el ancho", async (
     `${book}/layout`,
     `${book}/edicion`,
     `${book}/export`,
+    `${book}/cubierta`,
     `${book}/continuity`,
     `${book}/laboratorio`,
     `/characters?book=${bookId}`,

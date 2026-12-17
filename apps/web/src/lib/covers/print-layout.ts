@@ -115,12 +115,6 @@ const clamp = (value: number, min: number, max: number): number =>
 export const mmToPixels = (mm: number, dpi: number): number =>
   Math.max(1, Math.round((mm / MM_PER_INCH) * dpi));
 
-export function parsePositiveNumber(value: string | number, fallback: number): number {
-  const parsed = typeof value === "number" ? value : Number.parseFloat(value.replace(",", "."));
-
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
 /**
  * Calcula la cubierta completa: contraportada + lomo + portada.
  *

@@ -3,15 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExportPanel } from "@/components/export/export-panel";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
-import { requireSession, type SessionContext } from "@/lib/auth/session";
+import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
-import { getBook, getBookHeading } from "@/lib/books/queries";
+import { getBookHeading } from "@/lib/books/queries";
 import { getBookEdition } from "@/lib/layout/profiles";
-import { PrintCoverForm } from "@/components/export/print-cover-form";
-import { getBookCover } from "@/lib/books/covers";
-import { isbn13Digits } from "@/lib/covers/ean13";
-import { loadBookMatter } from "@/lib/editorial/book-matter";
-import { lastPrintPageCount, listExportJobs } from "@/lib/export/jobs";
+import { listExportJobs } from "@/lib/export/jobs";
 import { formatDateTime } from "@/lib/ui/format";
 
 export const metadata: Metadata = {
@@ -40,22 +36,6 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: "Cancelado",
 };
 
-/** Sinopsis e ISBN con los que se rellena la contraportada. */
-async function loadPrintCoverDetails(
-  session: SessionContext,
-  bookId: string,
-): Promise<{ synopsis: string; hasIsbn: boolean }> {
-  const [book, matter] = await Promise.all([
-    getBook(session, bookId),
-    loadBookMatter(session, bookId, []),
-  ]);
-
-  return {
-    synopsis: book?.description ?? "",
-    hasIsbn: isbn13Digits(matter?.legal?.isbn) !== null,
-  };
-}
-
 export default async function BookExportPage({ params }: BookExportPageProps) {
   const session = await requireSession();
   const { bookId } = await params;
@@ -66,16 +46,12 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
     notFound();
   }
 
-  const [edition, jobs, cover, printPages] = await Promise.all([
+  const [edition, jobs] = await Promise.all([
     getBookEdition(session, book.id),
     listExportJobs(session, book.id),
-    getBookCover(session, book.id),
-    lastPrintPageCount(session, book.id),
   ]);
 
   const canExport = canPerform(session.workspace.role, "export:create");
-  const details =
-    canExport && edition?.profile ? await loadPrintCoverDetails(session, book.id) : null;
 
   return (
     <div className="export-workspace mx-auto max-w-6xl space-y-8">
@@ -126,28 +102,17 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
         </div>
       </section>
 
-      {edition?.profile && details ? (
+      {edition?.profile && canExport ? (
         <section className="panel p-6" aria-label="cubierta completa">
           <p className="meta-label">Imprenta</p>
           <h2 className="mt-1.5 font-serif text-2xl text-ink">Cubierta completa</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            Contraportada, lomo y portada en una sola hoja, con sangrado.
+            Contraportada, lomo y portada en una sola hoja. Verás qué datos faltan antes de enviarla
+            a imprimir.
           </p>
-          <details className="mt-4">
-            <summary className="btn btn-secondary cursor-pointer">Preparar la cubierta</summary>
-            <div className="mt-5">
-              <PrintCoverForm
-                key={printPages ?? 0}
-                bookId={book.id}
-                coverUrl={cover?.url ?? null}
-                pageCount={printPages}
-                backText={details.synopsis}
-                trimWidthMm={edition.profile.pageWidthMm}
-                trimHeightMm={edition.profile.pageHeightMm}
-                hasIsbn={details.hasIsbn}
-              />
-            </div>
-          </details>
+          <Link className="btn btn-secondary mt-4" href={`/books/${book.id}/cubierta`}>
+            Preparar la cubierta
+          </Link>
         </section>
       ) : null}
 

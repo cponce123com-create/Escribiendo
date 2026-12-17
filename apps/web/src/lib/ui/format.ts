@@ -126,6 +126,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   DROP_CAP_UPDATED: "Letra capital actualizada",
   EXPORT_REQUESTED: "Exportación solicitada",
   LABORATORY_REVIEW_SAVED: "Revisión del laboratorio guardada",
+  PRINT_COVER_PICTURE_UPDATED: "Imagen de la cubierta actualizada",
   LAYOUT_EDITION_UPDATED: "Maquetación actualizada",
   LAYOUT_PROFILE_CREATED: "Perfil de página creado",
   LAYOUT_PROFILE_UPDATED: "Perfil de página actualizado",

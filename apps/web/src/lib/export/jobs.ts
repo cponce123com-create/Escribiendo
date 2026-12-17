@@ -116,31 +116,6 @@ export async function listExportJobs(
   return jobs.map(toSummary);
 }
 
-/**
- * Páginas del último interior de imprenta, para calcular el lomo.
- *
- * Solo cuentan los trabajos del motor actual: los anteriores incluían la
- * portada en el interior y darían un lomo equivocado.
- */
-export async function lastPrintPageCount(
-  session: SessionContext,
-  bookId: string,
-): Promise<number | null> {
-  const job = await prisma.exportJob.findFirst({
-    where: {
-      bookId,
-      format: "PDF_PRINT",
-      status: "COMPLETED",
-      options: { path: ["layout", "engine"], equals: EXPORT_ENGINE_VERSION },
-      book: { workspaceId: session.workspace.id, deletedAt: null },
-    },
-    orderBy: { createdAt: "desc" },
-    select: JOB_SELECT,
-  });
-
-  return job ? (toSummary(job).metadata?.pageCount ?? null) : null;
-}
-
 /** Un trabajo de exportación del espacio de trabajo. */
 export async function getExportJob(
   session: SessionContext,
