@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { headers } from "next/headers";
 import { getServerEnv } from "@/lib/env";
@@ -25,8 +25,14 @@ export function resolveProxyIp(value: string | null, hops: number): string | nul
   return family === 6 ? new URL(`http://[${candidate}]/`).hostname.slice(1, -1) : candidate;
 }
 
+/**
+ * Con clave: las direcciones IPv4 son pocas y un SHA-256 a secas se deshace
+ * probándolas todas. Quien tenga solo la base de datos no puede hacerlo.
+ */
 function hashIp(ip: string): string {
-  return createHash("sha256").update(ip, "utf8").digest("hex");
+  return createHmac("sha256", getServerEnv().EXPORT_SIGNING_SECRET ?? "")
+    .update(`ip:${ip}`, "utf8")
+    .digest("hex");
 }
 
 export async function getRequestContext(): Promise<RequestContext> {

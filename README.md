@@ -496,7 +496,7 @@ pnpm dev
 
 ## 🔮 Próximos Pasos (Fase 7)
 
-- [ ] **Cubiertas, contraportada y lomo** con validación dimensional
+- [x] **Cubiertas, contraportada y lomo** con validación dimensional
 - [ ] **Pruebas de imprenta** y control de versiones de edición
 - [ ] **Catálogo interno** y estados de publicación
 - [ ] **Backups verificados** y restauración ensayada

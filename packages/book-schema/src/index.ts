@@ -82,7 +82,7 @@ export type {
   SpanishStyleRuleThresholds,
   SpanishStyleRulesOptions,
 } from "./linguistics/style-rules";
-export { analyzeRepetition } from "./linguistics/repetition";
+export { analyzeRepetition, analyzeRepetitionSteps } from "./linguistics/repetition";
 export type {
   RepetitionAnalysisOptions,
   RepetitionAnalysisResult,

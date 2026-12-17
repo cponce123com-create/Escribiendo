@@ -7,12 +7,14 @@ import { assertServerActionOrigin } from "@/lib/security/request-context";
 import { designSchema } from "./edition-merge";
 import { applyBookDesign, getTemplate, getBookEdition } from "./profiles";
 import { buildPreview } from "./preview";
+import { assertPreviewRate } from "./preview-rate";
 import { trimPage } from "./trim";
 
 export async function estimatePages(bookId: string, input: unknown) {
   await assertServerActionOrigin();
   const session = await requireSession();
   assertCanPerform(session.workspace.role, "layout:manage");
+  assertPreviewRate(session.user.id);
   const design = designSchema.parse(input);
   const book = await prisma.book.findFirst({
     where: {

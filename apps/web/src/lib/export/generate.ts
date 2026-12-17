@@ -7,7 +7,7 @@ import {
   buildEpub,
   buildHtml,
   buildMarkdown,
-  buildPdf,
+  buildPdfSteps,
   buildPlainText,
   type ExportChapter,
   type ExportBlock,
@@ -38,7 +38,8 @@ import {
   composeMatter,
   type BookMatter,
 } from "@/lib/editorial/book-matter";
-import { assertTocReliable, stabilizeComposition } from "@/lib/editorial/toc-stabilization";
+import { runCooperatively } from "@/lib/layout/cooperative";
+import { assertTocReliable, stabilizeSteps } from "@/lib/editorial/toc-stabilization";
 import type { SessionContext } from "@/lib/auth/session";
 import type { ExportSection } from "./manuscript";
 import { editorialSections } from "../editorial/title-page";
@@ -293,7 +294,8 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
   let estimatedPagination = false;
   let fuentesIncrustadas = 0;
   if (!isTextFormat && input.cover?.src && !loadedImages.assets.has(input.cover.src)) {
-    throw new Error(
+    throw new AppError(
+      "CONFLICT",
       "No se pudo recuperar la portada de esta exportación. El archivo no se generará sin ella.",
     );
   }
@@ -302,7 +304,8 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
 
   if (input.format === "PDF_DIGITAL" || input.format === "PDF_PRINT") {
     if (!input.profile) {
-      throw new Error(
+      throw new AppError(
+        "CONFLICT",
         "El libro necesita una plantilla de maquetación para exportar a PDF. Configúrala antes de exportar.",
       );
     }
@@ -359,17 +362,19 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
     const pdfFonts = await loadPdfFonts(input.runningHeadTemplate?.serifFace === "garamond");
     const measure = pdfFonts?.measure;
     estimatedPagination = !pdfFonts;
-    const { composition, stability } = stabilizeComposition({
-      matter,
-      geometry,
-      typography,
-      ...(measure ? { measure } : {}),
-      ...(input.runningHeadTemplate?.pageMasters
-        ? { masters: input.runningHeadTemplate.pageMasters }
-        : {}),
-      references: crossReferences,
-      compose,
-    });
+    const { composition, stability } = await runCooperatively(() =>
+      stabilizeSteps({
+        matter,
+        geometry,
+        typography,
+        ...(measure ? { measure } : {}),
+        ...(input.runningHeadTemplate?.pageMasters
+          ? { masters: input.runningHeadTemplate.pageMasters }
+          : {}),
+        references: crossReferences,
+        compose,
+      }),
+    );
 
     assertTocReliable(stability);
     const pdfComposition = toPdfPages(
@@ -433,24 +438,26 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
       pageIndex: item.pageIndex + (coverAsset ? 1 : 0),
     }));
 
-    const pdf = buildPdf({
-      title: input.title,
-      author: input.author,
-      subject: input.format === "PDF_PRINT" ? "Documento para imprenta" : "Documento digital",
-      createdAt: input.createdAt,
-      language: "es",
-      ...(outline.length > 0 ? { outline } : {}),
-      pages: pdfPages,
-      ...(pdfFonts
-        ? {
-            fonts: pdfFonts.programs,
-            // El refuerzo del trazo es para el papel: en pantalla los lectores
-            // lo redondean a un píxel entero y el cuerpo parece negrita.
-            serifStrokeEm:
-              input.format === "PDF_PRINT" ? (input.runningHeadTemplate?.serifStrokeEm ?? 0) : 0,
-          }
-        : {}),
-    });
+    const pdf = await runCooperatively(() =>
+      buildPdfSteps({
+        title: input.title,
+        author: input.author,
+        subject: input.format === "PDF_PRINT" ? "Documento para imprenta" : "Documento digital",
+        createdAt: input.createdAt,
+        language: "es",
+        ...(outline.length > 0 ? { outline } : {}),
+        pages: pdfPages,
+        ...(pdfFonts
+          ? {
+              fonts: pdfFonts.programs,
+              // El refuerzo del trazo es para el papel: en pantalla los lectores
+              // lo redondean a un píxel entero y el cuerpo parece negrita.
+              serifStrokeEm:
+                input.format === "PDF_PRINT" ? (input.runningHeadTemplate?.serifStrokeEm ?? 0) : 0,
+            }
+          : {}),
+      }),
+    );
 
     bytes = pdf.bytes;
     caracteresPerdidos = pdf.caracteresPerdidos;

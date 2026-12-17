@@ -374,6 +374,17 @@ export function analyzeRepetition(
   sections: readonly RepetitionSectionInput[],
   options: RepetitionAnalysisOptions = {},
 ): RepetitionAnalysisResult {
+  const steps = analyzeRepetitionSteps(sections, options);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** El mismo análisis con pausas, para no acaparar el proceso en un libro largo. */
+export function* analyzeRepetitionSteps(
+  sections: readonly RepetitionSectionInput[],
+  options: RepetitionAnalysisOptions = {},
+): Generator<void, RepetitionAnalysisResult, void> {
   const maxSections = boundedInteger(options.maxSections, 200, HARD_LIMITS.maxSections);
   const maxParagraphs = boundedInteger(options.maxParagraphs, 2_000, HARD_LIMITS.maxParagraphs);
   const maxTokens = boundedInteger(options.maxTokens, 50_000, HARD_LIMITS.maxTokens);
@@ -409,6 +420,7 @@ export function analyzeRepetition(
   for (const section of consistentSections) {
     const blocks = extractTiptapTextBlocks(section.document);
     for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+      yield;
       const block = blocks[blockIndex];
       if (!block) continue;
       if (totalTokens >= maxTokens) {
@@ -472,6 +484,7 @@ export function analyzeRepetition(
     byWord.set(token.normalized, occurrences);
   }
   for (const [word, occurrences] of byWord) {
+    yield;
     for (let currentIndex = 1; currentIndex < occurrences.length; currentIndex += 1) {
       const current = occurrences[currentIndex];
       if (!current) continue;
@@ -516,6 +529,7 @@ export function analyzeRepetition(
   // más largas para que variantes solapadas no multipliquen las sugerencias.
   const phrases = new Map<string, PhraseOccurrence[]>();
   for (const block of preparedBlocks) {
+    yield;
     if (block.type !== "paragraph" && block.type !== "heading") continue;
     const tokens = block.tokens;
     for (let length = minPhraseWords; length <= maxPhraseWords; length += 1) {
@@ -549,6 +563,7 @@ export function analyzeRepetition(
   );
   const phraseCandidateLimit = Math.max(0, maxCandidatePairs - candidates.length);
   phraseSearch: for (const [key, occurrences] of phraseEntries) {
+    yield;
     for (let currentIndex = 1; currentIndex < occurrences.length; currentIndex += 1) {
       const current = occurrences[currentIndex];
       if (!current) continue;
@@ -609,6 +624,7 @@ export function analyzeRepetition(
   });
   const reservedPhraseRanges: RepetitionAnchor[] = [];
   for (const candidate of phraseCandidates) {
+    yield;
     if (
       reservedPhraseRanges.some(
         (range) => rangesOverlap(range, candidate.first) || rangesOverlap(range, candidate.second),
@@ -628,6 +644,7 @@ export function analyzeRepetition(
   const documentFrequency = new Map<string, number>();
   const featuresByParagraph: Map<string, number>[] = [];
   for (const paragraph of eligibleParagraphs) {
+    yield;
     const features = new Map<string, number>();
     const words = paragraph.tokens.map((token) => token.normalized);
     for (let index = 0; index < words.length; index += 1) {
@@ -648,6 +665,7 @@ export function analyzeRepetition(
   const weightedVectors: Map<string, number>[] = [];
   const vectorNorms: number[] = [];
   for (const features of featuresByParagraph) {
+    yield;
     const weighted = new Map<string, number>();
     let normSquared = 0;
     for (const [feature, termFrequency] of features) {
@@ -675,6 +693,7 @@ export function analyzeRepetition(
   const paragraphPairs = new Set<string>();
   const postingCap = 64;
   outer: for (const posting of postings.values()) {
+    yield;
     const boundedPosting = posting.length > postingCap ? posting.slice(-postingCap) : posting;
     for (let currentPos = 1; currentPos < boundedPosting.length; currentPos += 1) {
       const current = boundedPosting[currentPos];

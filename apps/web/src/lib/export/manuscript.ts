@@ -1,4 +1,5 @@
 import "server-only";
+import { AppError } from "@/lib/errors";
 import { halfTitleNodes } from "../editorial/title-page";
 import { coverStyle } from "../editorial/cover-design";
 import { editorialOrder } from "@/lib/books/reading-order";
@@ -306,7 +307,8 @@ export async function loadManuscript(
   // mismo filtro, de modo que ambas cosas cuentan la misma historia.
   const byId = new Map(sections.map((section) => [section.id, section]));
   if (versions && versions.some((section) => !byId.has(section.id))) {
-    throw new Error(
+    throw new AppError(
+      "CONFLICT",
       "Faltan secciones de la exportación histórica. No se generará un archivo parcial.",
     );
   }
@@ -375,7 +377,8 @@ export async function loadManuscript(
       const revision = porSeccion.get(`${section.id}:${version}`);
 
       if (!revision) {
-        throw new Error(
+        throw new AppError(
+          "CONFLICT",
           `No se ha podido recuperar la versión ${version} de la sección «${section.title}».`,
         );
       }
@@ -455,7 +458,7 @@ export async function loadManuscriptFromSnapshot(
     const row = porId.get(section.id);
 
     if (!row) {
-      throw new Error(`La sección «${section.title}» ya no existe en este libro.`);
+      throw new AppError("CONFLICT", `La sección «${section.title}» ya no existe en este libro.`);
     }
 
     const content =
@@ -464,7 +467,8 @@ export async function loadManuscriptFromSnapshot(
         : porRevision.get(`${section.id}:${section.version}`)?.content;
 
     if (content === undefined) {
-      throw new Error(
+      throw new AppError(
+        "CONFLICT",
         `No se ha podido recuperar la versión ${section.version} de la sección «${section.title}».`,
       );
     }
@@ -515,7 +519,8 @@ export async function loadManuscriptForJob(
         Object.keys(entry).some((key) => key !== "id" && key !== "version"),
     )
   ) {
-    throw new Error(
+    throw new AppError(
+      "CONFLICT",
       "La instantánea editorial está incompleta o corrupta. No se puede reconstruir con datos actuales.",
     );
   }
@@ -583,7 +588,8 @@ export function sectionToBlocks(
   try {
     document = storedDocument(section.content);
   } catch {
-    throw new Error(
+    throw new AppError(
+      "CONFLICT",
       `La sección «${section.title}» contiene un documento inválido y no se puede exportar.`,
     );
   }

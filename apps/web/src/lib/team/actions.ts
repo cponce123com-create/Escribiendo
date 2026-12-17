@@ -1,5 +1,6 @@
 "use server";
 
+import { passwordContainsIdentity } from "@/lib/auth/identity";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -551,6 +552,10 @@ export async function acceptInvitationAction(
     return errorState(
       parsedPassword.error.issues[0]?.message ?? "La contraseña no cumple la política.",
     );
+  }
+
+  if (passwordContainsIdentity(parsedPassword.data, invitation.email, parsedName.data)) {
+    return errorState("La contraseña no debe contener tu nombre ni tu correo electrónico.");
   }
 
   const existente = await prisma.user.findFirst({

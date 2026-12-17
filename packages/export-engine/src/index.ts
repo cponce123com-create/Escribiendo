@@ -1,6 +1,7 @@
 export {
   MM_TO_POINTS,
   buildPdf,
+  buildPdfSteps,
   type PdfColor,
   type PdfFill,
   type PdfDocument,

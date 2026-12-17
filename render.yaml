@@ -17,7 +17,8 @@ services:
     plan: free
     region: frankfurt
     branch: main
-    autoDeploy: true
+    # Publicar solo cuando pasen las comprobaciones de GitHub de ese commit.
+    autoDeployTrigger: checksPass
     buildCommand: >-
       npm install --global pnpm@12.14.0 --no-fund --no-audit &&
       pnpm install --frozen-lockfile --prod=false &&

@@ -99,6 +99,7 @@ export {
   isHeadingKind,
   lineHeightMm,
   paginate,
+  paginateSteps,
   textBlockSize,
   frameFromGeometry,
   type DiagnosticSeverity,

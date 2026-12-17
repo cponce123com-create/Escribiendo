@@ -1,3 +1,5 @@
+import { isbn10To13, validateIsbn } from "@escribiendo/templates";
+
 /**
  * Código de barras EAN-13 de un ISBN.
  *
@@ -29,18 +31,13 @@ const PARITY = [
   "LGGLGL",
 ] as const;
 
-/** Devuelve los trece dígitos si el ISBN es válido; `null` en otro caso. */
+/** Los trece dígitos de un ISBN válido, también de uno de diez; si no, `null`. */
 export function isbn13Digits(value: string | null | undefined): string | null {
-  const digits = (value ?? "").replace(/[\s-]/gu, "");
+  const isbn = validateIsbn(value);
 
-  if (!/^97[89]\d{10}$/u.test(digits)) return null;
+  if (!isbn.valid) return null;
 
-  const sum = [...digits].reduce(
-    (total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 1 : 3),
-    0,
-  );
-
-  return sum % 10 === 0 ? digits : null;
+  return isbn.format === "ISBN-10" ? isbn10To13(isbn.normalized) : isbn.normalized;
 }
 
 /** Módulos del código: 95 posiciones, `1` es barra y `0` es hueco. */
