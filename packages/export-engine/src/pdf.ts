@@ -432,6 +432,14 @@ function usedFontKeys(document: PdfDocument): Set<string> {
  * escritor no tenga que interpretar todos los formatos gráficos.
  */
 export function buildPdf(document: PdfDocument): PdfResult {
+  const steps = buildPdfSteps(document);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** Como `buildPdf`, con una pausa por página para no acaparar el proceso. */
+export function* buildPdfSteps(document: PdfDocument): Generator<void, PdfResult, void> {
   // El objeto 0 está reservado por la especificación PDF; los objetos reales
   // empiezan en 1.
   const objects: (PdfObjectBody | undefined)[] = [undefined];
@@ -589,7 +597,8 @@ export function buildPdf(document: PdfDocument): PdfResult {
     .map((font) => `/${font.resourceName} ${font.type0Number} 0 R`)
     .join(" ");
 
-  document.pages.forEach((page, index) => {
+  for (const [index, page] of document.pages.entries()) {
+    yield;
     const pageNumber = pageNumbers[index] ?? 0;
     const contentNumber = contentNumbers[index] ?? 0;
     const bleed = page.bleedMm ?? 0;
@@ -641,7 +650,7 @@ export function buildPdf(document: PdfDocument): PdfResult {
     // El flujo de la página también va comprimido: es lo que más pesa en un
     // manuscrito largo.
     objects[contentNumber] = streamObject(latin1ToBytes(content));
-  });
+  }
 
   // Ensamblado: cabecera, objetos y tabla de referencias cruzadas. Los
   // desplazamientos se cuentan en bytes, no en caracteres, porque los flujos

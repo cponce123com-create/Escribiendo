@@ -1,6 +1,7 @@
+import { AppError } from "@/lib/errors";
 import {
   formatPageNumber,
-  paginate,
+  paginateSteps,
   type LayoutBlock,
   type LayoutDiagnostic,
   type LaidOutPage,
@@ -26,6 +27,8 @@ export const MAX_TOC_PASSES = 5;
 /** Folio anunciado por el índice que no coincide con la página real. */
 export interface TocMismatch {
   sectionId: string;
+  /** Título con el que sale en el índice, para poder encontrarla. */
+  title?: string;
   expected: string;
   actual: string;
 }
@@ -39,7 +42,7 @@ export interface TocStability {
 }
 
 export interface StabilizeCompositionInput {
-  reuseLines?: Parameters<typeof paginate>[5];
+  reuseLines?: Parameters<typeof paginateSteps>[5];
   matter: BookMatter | null;
   geometry: PageGeometry;
   typography: TypographyConfig;
@@ -68,9 +71,9 @@ export interface StabilizedComposition {
  * Error de exportación: el índice no es fiable y publicar el archivo dejaría
  * folios incorrectos impresos en papel.
  */
-export class TocNotConvergedError extends Error {
+export class TocNotConvergedError extends AppError {
   constructor(readonly stability: TocStability) {
-    super(describeTocFailure(stability));
+    super("CONFLICT", describeTocFailure(stability), 409);
     this.name = "TocNotConvergedError";
   }
 }
@@ -107,7 +110,12 @@ export function tocMismatches(
     const actual = folio === undefined ? "—" : formatPageNumber(folio, numbering);
 
     if (folio === undefined || printedFolio(entry.label) !== printedFolio(actual)) {
-      mismatches.push({ sectionId: entry.sourceId, expected: entry.label, actual });
+      mismatches.push({
+        sectionId: entry.sourceId,
+        title: entry.title.trim(),
+        expected: entry.label,
+        actual,
+      });
     }
   }
 
@@ -121,12 +129,22 @@ export function tocMismatches(
  * final: la exportación puede negarse a emitir un archivo con folios dudosos.
  */
 export function stabilizeComposition(input: StabilizeCompositionInput): StabilizedComposition {
+  const steps = stabilizeSteps(input);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** La misma composición, con pausas entre bloques (ver `paginateSteps`). */
+export function* stabilizeSteps(
+  input: StabilizeCompositionInput,
+): Generator<void, StabilizedComposition, void> {
   const maxPasses = Math.max(1, input.maxPasses ?? MAX_TOC_PASSES);
   const numbering = input.geometry.pageNumbering?.style ?? "arabic";
 
   let composed = input.matter ? composeMatter(input.matter, new Map(), numbering) : EMPTY_MATTER;
-  const build = (matter: ComposedMatter): PaginationResult =>
-    paginate(
+  const build = (matter: ComposedMatter): Generator<void, PaginationResult, void> =>
+    paginateSteps(
       input.compose(matter.front, matter.back),
       input.geometry,
       input.typography,
@@ -134,7 +152,7 @@ export function stabilizeComposition(input: StabilizeCompositionInput): Stabiliz
       input.masters,
       input.reuseLines,
     );
-  let composition = build(composed);
+  let composition = yield* build(composed);
 
   const updateReferences = (pages: readonly LaidOutPage[]): boolean => {
     if (!input.references) {
@@ -186,7 +204,7 @@ export function stabilizeComposition(input: StabilizeCompositionInput): Stabiliz
       converged = true;
       break;
     }
-    const nextComposition = build(next);
+    const nextComposition = yield* build(next);
     const refsChanged = updateReferences(nextComposition.pages);
     pendingReferences = refsChanged;
 
@@ -241,7 +259,7 @@ export function tocDiagnostics(stability: TocStability): LayoutDiagnostic[] {
     diagnostics.push({
       code: "TOC_FOLIO_MISMATCH",
       severity: "error",
-      message: `El índice anuncia ${mismatch.expected} para «${mismatch.sectionId}», pero la sección empieza en ${mismatch.actual}.`,
+      message: `El índice anuncia ${mismatch.expected} para «${mismatch.title ?? mismatch.sectionId}», pero la sección empieza en ${mismatch.actual}.`,
       sectionId: mismatch.sectionId,
     });
   }
@@ -260,7 +278,10 @@ export function describeTocFailure(stability: TocStability): string {
   if (stability.mismatches.length > 0) {
     const shown = stability.mismatches
       .slice(0, 3)
-      .map((item) => `«${item.sectionId}» anuncia ${item.expected} y empieza en ${item.actual}`)
+      .map(
+        (item) =>
+          `«${item.title ?? item.sectionId}» anuncia ${item.expected} y empieza en ${item.actual}`,
+      )
       .join("; ");
     const rest = stability.mismatches.length - 3;
     parts.push(

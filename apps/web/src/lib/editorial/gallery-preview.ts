@@ -12,6 +12,7 @@ import { loadBookMatter } from "./book-matter";
 import { assertServerActionOrigin } from "@/lib/security/request-context";
 import { dropCapSettingsSchema, legalFieldsSchema } from "./template-settings";
 import { z } from "zod";
+import { assertPreviewRate } from "@/lib/layout/preview-rate";
 
 export async function legalGalleryPreview(
   bookId: string,
@@ -23,6 +24,7 @@ export async function legalGalleryPreview(
   await assertServerActionOrigin();
   const session = await getSession();
   if (!session) throw new Error("Inicia sesión para ver la plantilla.");
+  assertPreviewRate(session.user.id);
   const id = z.string().uuid().parse(bookId);
   const template = legalPageTemplateSchema.parse(slug);
   const customClauses = legalClausesSchema.parse(clauses);
@@ -48,6 +50,7 @@ export async function tocGalleryPreview(bookId: string, raw: unknown) {
   await assertServerActionOrigin();
   const session = await getSession();
   if (!session) throw new Error("Inicia sesión para ver el índice.");
+  assertPreviewRate(session.user.id);
   const id = z.string().uuid().parse(bookId);
   const parameters = tocParametersSchema.parse(raw);
   return buildTocPreview(session, id, parameters);
@@ -57,6 +60,7 @@ export async function dropCapGalleryPreview(bookId: string, sectionId: string, s
   await assertServerActionOrigin();
   const session = await getSession();
   if (!session) throw new Error("Inicia sesión para ver la inicial.");
+  assertPreviewRate(session.user.id);
   const id = z.string().uuid().parse(bookId);
   const section = z.string().uuid().parse(sectionId);
   const parsed = dropCapSettingsSchema.parse(settings);

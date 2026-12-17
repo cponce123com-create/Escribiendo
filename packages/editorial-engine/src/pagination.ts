@@ -410,17 +410,29 @@ export function textBlockSize(geometry: PageGeometry): { widthMm: number; height
   return { widthMm, heightMm };
 }
 
+/** Compone el manuscrito en páginas, de una vez. */
+export function paginate(...input: Parameters<typeof paginateSteps>): PaginationResult {
+  const steps = paginateSteps(...input);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
 /**
- * Compone el manuscrito en páginas.
+ * Compone el manuscrito deteniéndose entre bloques.
+ *
+ * El resultado es el de `paginate`. Las pausas permiten a quien lo recorre
+ * atender otras peticiones: un libro largo tarda segundos en un servidor
+ * pequeño y, sin ellas, nadie más podía guardar mientras tanto.
  */
-export function paginate(
+export function* paginateSteps(
   blocks: LayoutBlock[],
   geometry: PageGeometry,
   typographyInput: unknown,
   measure?: MeasureText,
   masters?: PageMasterMap,
   reuseLines?: (input: unknown, compute: () => LaidOutLine[]) => LaidOutLine[],
-): PaginationResult {
+): Generator<void, PaginationResult, void> {
   const typography = withTypographyDefaults(typographyInput ?? DEFAULT_TYPOGRAPHY_CONFIG);
   const diagnostics: LayoutDiagnostic[] = [];
   const baseSize = textBlockSize(geometry);
@@ -646,6 +658,7 @@ export function paginate(
 
   let fullFrame: PageFrame | undefined;
   for (const [blockIndex, block] of blocks.entries()) {
+    yield;
     if (fullFrame && !block.columnWidthMm) {
       if (currentBlocks.length) flushPage();
       frame = fullFrame;

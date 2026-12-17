@@ -1,5 +1,6 @@
 import "server-only";
 import { previewCache } from "./preview-cache";
+import { runCooperatively } from "./cooperative";
 import { previewWindow } from "./studio";
 import { cache } from "react";
 import { editorialOrder } from "@/lib/books/reading-order";
@@ -35,7 +36,7 @@ import {
 } from "@/lib/editorial/book-matter";
 import { attachMatterLogo, loadMatterLogo } from "@/lib/editorial/logo";
 import {
-  stabilizeComposition,
+  stabilizeSteps,
   tocDiagnostics,
   type TocStability,
 } from "@/lib/editorial/toc-stabilization";
@@ -308,21 +309,23 @@ export async function buildPreview(
     effectiveTemplate?.config.serifFace,
   ]);
   const reuse = previewCache(scope);
-  const { stabilized, wordCount } = reuse.book(
+  const { stabilized, wordCount } = await reuse.book(
     [sections, matter, geometry, typography, effectiveTemplate, dropCaps, dropCapLines],
-    () => {
-      const stabilized = stabilizeComposition({
-        reuseLines: reuse.lines,
-        matter,
-        geometry,
-        typography,
-        ...(fuentes?.measure ? { measure: fuentes.measure } : {}),
-        ...(effectiveTemplate?.config.pageMasters
-          ? { masters: effectiveTemplate.config.pageMasters }
-          : {}),
-        references: crossReferences,
-        compose,
-      });
+    async () => {
+      const stabilized = await runCooperatively(() =>
+        stabilizeSteps({
+          reuseLines: reuse.lines,
+          matter,
+          geometry,
+          typography,
+          ...(fuentes?.measure ? { measure: fuentes.measure } : {}),
+          ...(effectiveTemplate?.config.pageMasters
+            ? { masters: effectiveTemplate.config.pageMasters }
+            : {}),
+          references: crossReferences,
+          compose,
+        }),
+      );
       return {
         stabilized,
         wordCount: blocks.reduce(

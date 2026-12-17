@@ -32,6 +32,14 @@ function readErrorMessage(error: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Quita de la ruta lo que abre una puerta: el token de una invitación va en el
+ * camino y el de recuperar la contraseña, en la consulta.
+ */
+export function redactPath(path: string): string {
+  return (path.split("?")[0] ?? "").replace(/(\/invitacion\/)[^/]+/u, "$1[oculto]");
+}
+
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   // La instrumentación puede compilarse para Edge, donde process.stdout no
   // existe. El logger estructurado solo se carga en el runtime Node.
@@ -45,7 +53,7 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
     errorName: error instanceof Error ? error.name : "UnknownError",
     errorCode: readErrorCode(error),
     errorMessage: readErrorMessage(error),
-    path: request.path,
+    path: redactPath(request.path),
     method: request.method,
     routerKind: context.routerKind,
     routePath: context.routePath,

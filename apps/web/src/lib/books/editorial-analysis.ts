@@ -1,4 +1,5 @@
 import "server-only";
+import { runCooperatively } from "@/lib/layout/cooperative";
 import { loadLaboratoryReview, reviewStatusFor } from "./laboratory-review";
 import { canPerform } from "./permissions";
 import { createHash } from "node:crypto";
@@ -10,7 +11,8 @@ import {
   type BookAnalysisOptions,
 } from "./analysis-options";
 import {
-  analyzeRepetition,
+  type analyzeRepetition,
+  analyzeRepetitionSteps,
   analyzeReadability,
   analyzeRhythm,
   createSpanishStyleRules,
@@ -62,12 +64,16 @@ const derivedAnalyses = new Map<
   }
 >();
 
-function reuseDerived(
+async function reuseDerived(
   sections: readonly AnalysisSection[],
-  compute: () => {
-    repetition: ReturnType<typeof analyzeRepetition>;
-    readability: ReturnType<typeof analyzeReadability>;
-  },
+  compute: () => Generator<
+    void,
+    {
+      repetition: ReturnType<typeof analyzeRepetition>;
+      readability: ReturnType<typeof analyzeReadability>;
+    },
+    void
+  >,
 ) {
   const key = createHash("sha256")
     .update(
@@ -77,7 +83,7 @@ function reuseDerived(
     )
     .digest("hex");
   const cached = derivedAnalyses.get(key);
-  const value = cached ?? compute();
+  const value = cached ?? (await runCooperatively(compute));
   derivedAnalyses.delete(key);
   derivedAnalyses.set(key, value);
   if (derivedAnalyses.size > MAX_DERIVED_ANALYSES) {
@@ -336,8 +342,8 @@ export async function analyzeBookEditorially(
     ),
   }));
 
-  const derived = reuseDerived(analysisSections, () => ({
-    repetition: analyzeRepetition(
+  const derived = await reuseDerived(analysisSections, function* () {
+    const repetition = yield* analyzeRepetitionSteps(
       analysisSections.map((section) => ({
         bookId,
         sectionId: section.id,
@@ -353,9 +359,10 @@ export async function analyzeBookEditorially(
         maxCandidatePairs: 2_500,
         paragraphSimilarityThreshold: 0.88,
       },
-    ),
-    readability: analyzeReadability(linguisticInputs),
-  }));
+    );
+    yield;
+    return { repetition, readability: analyzeReadability(linguisticInputs) };
+  });
   const repetitionResult = derived.repetition;
   const totalRepetitionFindings = repetitionResult.observations.length;
   const repetitionFindings = repetitionResult.observations
