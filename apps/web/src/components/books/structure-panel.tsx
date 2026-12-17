@@ -61,10 +61,11 @@ export function StructurePanel({
   return (
     <Dialog
       abierto
+      fullscreen
       titulo={initial?.type === "PART" ? "Editar parte" : "Organizar manuscrito"}
       onCerrar={close}
     >
-      <div className="space-y-3 overflow-y-auto" style={{ maxHeight: "65dvh" }}>
+      <div className="mx-auto max-w-5xl space-y-3">
         {initial && (
           <form
             className="space-y-2"
@@ -115,10 +116,14 @@ export function StructurePanel({
         <strong>
           {chosen.length} de {chapters.length} capítulos seleccionados
         </strong>
-        <div className="overflow-y-auto rounded border p-2" style={{ maxHeight: "24dvh" }}>
+        <div className="overflow-y-auto rounded border p-2" style={{ maxHeight: "48dvh" }}>
           {flat.map((n) =>
             n.type === "PART" ? (
-              <div key={n.id} className="py-2 font-bold">
+              <div
+                key={n.id}
+                className="sticky top-0 px-3 py-2 font-bold"
+                style={{ background: "var(--surface-raised)" }}
+              >
                 {n.title}
               </div>
             ) : n.type === "CHAPTER" ? (

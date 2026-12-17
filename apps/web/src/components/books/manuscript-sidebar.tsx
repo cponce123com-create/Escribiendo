@@ -4,7 +4,7 @@ import { sectionNavigationHref, manuscriptLabel } from "@/lib/editorial/navigati
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { deleteSectionAction, moveSectionAction } from "@/lib/books/actions";
+import { undoStructureAction, deleteSectionAction, moveSectionAction } from "@/lib/books/actions";
 import type { ActionState } from "@/lib/action-state";
 import { initialActionState } from "@/lib/action-state";
 import { flattenSectionTree, type SectionNode } from "@/lib/books/section-tree";
@@ -179,6 +179,7 @@ export function ManuscriptSidebar({
     if (!canMove || pending || deletePending) return;
     const data = new FormData();
     extra.forEach((id) => data.append("alsoMove", id));
+    data.set("remember", "on");
     data.set("sectionId", node.id);
     data.set("parentId", parentId ?? "");
     data.set("position", String(position));
@@ -198,6 +199,7 @@ export function ManuscriptSidebar({
       deletingNode.type === "PART"
         ? deletingNode.id === activeSectionId
         : flattenSectionTree([deletingNode]).some((section) => section.id === activeSectionId);
+    formData.set("remember", "on");
     formData.set("sectionId", deletingNode.id);
     // La acción devuelve el resultado al modal; la navegación se decide aquí
     // para que borrar la sección abierta no deje el editor en una ruta rota.
@@ -207,8 +209,10 @@ export function ManuscriptSidebar({
       setMessage(result);
       if (result.status !== "success") return;
       setDeletingNode(null);
-      if (deletesActiveSection) router.push(`/books/${bookId}`);
-      else router.refresh();
+      if (deletesActiveSection) {
+        const next = deletingNode.type === "PART" ? deletingNode.children[0] : undefined;
+        router.push(next ? sectionNavigationHref(bookId, next) : `/books/${bookId}`);
+      } else router.refresh();
     });
   };
   const renderNodes = (list: SectionNode[], depth: number): ReactNode => (
@@ -523,6 +527,24 @@ export function ManuscriptSidebar({
             {canMove && (
               <button type="button" className={styles.organize} onClick={() => openPanel(null)}>
                 Organizar manuscrito
+              </button>
+            )}
+            {(canMove || canDelete) && (
+              <button
+                type="button"
+                title="Último movimiento o eliminación de los últimos 15 minutos"
+                disabled={pending || deletePending}
+                onClick={() =>
+                  startTransition(async () => {
+                    const result = await undoStructureAction(bookId);
+                    setMessage(result);
+                    if (result.status === "success") {
+                      router.refresh();
+                    }
+                  })
+                }
+              >
+                ↶ Deshacer cambio de estructura
               </button>
             )}
           </nav>

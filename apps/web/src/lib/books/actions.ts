@@ -1,4 +1,5 @@
 "use server";
+import { beginStructureChange, undoStructure } from "./structure-history";
 import { releasePart, moveChapters } from "./structure";
 import { passageDocument } from "./leepe";
 import { remainingAutosaveDelay } from "@/lib/editor/autosave";
@@ -1054,6 +1055,7 @@ export async function moveSectionAction(
         resolvedParentId,
         position.data,
         extra.data,
+        formData.has("remember") ? session.user.id : undefined,
       );
       lastError = undefined;
       break;
@@ -1120,11 +1122,19 @@ async function moveSectionWithinBook(
   parentId: string | null,
   position: number,
   additional: string[] = [],
+  actorId?: string,
 ): Promise<boolean> {
   return withSerializableRetry(() =>
     prisma.$transaction(
       async (transaction) => {
         await lockWritableBook(transaction, workspaceId, section.bookId);
+        const record = actorId
+          ? await beginStructureChange(
+              transaction,
+              { workspaceId, actorId, entityId: section.bookId },
+              false,
+            )
+          : null;
         const current = await transaction.bookSection.findFirst({
           where: { id: section.id, bookId: section.bookId, deletedAt: null },
           select: {
@@ -1172,6 +1182,7 @@ async function moveSectionWithinBook(
               where: { id, bookId: current.bookId, deletedAt: null },
               data,
             });
+          await record?.();
           return changes.length > 0;
         }
 
@@ -1229,6 +1240,7 @@ async function moveSectionWithinBook(
           });
         }
 
+        await record?.();
         return true;
       },
       { isolationLevel: "Serializable", timeout: 15_000 },
@@ -1278,6 +1290,17 @@ export async function deleteSectionAction(
   try {
     await prisma.$transaction(async (transaction) => {
       await lockWritableBook(transaction, session.workspace.id, section.bookId);
+      const record = formData.has("remember")
+        ? await beginStructureChange(
+            transaction,
+            {
+              workspaceId: session.workspace.id,
+              actorId: session.user.id,
+              entityId: section.bookId,
+            },
+            true,
+          )
+        : null;
       const part = section.type === "PART";
       if (part) {
         const rows = await transaction.bookSection.findMany({
@@ -1307,6 +1330,7 @@ export async function deleteSectionAction(
         data: { deletedAt: now },
       });
 
+      await record?.();
       await recomputeBookTotals(transaction, section.bookId);
     });
   } catch (error) {
@@ -1560,4 +1584,34 @@ export async function updateSectionOptionsAction(
   for (const path of ["", "/preview", "/export", `/sections/${section.id}`])
     revalidatePath(`/books/${section.bookId}${path}`);
   return successState("Opciones de sección guardadas.");
+}
+
+export async function undoStructureAction(bookId: string): Promise<LibraryActionState> {
+  try {
+    await assertServerActionOrigin();
+    const session = await getSession();
+    if (!session || !uuidSchema.safeParse(bookId).success) return errorState("Solicitud inválida.");
+    const ok = await prisma.$transaction(
+      async (tx) => {
+        await lockWritableBook(tx, session.workspace.id, bookId);
+        const undone = await undoStructure(
+          tx,
+          { workspaceId: session.workspace.id, actorId: session.user.id, entityId: bookId },
+          (deletion) =>
+            assertCanPerform(session.workspace.role, deletion ? "section:delete" : "section:move"),
+        );
+        if (undone) await recomputeBookTotals(tx, bookId);
+        return undone;
+      },
+      { isolationLevel: "Serializable", timeout: 15000 },
+    );
+    if (!ok)
+      return errorState(
+        "No hay cambios recientes que se puedan deshacer o la estructura ha cambiado.",
+      );
+    revalidatePath("/books/" + bookId, "layout");
+    return successState("Estructura anterior recuperada.");
+  } catch {
+    return errorState("No se pudo deshacer. Revisa los permisos y el estado del libro.");
+  }
 }

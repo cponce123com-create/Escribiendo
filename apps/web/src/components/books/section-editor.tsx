@@ -44,6 +44,7 @@ import {
   type SyncMachine,
 } from "@/lib/editor/sync";
 import { SectionConflictPanel } from "@/components/books/section-conflict";
+import { PartOpening } from "./part-opening";
 import { EditorToolbar } from "@/components/books/editor-toolbar";
 import type { EditorialFindingStatus } from "@escribiendo/book-schema";
 import type { ProofreadingIssue } from "@/lib/editor/local-proofreader";
@@ -72,6 +73,7 @@ import type { BookAssetSummary } from "@/lib/books/assets";
 interface SectionEditorProps {
   sectionId: string;
   sectionTitle: string;
+  isPart?: boolean;
   bookId: string;
   userId: string;
   content: TiptapDocument;
@@ -169,6 +171,7 @@ export function SectionEditor(props: SectionEditorProps) {
 function MountedSectionEditor({
   sectionId,
   sectionTitle,
+  isPart,
   bookId,
   userId,
   content,
@@ -1196,6 +1199,9 @@ function MountedSectionEditor({
           {findingNavigationMessage}
         </p>
       ) : null}
+      {canEdit && draftReady && isPart && !unreadable && editor && (
+        <PartOpening editor={editor} title={sectionTitle} />
+      )}
       {canEdit && draftReady ? (
         <EditorToolbar
           editor={editor}
