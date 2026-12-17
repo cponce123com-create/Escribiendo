@@ -195,24 +195,17 @@ export function ManuscriptSidebar({
   };
   const confirmDelete = (formData: FormData): void => {
     if (!deletingNode || deletePending) return;
-    const deletesActiveSection =
-      deletingNode.type === "PART"
-        ? deletingNode.id === activeSectionId
-        : flattenSectionTree([deletingNode]).some((section) => section.id === activeSectionId);
+    formData.set("activeSectionId", activeSectionId);
     formData.set("remember", "on");
     formData.set("sectionId", deletingNode.id);
-    // La acción devuelve el resultado al modal; la navegación se decide aquí
-    // para que borrar la sección abierta no deje el editor en una ruta rota.
+    // El servidor elige la sección de destino bajo el bloqueo del libro.
     formData.set("stayInEditor", "on");
     startDelete(async () => {
       const result = await deleteSectionAction(initialActionState, formData);
       setMessage(result);
       if (result.status !== "success") return;
       setDeletingNode(null);
-      if (deletesActiveSection) {
-        const next = deletingNode.type === "PART" ? deletingNode.children[0] : undefined;
-        router.push(next ? sectionNavigationHref(bookId, next) : `/books/${bookId}`);
-      } else router.refresh();
+      router.refresh();
     });
   };
   const renderNodes = (list: SectionNode[], depth: number): ReactNode => (

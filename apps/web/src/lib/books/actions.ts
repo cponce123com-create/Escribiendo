@@ -1,6 +1,6 @@
 "use server";
 import { beginStructureChange, undoStructure } from "./structure-history";
-import { releasePart, moveChapters } from "./structure";
+import { neighborAfterDelete, releasePart, moveChapters } from "./structure";
 import { passageDocument } from "./leepe";
 import { remainingAutosaveDelay } from "@/lib/editor/autosave";
 import { compareEditorialSections } from "./reading-order";
@@ -13,7 +13,7 @@ import { characterContentHash } from "@/lib/story/character-content";
 import { isDeepStrictEqual } from "node:util";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import {
   BOOK_SECTION_TYPES,
@@ -1286,6 +1286,8 @@ export async function deleteSectionAction(
 
   const now = new Date();
   let affectedSections = 0;
+  const activeId = formValue(formData, "activeSectionId");
+  let destination: string | undefined;
 
   try {
     await prisma.$transaction(async (transaction) => {
@@ -1302,21 +1304,30 @@ export async function deleteSectionAction(
           )
         : null;
       const part = section.type === "PART";
-      if (part) {
+      const descendants = part
+        ? [section.id]
+        : await collectDescendants(transaction, section.id, section.bookId);
+      const redirectActive = descendants.includes(activeId);
+      if (part || redirectActive) {
         const rows = await transaction.bookSection.findMany({
           where: { bookId: section.bookId, deletedAt: null },
           select: { id: true, type: true, parentId: true, sortOrder: true, title: true },
         });
-        for (const { id, ...data } of releasePart(rows, section.id)) {
-          await transaction.bookSection.updateMany({
-            where: { id, bookId: section.bookId, deletedAt: null },
-            data,
-          });
+        if (redirectActive) {
+          const next = neighborAfterDelete(rows, section.id, descendants);
+          destination = next
+            ? `/books/${section.bookId}/sections/${next}`
+            : `/books/${section.bookId}/partes?tipo=legal`;
+        }
+        if (part) {
+          for (const { id, ...data } of releasePart(rows, section.id)) {
+            await transaction.bookSection.updateMany({
+              where: { id, bookId: section.bookId, deletedAt: null },
+              data,
+            });
+          }
         }
       }
-      const descendants = part
-        ? [section.id]
-        : await collectDescendants(transaction, section.id, section.bookId);
       affectedSections = descendants.length;
 
       await transaction.bookSection.updateMany({
@@ -1355,6 +1366,7 @@ export async function deleteSectionAction(
   revalidatePath(`/books/${section.bookId}/preview`);
   revalidatePath(`/books/${section.bookId}/export`);
   if (formValue(formData, "stayInEditor") === "on") {
+    if (destination) redirect(destination, RedirectType.replace);
     return successState(
       section.type === "PART"
         ? "Parte eliminada. Sus capítulos se conservan."
