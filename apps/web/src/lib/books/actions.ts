@@ -1,5 +1,6 @@
 "use server";
-import { releasePart, moveChapters } from "./structure";
+import { beginStructureChange, undoStructure } from "./structure-history";
+import { neighborAfterDelete, releasePart, moveChapters } from "./structure";
 import { passageDocument } from "./leepe";
 import { remainingAutosaveDelay } from "@/lib/editor/autosave";
 import { compareEditorialSections } from "./reading-order";
@@ -12,7 +13,7 @@ import { characterContentHash } from "@/lib/story/character-content";
 import { isDeepStrictEqual } from "node:util";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import {
   BOOK_SECTION_TYPES,
@@ -946,6 +947,8 @@ export async function restoreRevisionAction(
     return errorState("La sección no existe en este espacio de trabajo.");
   }
 
+  if (Number(formValue(formData, "expectedVersion")) !== section.version)
+    return errorState("Esta sección cambió. Actualiza el historial antes de restaurar.");
   const revision = await prisma.sectionRevision.findFirst({
     where: {
       id: revisionId.data,
@@ -1054,6 +1057,7 @@ export async function moveSectionAction(
         resolvedParentId,
         position.data,
         extra.data,
+        formData.has("remember") ? session.user.id : undefined,
       );
       lastError = undefined;
       break;
@@ -1120,11 +1124,19 @@ async function moveSectionWithinBook(
   parentId: string | null,
   position: number,
   additional: string[] = [],
+  actorId?: string,
 ): Promise<boolean> {
   return withSerializableRetry(() =>
     prisma.$transaction(
       async (transaction) => {
         await lockWritableBook(transaction, workspaceId, section.bookId);
+        const record = actorId
+          ? await beginStructureChange(
+              transaction,
+              { workspaceId, actorId, entityId: section.bookId },
+              false,
+            )
+          : null;
         const current = await transaction.bookSection.findFirst({
           where: { id: section.id, bookId: section.bookId, deletedAt: null },
           select: {
@@ -1172,6 +1184,7 @@ async function moveSectionWithinBook(
               where: { id, bookId: current.bookId, deletedAt: null },
               data,
             });
+          await record?.();
           return changes.length > 0;
         }
 
@@ -1229,6 +1242,7 @@ async function moveSectionWithinBook(
           });
         }
 
+        await record?.();
         return true;
       },
       { isolationLevel: "Serializable", timeout: 15_000 },
@@ -1274,26 +1288,48 @@ export async function deleteSectionAction(
 
   const now = new Date();
   let affectedSections = 0;
+  const activeId = formValue(formData, "activeSectionId");
+  let destination: string | undefined;
 
   try {
     await prisma.$transaction(async (transaction) => {
       await lockWritableBook(transaction, session.workspace.id, section.bookId);
+      const record = formData.has("remember")
+        ? await beginStructureChange(
+            transaction,
+            {
+              workspaceId: session.workspace.id,
+              actorId: session.user.id,
+              entityId: section.bookId,
+            },
+            true,
+          )
+        : null;
       const part = section.type === "PART";
-      if (part) {
+      const descendants = part
+        ? [section.id]
+        : await collectDescendants(transaction, section.id, section.bookId);
+      const redirectActive = descendants.includes(activeId);
+      if (part || redirectActive) {
         const rows = await transaction.bookSection.findMany({
           where: { bookId: section.bookId, deletedAt: null },
           select: { id: true, type: true, parentId: true, sortOrder: true, title: true },
         });
-        for (const { id, ...data } of releasePart(rows, section.id)) {
-          await transaction.bookSection.updateMany({
-            where: { id, bookId: section.bookId, deletedAt: null },
-            data,
-          });
+        if (redirectActive) {
+          const next = neighborAfterDelete(rows, section.id, descendants);
+          destination = next
+            ? `/books/${section.bookId}/sections/${next}`
+            : `/books/${section.bookId}/partes?tipo=legal`;
+        }
+        if (part) {
+          for (const { id, ...data } of releasePart(rows, section.id)) {
+            await transaction.bookSection.updateMany({
+              where: { id, bookId: section.bookId, deletedAt: null },
+              data,
+            });
+          }
         }
       }
-      const descendants = part
-        ? [section.id]
-        : await collectDescendants(transaction, section.id, section.bookId);
       affectedSections = descendants.length;
 
       await transaction.bookSection.updateMany({
@@ -1307,6 +1343,7 @@ export async function deleteSectionAction(
         data: { deletedAt: now },
       });
 
+      await record?.();
       await recomputeBookTotals(transaction, section.bookId);
     });
   } catch (error) {
@@ -1331,6 +1368,7 @@ export async function deleteSectionAction(
   revalidatePath(`/books/${section.bookId}/preview`);
   revalidatePath(`/books/${section.bookId}/export`);
   if (formValue(formData, "stayInEditor") === "on") {
+    if (destination) redirect(destination, RedirectType.replace);
     return successState(
       section.type === "PART"
         ? "Parte eliminada. Sus capítulos se conservan."
@@ -1560,4 +1598,85 @@ export async function updateSectionOptionsAction(
   for (const path of ["", "/preview", "/export", `/sections/${section.id}`])
     revalidatePath(`/books/${section.bookId}${path}`);
   return successState("Opciones de sección guardadas.");
+}
+
+export async function undoStructureAction(
+  bookId: string,
+  redo: boolean,
+  expected?: string,
+  activeId?: string,
+): Promise<LibraryActionState & { changeId?: string }> {
+  let target: string | undefined;
+  let result: LibraryActionState & { changeId?: string } = errorState(
+    "No hay cambios disponibles.",
+  );
+  try {
+    await assertServerActionOrigin();
+    const session = await getSession();
+    if (!session || !uuidSchema.safeParse(bookId).success) return errorState("Solicitud inválida.");
+    const ok = await prisma.$transaction(
+      async (tx) => {
+        await lockWritableBook(tx, session.workspace.id, bookId);
+        const active =
+          expected && activeId && uuidSchema.safeParse(activeId).success
+            ? await tx.bookSection.findFirst({
+                where: { bookId, id: activeId, deletedAt: null },
+                select: { id: true },
+              })
+            : null;
+        const undone = await undoStructure(
+          tx,
+          { workspaceId: session.workspace.id, actorId: session.user.id, entityId: bookId },
+          (deletion) =>
+            assertCanPerform(session.workspace.role, deletion ? "section:delete" : "section:move"),
+          redo,
+          expected,
+          expected
+            ? undefined
+            : (changeId, count, deletion) => {
+                result = {
+                  status: "success",
+                  changeId,
+                  message:
+                    (redo ? "Rehacer" : "Deshacer") +
+                    (deletion ? " la eliminación" : " el movimiento") +
+                    " · Secciones afectadas: " +
+                    count +
+                    ".",
+                };
+              },
+        );
+        if (undone && expected) {
+          await recomputeBookTotals(tx, bookId);
+          if (active) {
+            const current = await tx.bookSection.findFirst({
+              where: { bookId, id: active.id, deletedAt: null },
+            });
+            if (!current) {
+              const next = await tx.bookSection.findFirst({
+                where: { bookId, deletedAt: null },
+                orderBy: { sortOrder: "asc" },
+                select: { id: true },
+              });
+              target = next
+                ? `/books/${bookId}/sections/${next.id}`
+                : `/books/${bookId}/partes?tipo=legal`;
+            }
+          }
+        }
+        return undone;
+      },
+      { isolationLevel: "Serializable", timeout: 15000 },
+    );
+    if (!ok)
+      return errorState(
+        "No hay cambios recientes que se puedan deshacer o la estructura ha cambiado.",
+      );
+    if (!expected) return result;
+    revalidatePath("/books/" + bookId, "layout");
+  } catch {
+    return errorState("Revisa los permisos y el estado del libro.");
+  }
+  if (target) redirect(target, RedirectType.replace);
+  return successState(redo ? "Cambio reaplicado." : "Estructura anterior recuperada.");
 }

@@ -260,6 +260,7 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
             <SectionEditor
               key={`${section.id}:${canEdit}`}
               sectionId={section.id}
+              isPart={section.type === "PART"}
               sectionTitle={section.title}
               bookId={section.bookId}
               userId={session.user.id}

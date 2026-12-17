@@ -81,8 +81,17 @@ export function RevisionList({
               </div>
 
               {canRestore && !isCurrent ? (
-                <form action={formAction}>
+                <form
+                  action={formAction}
+                  onSubmit={(e) => {
+                    if (document.querySelector('.manuscript-editor[data-dirty="true"]')) {
+                      e.preventDefault();
+                      window.alert("Guarda los cambios antes de restaurar.");
+                    }
+                  }}
+                >
                   <input type="hidden" name="sectionId" value={sectionId} />
+                  <input type="hidden" name="expectedVersion" value={currentVersion} />
                   <input type="hidden" name="revisionId" value={revision.id} />
                   <button type="submit" className="btn btn-ghost btn-sm">
                     Restaurar

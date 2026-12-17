@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { releasePart, moveChapters } from "./structure";
+import { neighborAfterDelete, releasePart, moveChapters } from "./structure";
 import { editorialOrder } from "./reading-order";
 function row(id: string, type: string, sortOrder: number, parentId: string | null = null) {
   return { id, type, title: id, sortOrder, parentId };
@@ -46,5 +46,18 @@ describe("Organizar manuscrito", () => {
     expect(() => moveChapters(rows, ["x"], "unknown", 0)).toThrow();
     expect(() => moveChapters(rows, ["x"], "z", 0)).toThrow();
     expect(() => releasePart(rows, "x")).toThrow();
+  });
+});
+describe("Navegación tras eliminar", () => {
+  it("abre el primer capítulo liberado", () =>
+    expect(neighborAfterDelete(rows, "a", ["a"])).toBe("x"));
+  it("prefiere el siguiente capítulo a igual distancia y retrocede al final", () => {
+    const items = [row("p", "CHAPTER", 0), row("empty", "PART", 1), row("n", "CHAPTER", 2)];
+    expect(neighborAfterDelete(items, "empty", ["empty"])).toBe("n");
+    expect(neighborAfterDelete(items.slice(0, 2), "empty", ["empty"])).toBe("p");
+  });
+  it("omite el conjunto eliminado y usa una sección superviviente", () => {
+    expect(neighborAfterDelete(rows.slice(0, 4), "a", ["a", "x", "y"])).toBe("pre");
+    expect(neighborAfterDelete([row("a", "PART", 0)], "a", ["a"])).toBeUndefined();
   });
 });

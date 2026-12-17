@@ -33,3 +33,21 @@ export function moveChapters(
     r.parentId === parentId && r.sortOrder === sortOrder ? [] : [{ id: r.id, sortOrder, parentId }],
   );
 }
+
+/** Prioriza los capítulos liberados. En un empate se continúa hacia delante. */
+export function neighborAfterDelete(rows: Row[], id: string, removed: string[]) {
+  const ordered = editorialOrder(rows);
+  const at = ordered.findIndex((row) => row.id === id);
+  const gone = new Set(removed);
+  const child = ordered.find((r) => r.parentId === id && r.type === "CHAPTER" && !gone.has(r.id));
+  if (child) return child.id;
+  let fallback: string | undefined;
+  for (let distance = 1; distance < ordered.length; distance++) {
+    for (const row of [ordered[at + distance], ordered[at - distance]]) {
+      if (!row || gone.has(row.id)) continue;
+      if (row.type === "CHAPTER") return row.id;
+      fallback ??= row.id;
+    }
+  }
+  return fallback;
+}

@@ -94,6 +94,7 @@ import {
   deleteSectionAction,
   moveSectionAction,
   saveSectionAction,
+  restoreRevisionAction,
   updateBookAction,
   updateSectionOptionsAction,
 } from "./actions";
@@ -192,6 +193,20 @@ describe("books actions", () => {
     child: "77777777-7777-4777-8777-777777777777",
   } as const;
 
+  it("no restaura una revisión sobre una versión posterior a la consultada", async () => {
+    mockPrisma.bookSection.findFirst.mockResolvedValueOnce({
+      id: ids.section,
+      bookId: ids.book,
+      version: 5,
+    });
+    const result = await restoreRevisionAction(
+      { status: "idle" },
+      makeFormData({ sectionId: ids.section, revisionId: ids.child, expectedVersion: "4" }),
+    );
+    expect(result.status).toBe("error");
+    expect(result.message).toContain("cambió");
+    expect(mockPrisma.sectionRevision.create).not.toHaveBeenCalled();
+  });
   describe("cambio de estado editorial", () => {
     it("no permite aprobar desde el selector general, incluso enviando el formulario directamente", async () => {
       const result = await changeBookStatusAction(

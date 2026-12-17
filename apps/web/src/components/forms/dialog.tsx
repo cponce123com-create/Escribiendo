@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from "react"
 interface DialogProps {
   /** Si el diálogo está abierto. */
   abierto: boolean;
+  fullscreen?: boolean;
   titulo: string;
   /** Explicación breve de lo que se pide. */
   descripcion?: string;
@@ -21,7 +22,14 @@ interface DialogProps {
  * interfaz, no se pueden validar mientras se escribe y no las anuncia bien un
  * lector de pantalla. Escape cierra y el foco entra en el diálogo.
  */
-export function Dialog({ abierto, titulo, descripcion, onCerrar, children }: DialogProps) {
+export function Dialog({
+  abierto,
+  titulo,
+  descripcion,
+  onCerrar,
+  children,
+  fullscreen,
+}: DialogProps) {
   const tituloId = useId();
   const descripcionId = useId();
   const contenedor = useRef<HTMLDivElement | null>(null);
@@ -86,7 +94,11 @@ export function Dialog({ abierto, titulo, descripcion, onCerrar, children }: Dia
         aria-modal="true"
         aria-labelledby={tituloId}
         aria-describedby={descripcion ? descripcionId : undefined}
-        className="panel w-full max-w-lg space-y-4 p-6 shadow-lg"
+        className={
+          fullscreen
+            ? "panel w-full h-full overflow-y-auto space-y-4 p-5 shadow-lg"
+            : "panel w-full max-w-lg space-y-4 p-6 shadow-lg"
+        }
       >
         <button
           type="button"

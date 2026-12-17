@@ -44,6 +44,8 @@ import {
   type SyncMachine,
 } from "@/lib/editor/sync";
 import { SectionConflictPanel } from "@/components/books/section-conflict";
+import { useManuscriptPosition } from "./use-manuscript-position";
+import { PartOpening } from "./part-opening";
 import { EditorToolbar } from "@/components/books/editor-toolbar";
 import type { EditorialFindingStatus } from "@escribiendo/book-schema";
 import type { ProofreadingIssue } from "@/lib/editor/local-proofreader";
@@ -72,6 +74,7 @@ import type { BookAssetSummary } from "@/lib/books/assets";
 interface SectionEditorProps {
   sectionId: string;
   sectionTitle: string;
+  isPart?: boolean;
   bookId: string;
   userId: string;
   content: TiptapDocument;
@@ -169,6 +172,7 @@ export function SectionEditor(props: SectionEditorProps) {
 function MountedSectionEditor({
   sectionId,
   sectionTitle,
+  isPart,
   bookId,
   userId,
   content,
@@ -391,6 +395,7 @@ function MountedSectionEditor({
     return () => window.clearTimeout(timer);
   }, [editor, findingRange, version]);
 
+  useManuscriptPosition(editor, draftReady, userId, bookId, sectionId);
   const liveStats = useEditorState({
     editor,
     selector: ({ editor: current }) =>
@@ -950,6 +955,47 @@ function MountedSectionEditor({
     applyWritingPreferences(preferences);
   }, [preferences]);
 
+  useEffect(() => {
+    let waiting = false;
+    let disposed = false;
+    async function beforeLink(e: MouseEvent) {
+      if (
+        e.defaultPrevented ||
+        e.button !== 0 ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        e.altKey ||
+        !(e.target instanceof Element)
+      )
+        return;
+      const link = e.target.closest("a[href]");
+      if (
+        !(link instanceof HTMLAnchorElement) ||
+        link.target ||
+        link.download ||
+        link.origin !== location.origin ||
+        link.pathname === location.pathname ||
+        !hasUnsavedWork(machineRef.current)
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (waiting) return;
+      waiting = true;
+      try {
+        await sincronizar("manual");
+        if (!disposed && !hasUnsavedWork(machineRef.current) && link.isConnected) link.click();
+      } finally {
+        waiting = false;
+      }
+    }
+    document.addEventListener("click", beforeLink, true);
+    return () => {
+      disposed = true;
+      document.removeEventListener("click", beforeLink, true);
+    };
+  }, [sincronizar]);
   // Aviso al cerrar la pestaña con cambios sin guardar.
   useEffect(() => {
     if (!hasUnsavedWork(machine)) {
@@ -1196,6 +1242,9 @@ function MountedSectionEditor({
           {findingNavigationMessage}
         </p>
       ) : null}
+      {canEdit && draftReady && isPart && !unreadable && editor && (
+        <PartOpening editor={editor} title={sectionTitle} />
+      )}
       {canEdit && draftReady ? (
         <EditorToolbar
           editor={editor}

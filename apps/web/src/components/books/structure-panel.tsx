@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Dialog } from "@/components/forms/dialog";
 import { flattenSectionTree, type SectionNode } from "@/lib/books/section-tree";
 import { sectionGroup } from "@/lib/books/studio";
@@ -8,11 +8,13 @@ import { useRouter } from "next/navigation";
 export function StructurePanel({
   nodes,
   initial,
+  error,
   close,
   move,
   busy,
 }: {
   nodes: SectionNode[];
+  error?: string | undefined;
   initial: SectionNode | null;
   close: () => void;
   move: (node: SectionNode, position: number, parentId: string | null, extra: string[]) => void;
@@ -26,6 +28,9 @@ export function StructurePanel({
   const [dest, setDest] = useState(initial?.type === "PART" ? initial.id : "");
   const [after, setAfter] = useState("end");
   const [title, setTitle] = useState(initial?.title ?? "");
+  const [saved, setSaved] = useState(initial?.title ?? "");
+  const dirty = title !== saved;
+  const anchor = useRef("");
   const [feedback, setFeedback] = useState("");
   const chosen = chapters.filter((n) => ids.includes(n.id));
   const siblings = (parts.find((n) => n.id === dest)?.children ?? nodes).filter(
@@ -61,17 +66,23 @@ export function StructurePanel({
   return (
     <Dialog
       abierto
+      fullscreen
       titulo={initial?.type === "PART" ? "Editar parte" : "Organizar manuscrito"}
-      onCerrar={close}
+      onCerrar={() => {
+        if (!dirty || window.confirm("¿Descartar los cambios del título?")) close();
+      }}
     >
-      <div className="space-y-3 overflow-y-auto" style={{ maxHeight: "65dvh" }}>
+      <div className="mx-auto max-w-5xl space-y-3">
         {initial && (
           <form
             className="space-y-2"
             action={async (data) => {
               const r = await renameSectionAction({ status: "idle" }, data);
               setFeedback(r.message ?? "");
-              if (r.status === "success") router.refresh();
+              if (r.status === "success") {
+                setSaved(String(data.get("title")));
+                router.refresh();
+              }
             }}
           >
             <input type="hidden" name="sectionId" value={initial.id} />
@@ -93,10 +104,7 @@ export function StructurePanel({
                 <div className="mt-3 text-xs">{initial.children.length} secciones · Muestra</div>
               </div>
             )}
-            <button
-              className="btn btn-secondary btn-sm"
-              disabled={!title.trim() || title === initial.title}
-            >
+            <button className="btn btn-secondary btn-sm" disabled={!title.trim() || !dirty}>
               Guardar título
             </button>
             <p role="status">{feedback}</p>
@@ -115,10 +123,14 @@ export function StructurePanel({
         <strong>
           {chosen.length} de {chapters.length} capítulos seleccionados
         </strong>
-        <div className="overflow-y-auto rounded border p-2" style={{ maxHeight: "24dvh" }}>
+        <div className="overflow-y-auto rounded border p-2" style={{ maxHeight: "48dvh" }}>
           {flat.map((n) =>
             n.type === "PART" ? (
-              <div key={n.id} className="py-2 font-bold">
+              <div
+                key={n.id}
+                className="sticky top-0 px-3 py-2 font-bold"
+                style={{ background: "var(--surface-raised)" }}
+              >
                 {n.title}
               </div>
             ) : n.type === "CHAPTER" ? (
@@ -127,7 +139,18 @@ export function StructurePanel({
                   type="checkbox"
                   checked={ids.includes(n.id)}
                   onChange={(e) => {
-                    select(e.target.checked ? [...ids, n.id] : ids.filter((x) => x !== n.id));
+                    const a = chapters.findIndex((c) => c.id === anchor.current),
+                      b = chapters.indexOf(n);
+                    const range =
+                      (e.nativeEvent as MouseEvent).shiftKey && a >= 0
+                        ? chapters.slice(Math.min(a, b), Math.max(a, b) + 1).map((c) => c.id)
+                        : [n.id];
+                    anchor.current = n.id;
+                    select(
+                      e.target.checked
+                        ? [...new Set([...ids, ...range])]
+                        : ids.filter((id) => !range.includes(id)),
+                    );
                     setAfter("end");
                   }}
                 />
@@ -167,9 +190,28 @@ export function StructurePanel({
             <option value="end">Al final</option>
           </select>
         </label>
+        {error && (
+          <p role="alert" className="alert alert-error">
+            {error}
+          </p>
+        )}
+        {dirty && <p role="status">Guarda el título antes de mover los capítulos.</p>}
+        {!!chosen.length && (
+          <p className="text-sm">
+            {parts.find((n) => n.id === dest)?.title ?? "Sin parte"} ·{" "}
+            {position > start ? "Después de " + siblings[position - 1]?.title : "Al inicio"}
+          </p>
+        )}
         <button
           className="btn btn-primary"
-          disabled={busy || !chosen.length}
+          disabled={
+            busy ||
+            dirty ||
+            !chosen.length ||
+            chosen.length !== ids.length ||
+            (!!dest && !parts.some((n) => n.id === dest)) ||
+            (after !== "start" && after !== "end" && !body.some((n) => n.id === after))
+          }
           onClick={() =>
             move(
               chosen[0]!,

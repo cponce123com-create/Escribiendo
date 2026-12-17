@@ -37,7 +37,7 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
   if (!preview) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <BookFlowNav bookId={book.id} current="preview" />
+        <BookFlowNav userId={session.user.id} bookId={book.id} current="preview" />
         <h1 className="font-serif text-3xl text-ink">Todavía no hay maqueta</h1>
         <p className="text-sm leading-relaxed text-ink-soft">
           Para ver la vista previa paginada hace falta elegir una plantilla en la maquetación. La
@@ -114,7 +114,7 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
         </div>
       </header>
 
-      <BookFlowNav bookId={book.id} current="preview" />
+      <BookFlowNav userId={session.user.id} bookId={book.id} current="preview" />
 
       <div className="panel flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2 text-sm">
         <p className="w-full text-xs text-ink-soft">

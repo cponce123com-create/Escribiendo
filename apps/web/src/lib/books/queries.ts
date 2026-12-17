@@ -232,6 +232,7 @@ export async function getLastEditedSectionId(
 ): Promise<string | null> {
   const revision = await prisma.sectionRevision.findFirst({
     where: {
+      createdById: session.user.id,
       section: {
         bookId,
         deletedAt: null,
