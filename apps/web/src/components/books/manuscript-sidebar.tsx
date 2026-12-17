@@ -8,7 +8,8 @@ import { deleteSectionAction, moveSectionAction } from "@/lib/books/actions";
 import type { ActionState } from "@/lib/action-state";
 import { initialActionState } from "@/lib/action-state";
 import { flattenSectionTree, type SectionNode } from "@/lib/books/section-tree";
-import { hierarchyTargets } from "@/lib/books/hierarchy-targets";
+import { StructurePanel } from "./structure-panel";
+import styles from "./structure.module.css";
 import {
   preliminaryKeys,
   preliminaryRank,
@@ -70,6 +71,26 @@ export function ManuscriptSidebar({
   const [deletePending, startDelete] = useTransition();
   const [message, setMessage] = useState<ActionState>(initialActionState);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [panel, openPanel] = useState<SectionNode | null | undefined>();
+  const [folded, fold] = useState<string[]>([]);
+  const [slot, mark] = useState("");
+  useEffect(() => {
+    if (!draggedId) return;
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        mark("");
+        setDraggedId(null);
+      }
+    };
+    document.addEventListener("keydown", cancel);
+    const timer = setTimeout(() => {
+      if (slot.endsWith("inside")) fold((list) => list.filter((id) => !slot.startsWith(id)));
+    }, 550);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("keydown", cancel);
+    };
+  }, [slot, draggedId]);
   const [adding, setAdding] = useState(false);
   const [deletingNode, setDeletingNode] = useState<SectionNode | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -149,23 +170,34 @@ export function ManuscriptSidebar({
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [openMenuId]);
-  const move = (node: SectionNode, position: number, parentId = node.parentId): void => {
+  const move = (
+    node: SectionNode,
+    position: number,
+    parentId = node.parentId,
+    extra: string[] = [],
+  ): void => {
     if (!canMove || pending || deletePending) return;
     const data = new FormData();
+    extra.forEach((id) => data.append("alsoMove", id));
     data.set("sectionId", node.id);
     data.set("parentId", parentId ?? "");
     data.set("position", String(position));
     startTransition(async () => {
       const result = await moveSectionAction(initialActionState, data);
       setMessage(result);
-      if (result.status === "success") router.refresh();
+      if (result.status === "success") {
+        openPanel(undefined);
+        fold((s) => s.filter((x) => x !== parentId));
+        router.refresh();
+      }
     });
   };
   const confirmDelete = (formData: FormData): void => {
     if (!deletingNode || deletePending) return;
-    const deletesActiveSection = flattenSectionTree([deletingNode]).some(
-      (section) => section.id === activeSectionId,
-    );
+    const deletesActiveSection =
+      deletingNode.type === "PART"
+        ? deletingNode.id === activeSectionId
+        : flattenSectionTree([deletingNode]).some((section) => section.id === activeSectionId);
     formData.set("sectionId", deletingNode.id);
     // La acción devuelve el resultado al modal; la navegación se decide aquí
     // para que borrar la sección abierta no deje el editor en una ruta rota.
@@ -183,9 +215,12 @@ export function ManuscriptSidebar({
     <ul className="studio-section-list">
       {list.map((node, groupIndex) => {
         const siblings = depth === 0 ? nodes : list;
-        const index = siblings.findIndex((item) => item.id === node.id);
         const movable = canMove && node.type !== "TITLE_PAGE" && node.type !== "HALF_TITLE";
-        const targets = hierarchyTargets(node, nodes);
+        const part = node.type === "PART";
+        const chapter = node.type === "CHAPTER";
+        const noun = part ? "parte" : chapter ? "capítulo" : "sección";
+        const target = slot.startsWith(node.id) ? slot.slice(node.id.length) : "";
+
         const label = manuscriptLabel(node, flat);
         const chapterIndex = chapters.findIndex((item) => item.id === node.id);
         return (
@@ -194,36 +229,104 @@ export function ManuscriptSidebar({
             <li>
               <div
                 data-kind={node.type}
-                className={`studio-section-row ${node.id === activeSectionId ? "is-current" : ""}`}
+                className={`${styles.row} studio-section-row ${node.id === activeSectionId ? "is-current" : ""}`}
                 style={{ paddingLeft: depth * 12 }}
-                onDragOver={(event) => {
-                  if (canMove && draggedId && draggedId !== node.id) event.preventDefault();
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  const source = siblings.find((item) => item.id === draggedId);
-                  setDraggedId(null);
-                  if (source && source.id !== node.id) move(source, index);
-                }}
+                data-slot={target}
+                data-section={node.id}
+                data-dragging={draggedId === node.id}
               >
                 {movable ? (
                   <button
                     type="button"
                     className="studio-drag"
-                    draggable
-                    disabled={pending}
+                    disabled={pending || deletePending}
                     aria-label={`Mover ${label}`}
                     title="Arrastrar para reordenar"
-                    onDragStart={(event) => {
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", node.id);
+                    style={{ touchAction: "none" }}
+                    onPointerDown={(e) => {
+                      if (!e.isPrimary || e.button !== 0) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
                       setDraggedId(node.id);
                     }}
-                    onDragEnd={() => setDraggedId(null)}
+                    onPointerMove={(e) => {
+                      if (draggedId !== node.id || !e.currentTarget.hasPointerCapture(e.pointerId))
+                        return;
+                      const tree = treeRef.current;
+                      if (!tree) return;
+                      const bounds = tree.getBoundingClientRect();
+                      if (e.clientY < bounds.top + 26) tree.scrollTop -= 9;
+                      else if (e.clientY > bounds.bottom - 26) tree.scrollTop += 9;
+                      const el = document
+                        .elementFromPoint(e.clientX, e.clientY)
+                        ?.closest<HTMLElement>("[data-section]");
+                      const dest = flat.find((x) => x.id === el?.dataset.section);
+                      if (
+                        !el ||
+                        !tree.contains(el) ||
+                        !dest ||
+                        dest.id === node.id ||
+                        sectionGroup(dest.type) !== sectionGroup(node.type) ||
+                        (node.parentId !== dest.parentId &&
+                          (!chapter ||
+                            (dest.parentId &&
+                              !nodes.some((x) => x.id === dest.parentId && x.type === "PART"))))
+                      ) {
+                        mark("");
+                        return;
+                      }
+                      const rect = el.getBoundingClientRect();
+                      const r = (e.clientY - rect.top) / rect.height;
+                      const inside =
+                        chapter && dest.type === "PART" && !dest.parentId && r > 0.2 && r < 0.8;
+                      mark(dest.id + (inside ? "inside" : r < 0.5 ? "before" : "after"));
+                    }}
+                    onLostPointerCapture={() => {
+                      mark("");
+                      setDraggedId(null);
+                    }}
+                    onPointerUp={(e) => {
+                      if (!e.currentTarget.hasPointerCapture(e.pointerId) || draggedId !== node.id)
+                        return;
+                      const dest = flat.find((x) => slot.startsWith(x.id));
+                      mark("");
+                      setDraggedId(null);
+                      if (
+                        !dest ||
+                        !treeRef.current?.contains(document.elementFromPoint(e.clientX, e.clientY))
+                      )
+                        return;
+                      if (slot.endsWith("inside")) {
+                        move(node, dest.children.length, dest.id);
+                        return;
+                      }
+                      const group = dest.parentId
+                        ? flat.find((x) => x.id === dest.parentId)?.children
+                        : nodes;
+                      const at = group
+                        ?.filter((x) => x.id !== node.id)
+                        .findIndex((x) => x.id === dest.id);
+                      if (at !== undefined && at >= 0)
+                        move(node, at + Number(slot.endsWith("after")), dest.parentId);
+                    }}
                   >
                     ⠿
                   </button>
                 ) : null}
+                {part && (
+                  <button
+                    className={styles.fold}
+                    aria-label={`Capítulos de ${label}`}
+                    aria-expanded={!folded.includes(node.id)}
+                    onClick={() =>
+                      fold((s) =>
+                        s.includes(node.id) ? s.filter((x) => x !== node.id) : [...s, node.id],
+                      )
+                    }
+                  >
+                    {folded.includes(node.id) ? "▸" : "▾"}{" "}
+                    {node.children.filter((c) => c.type === "CHAPTER").length}
+                  </button>
+                )}
                 <Link
                   prefetch={
                     node.type === "COPYRIGHT" || node.type === "TABLE_OF_CONTENTS"
@@ -241,8 +344,18 @@ export function ManuscriptSidebar({
                   ) : (
                     <SectionMark kind={node.type} />
                   )}
-                  <span>{label}</span>
+                  <span>
+                    {chapter
+                      ? label.replace(
+                          new RegExp("^capítulo\\s+" + (chapterIndex + 1) + "\\s*[:.–—-]\\s*", "i"),
+                          "",
+                        ) || label
+                      : label}
+                  </span>
                 </Link>
+                {chapter && !node.parentId && nodes.some((n) => n.type === "PART") && (
+                  <small className={styles.free}>Libre</small>
+                )}
                 {movable || canDelete ? (
                   <div
                     className="studio-section-menu"
@@ -304,38 +417,36 @@ export function ManuscriptSidebar({
                             </button>
                           </>
                         ) : null}
-                        {movable ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={pending || deletePending || !targets.indent}
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                if (targets.indent)
-                                  move(node, targets.indent.position, targets.indent.parentId);
-                              }}
-                            >
-                              Sangrar
-                            </button>
-                            <button
-                              type="button"
-                              disabled={pending || deletePending || !targets.outdent}
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                if (targets.outdent)
-                                  move(node, targets.outdent.position, targets.outdent.parentId);
-                              }}
-                            >
-                              Sacar de
-                            </button>
-                          </>
-                        ) : null}
+                        {movable && (chapter || part) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              openPanel(node);
+                            }}
+                          >
+                            {part ? "Editar parte y asignar" : "Mover a…"}
+                          </button>
+                        )}
+                        {movable && chapter && node.parentId && (
+                          <button
+                            type="button"
+                            disabled={pending || deletePending}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              const parent = nodes.findIndex((n) => n.id === node.parentId);
+                              move(node, parent < 0 ? nodes.length : parent + 1, null);
+                            }}
+                          >
+                            Desvincular
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="studio-section-menu-danger"
                           aria-label={
                             canDelete
-                              ? `Eliminar parte «${label}»`
+                              ? `Eliminar ${noun} «${label}»`
                               : `Eliminar «${label}»: solo propietarios o administradores`
                           }
                           disabled={!canDelete || deletePending}
@@ -346,11 +457,11 @@ export function ManuscriptSidebar({
                           }}
                         >
                           <StudioIcon name="trash" />
-                          Eliminar parte
+                          Eliminar {noun}
                         </button>
                         {!canDelete ? (
                           <p className="studio-section-delete-help">
-                            Eliminar partes: solo propietarios o administradores.
+                            Eliminar secciones: solo propietarios o administradores.
                           </p>
                         ) : null}
                       </div>
@@ -358,7 +469,9 @@ export function ManuscriptSidebar({
                   </div>
                 ) : null}
               </div>
-              {node.children.length ? renderNodes(node.children, depth + 1) : null}
+              {node.children.length && !folded.includes(node.id)
+                ? renderNodes(node.children, depth + 1)
+                : null}
             </li>
           </Fragment>
         );
@@ -407,6 +520,11 @@ export function ManuscriptSidebar({
             <Link href={`/books/${bookId}/laboratorio`} prefetch={false}>
               <StudioIcon name="search" /> Laboratorio editorial
             </Link>
+            {canMove && (
+              <button type="button" className={styles.organize} onClick={() => openPanel(null)}>
+                Organizar manuscrito
+              </button>
+            )}
           </nav>
           <div id="studio-chapter-tree" ref={treeRef} className="studio-chapter-tree">
             {groupSections(nodes).map((group) => (
@@ -470,6 +588,15 @@ export function ManuscriptSidebar({
           {pending ? "Guardando el orden…" : message.message}
         </p>
       ) : null}
+      {panel !== undefined && (
+        <StructurePanel
+          initial={panel}
+          nodes={nodes}
+          busy={pending || deletePending}
+          close={() => openPanel(undefined)}
+          move={move}
+        />
+      )}
       {adding ? (
         <Dialog
           abierto
@@ -477,14 +604,21 @@ export function ManuscriptSidebar({
           descripcion="Elige el tipo y el nombre de la nueva sección del libro."
           onCerrar={() => setAdding(false)}
         >
-          <NewSectionForm bookId={bookId} parents={flat.map(({ id, title }) => ({ id, title }))} />
+          <NewSectionForm
+            bookId={bookId}
+            parents={nodes.filter((n) => n.type === "PART").map(({ id, title }) => ({ id, title }))}
+          />
         </Dialog>
       ) : null}
       {deletingNode ? (
         <Dialog
           abierto
           titulo={`¿Eliminar «${deletingNode.title}»?`}
-          descripcion={`Se eliminará esta parte${deletingNode.children.length ? ` y sus ${flattenSectionTree(deletingNode.children).length} subsecciones` : ""}. Podrás recuperarla desde la papelera del libro.`}
+          descripcion={
+            deletingNode.type === "PART"
+              ? `Solo la parte irá a la papelera. Sus ${deletingNode.children.length} secciones quedarán libres en el mismo orden.`
+              : `Se eliminará esta sección${deletingNode.children.length ? ` y sus ${flattenSectionTree(deletingNode.children).length} subsecciones` : ""}. Podrás recuperarla desde la papelera del libro.`
+          }
           onCerrar={() => {
             if (!deletePending) setDeletingNode(null);
           }}
@@ -501,7 +635,13 @@ export function ManuscriptSidebar({
               Cancelar
             </button>
             <button type="submit" className="btn btn-danger btn-sm" disabled={deletePending}>
-              {deletePending ? "Eliminando…" : "Eliminar parte"}
+              {deletePending
+                ? "Eliminando…"
+                : deletingNode.type === "PART"
+                  ? "Eliminar solo la parte"
+                  : deletingNode.type === "CHAPTER"
+                    ? "Eliminar capítulo"
+                    : "Eliminar sección"}
             </button>
           </form>
           {message.status === "error" && message.message ? (

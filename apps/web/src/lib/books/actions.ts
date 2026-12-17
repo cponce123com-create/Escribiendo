@@ -1,4 +1,5 @@
 "use server";
+import { releasePart, moveChapters } from "./structure";
 import { passageDocument } from "./leepe";
 import { remainingAutosaveDelay } from "@/lib/editor/autosave";
 import { compareEditorialSections } from "./reading-order";
@@ -65,6 +66,7 @@ async function loadSectionForSession(
 ): Promise<{
   id: string;
   bookId: string;
+  type: string;
   title: string;
   version: number;
   content: unknown;
@@ -75,7 +77,7 @@ async function loadSectionForSession(
       deletedAt: null,
       book: { workspaceId: session.workspace.id, deletedAt: null },
     },
-    select: { id: true, bookId: true, title: true, version: true, content: true },
+    select: { id: true, bookId: true, type: true, title: true, version: true, content: true },
   });
 
   return section;
@@ -491,6 +493,21 @@ export async function createSectionAction(
     const section = await prisma.$transaction(async (transaction) => {
       // Con el libro bloqueado, dos altas a la vez no repiten posición.
       await lockWritableBook(transaction, session.workspace.id, book.id);
+      if (
+        resolvedParentId &&
+        (type.data !== "CHAPTER" ||
+          !(await transaction.bookSection.findFirst({
+            where: {
+              id: resolvedParentId,
+              bookId: book.id,
+              deletedAt: null,
+              type: "PART",
+              parentId: null,
+            },
+            select: { id: true },
+          })))
+      )
+        throw new Error("INVALID_PART");
       const last = await transaction.bookSection.findFirst({
         where: { bookId: book.id, parentId: resolvedParentId, deletedAt: null },
         orderBy: { sortOrder: "desc" },
@@ -628,9 +645,16 @@ export async function renameSectionAction(
     return errorState("La seccion no existe en este espacio de trabajo.");
   }
 
-  const showTitle = formData.get("showTitle") === "on";
-  const showSectionType = formData.get("showSectionType") === "on";
-  const showSectionNumber = formData.get("showSectionNumber") === "on";
+  const showTitle =
+    formData.get("titleOnly") === "on" ? section.showTitle : formData.get("showTitle") === "on";
+  const showSectionType =
+    formData.get("titleOnly") === "on"
+      ? section.showSectionType
+      : formData.get("showSectionType") === "on";
+  const showSectionNumber =
+    formData.get("titleOnly") === "on"
+      ? section.showSectionNumber
+      : formData.get("showSectionNumber") === "on";
   const unchanged =
     section.title === parsedTitle.data &&
     section.showTitle === showTitle &&
@@ -648,9 +672,9 @@ export async function renameSectionAction(
         where: { id: section.id },
         data: {
           title: parsedTitle.data,
-          showTitle,
-          showSectionType,
-          showSectionNumber,
+          ...(formData.get("titleOnly") === "on"
+            ? {}
+            : { showTitle, showSectionType, showSectionNumber }),
         },
       });
     });
@@ -999,7 +1023,13 @@ export async function moveSectionAction(
   const parentId = uuidSchema.safeParse(formValue(formData, "parentId"));
   const position = z.coerce.number().int().min(0).safeParse(formValue(formData, "position"));
 
-  if (!sectionId.success || !position.success) {
+  const extra = z.array(uuidSchema).max(500).safeParse(formData.getAll("alsoMove"));
+  if (
+    !extra.success ||
+    (formValue(formData, "parentId") && !parentId.success) ||
+    !sectionId.success ||
+    !position.success
+  ) {
     return errorState("Los datos del formulario no son válidos.");
   }
 
@@ -1023,6 +1053,7 @@ export async function moveSectionAction(
         section,
         resolvedParentId,
         position.data,
+        extra.data,
       );
       lastError = undefined;
       break;
@@ -1057,6 +1088,7 @@ export async function moveSectionAction(
         bookId: section.bookId,
         parentId: resolvedParentId,
         position: position.data,
+        additionalIds: extra.data,
       },
     },
     context,
@@ -1087,6 +1119,7 @@ async function moveSectionWithinBook(
   section: { id: string; bookId: string },
   parentId: string | null,
   position: number,
+  additional: string[] = [],
 ): Promise<boolean> {
   return withSerializableRetry(() =>
     prisma.$transaction(
@@ -1113,7 +1146,7 @@ async function moveSectionWithinBook(
         if (parentId) {
           const parent = await transaction.bookSection.findFirst({
             where: { id: parentId, bookId: current.bookId, deletedAt: null },
-            select: { id: true },
+            select: { id: true, type: true, parentId: true },
           });
 
           if (!parent) {
@@ -1125,6 +1158,21 @@ async function moveSectionWithinBook(
               "Una sección no puede colgar de sí misma ni de una de sus descendientes.",
             );
           }
+          if (current.type !== "CHAPTER" || parent.type !== "PART" || parent.parentId !== null)
+            throw new SectionMoveError("Elige una parte del libro para este capítulo.");
+        }
+        if (additional.length) {
+          const rows = await transaction.bookSection.findMany({
+            where: { bookId: current.bookId, deletedAt: null },
+            select: { id: true, type: true, parentId: true, sortOrder: true, title: true },
+          });
+          const changes = moveChapters(rows, [current.id, ...additional], parentId, position);
+          for (const { id, ...data } of changes)
+            await transaction.bookSection.updateMany({
+              where: { id, bookId: current.bookId, deletedAt: null },
+              data,
+            });
+          return changes.length > 0;
         }
 
         const siblings = await transaction.bookSection.findMany({
@@ -1230,7 +1278,22 @@ export async function deleteSectionAction(
   try {
     await prisma.$transaction(async (transaction) => {
       await lockWritableBook(transaction, session.workspace.id, section.bookId);
-      const descendants = await collectDescendants(transaction, section.id, section.bookId);
+      const part = section.type === "PART";
+      if (part) {
+        const rows = await transaction.bookSection.findMany({
+          where: { bookId: section.bookId, deletedAt: null },
+          select: { id: true, type: true, parentId: true, sortOrder: true, title: true },
+        });
+        for (const { id, ...data } of releasePart(rows, section.id)) {
+          await transaction.bookSection.updateMany({
+            where: { id, bookId: section.bookId, deletedAt: null },
+            data,
+          });
+        }
+      }
+      const descendants = part
+        ? [section.id]
+        : await collectDescendants(transaction, section.id, section.bookId);
       affectedSections = descendants.length;
 
       await transaction.bookSection.updateMany({
@@ -1268,7 +1331,11 @@ export async function deleteSectionAction(
   revalidatePath(`/books/${section.bookId}/preview`);
   revalidatePath(`/books/${section.bookId}/export`);
   if (formValue(formData, "stayInEditor") === "on") {
-    return successState("Sección y subsecciones eliminadas.");
+    return successState(
+      section.type === "PART"
+        ? "Parte eliminada. Sus capítulos se conservan."
+        : "Sección eliminada.",
+    );
   }
 
   redirect(`/books/${section.bookId}`);

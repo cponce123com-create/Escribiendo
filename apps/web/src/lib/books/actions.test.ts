@@ -399,6 +399,7 @@ describe("books actions", () => {
         id: ids.section,
         bookId,
         parentId: null,
+        type: "CHAPTER",
         title: "Sección",
         version: 1,
         content: {},
@@ -422,7 +423,7 @@ describe("books actions", () => {
           }
 
           if (where.id === ids.parent) {
-            return { id: ids.parent, bookId, parentId: null };
+            return { id: ids.parent, type: "PART", bookId, parentId: null };
           }
 
           return null;

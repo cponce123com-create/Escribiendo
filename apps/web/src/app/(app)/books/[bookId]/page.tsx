@@ -296,7 +296,9 @@ export default async function BookPage({ params }: BookPageProps) {
 
             <NewSectionForm
               bookId={book.id}
-              parents={sections.map((section) => ({ id: section.id, title: section.title }))}
+              parents={sections
+                .filter((s) => s.type === "PART" && !s.parentId)
+                .map((section) => ({ id: section.id, title: section.title }))}
             />
           </section>
         ) : (
