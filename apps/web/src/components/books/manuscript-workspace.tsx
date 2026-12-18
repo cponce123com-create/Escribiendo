@@ -2,12 +2,7 @@
 
 import { createContext, useSyncExternalStore, type ReactNode } from "react";
 import { StudioIcon } from "./studio-icon";
-import {
-  COMPACT_EDITOR_QUERY,
-  editorPanelCollapsed,
-  editorPanelKey,
-  type EditorPanel,
-} from "@/lib/ui/editor-panels";
+import { editorPanelCollapsed, editorPanelKey, type EditorPanel } from "@/lib/ui/editor-panels";
 import { ManuscriptSidebar } from "@/components/books/manuscript-sidebar";
 import type { SectionNode } from "@/lib/books/section-tree";
 
@@ -20,7 +15,7 @@ const PANEL_EVENT = "escribiendo-editor-panels-change";
 const fallback = new Map<string, boolean>();
 
 function compactViewport(): boolean {
-  return window.matchMedia(COMPACT_EDITOR_QUERY).matches;
+  return window.matchMedia("(max-width: 980px)").matches;
 }
 
 function deskKey(panel: EditorPanel, compact: boolean) {
@@ -37,7 +32,7 @@ function readPanel(panel: EditorPanel): boolean {
 }
 
 function subscribeToPanels(onChange: () => void): () => void {
-  const media = window.matchMedia(COMPACT_EDITOR_QUERY);
+  const media = window.matchMedia("(max-width: 980px)");
   window.addEventListener("storage", onChange);
   window.addEventListener(PANEL_EVENT, onChange);
   media.addEventListener("change", onChange);

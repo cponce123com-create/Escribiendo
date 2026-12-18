@@ -643,7 +643,7 @@ function MountedSectionEditor({
       return;
     }
 
-    const contenido = JSON.stringify(editorActual.getJSON());
+    const contenido = latestContentRef.current;
     const registro: DraftRecord = {
       ...draftIdentity(),
       userId,
@@ -1035,6 +1035,22 @@ function MountedSectionEditor({
   // el diálogo de «guardar página».
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.altKey &&
+        event.key.toLowerCase() === "n" &&
+        editor?.isFocused &&
+        !event.isComposing
+      ) {
+        const button = editor.view.dom
+          .closest(".studio-editor-body")
+          ?.querySelector<HTMLButtonElement>("[data-fragment-open]");
+        if (button && !button.disabled) {
+          event.preventDefault();
+          button.click();
+        }
+        return;
+      }
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") {
         return;
       }
@@ -1046,7 +1062,7 @@ function MountedSectionEditor({
     window.addEventListener("keydown", onKeyDown);
 
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [sincronizar]);
+  }, [sincronizar, editor]);
 
   const dictionaryKey = "escribiendo:dictionary:" + userId + ":" + bookId;
   const [dictionary, setDictionary] = useState<string[]>([]);
@@ -1363,6 +1379,7 @@ function MountedSectionEditor({
       )}
       {canEdit && draftReady ? (
         <EditorToolbar
+          draftScope={JSON.stringify([userId, bookId, sectionId])}
           editor={editor}
           onLink={abrirEnlace}
           onFootnote={abrirNota}

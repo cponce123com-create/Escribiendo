@@ -11,6 +11,7 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { blockStyleValue, isApplePlatform, type BlockStyleValue } from "./editor-toolbar-state";
 
 interface EditorToolbarProps {
+  draftScope?: string;
   editor: Editor | null;
   onLink: () => void;
   onFootnote: () => void;
@@ -130,6 +131,7 @@ function ToolbarButton({
 }
 
 export function EditorToolbar({
+  draftScope,
   editor,
   onLink,
   onFootnote,
@@ -310,37 +312,6 @@ export function EditorToolbar({
           </ToolbarButton>
         </div>
 
-        <div className="editor-toolbar__group" role="group" aria-label="Insertar">
-          <ToolbarButton
-            label="Enlace"
-            title="Enlace"
-            pressed={estado?.link ?? false}
-            onClick={onLink}
-          >
-            <Icono tipo="link" />
-            <span>Enlace</span>
-          </ToolbarButton>
-          <ToolbarButton
-            label="Cambio de escena"
-            title="Cambio de escena: separa dos momentos dentro del capítulo"
-            disabled={estado?.inTable || estado?.selected}
-            onClick={() => {
-              if (editor.state.selection.empty) editor.chain().focus().setHorizontalRule().run();
-            }}
-          >
-            <span aria-hidden="true">∗∗∗</span>
-          </ToolbarButton>
-          <NarrativeTools editor={editor} />
-          <ToolbarButton
-            label="Imagen"
-            title="Insertar imagen · también puedes pegar o arrastrar"
-            onClick={onImage}
-          >
-            <StudioIcon name="image" />
-            <span className="image-label">Imagen</span>
-          </ToolbarButton>
-        </div>
-
         <div className="editor-toolbar__group" role="group" aria-label="Formato del párrafo">
           <select
             aria-label="Alineación del párrafo"
@@ -362,6 +333,40 @@ export function EditorToolbar({
             <option value="right">Derecha</option>
             <option value="justify">Justificar</option>
           </select>
+        </div>
+        <div className="editor-toolbar__group" role="group" aria-label="Insertar">
+          <ToolbarButton
+            label="Enlace"
+            title="Enlace"
+            pressed={estado?.link ?? false}
+            onClick={onLink}
+          >
+            <Icono tipo="link" />
+            <span>Enlace</span>
+          </ToolbarButton>
+          <ToolbarButton
+            label="Cambio de escena"
+            title="Cambio de escena: separa dos momentos dentro del capítulo"
+            disabled={estado?.inTable || estado?.selected}
+            onClick={() => {
+              if (editor.state.selection.empty) editor.chain().focus().setHorizontalRule().run();
+            }}
+          >
+            <span aria-hidden="true">∗∗∗</span>
+          </ToolbarButton>
+
+          <ToolbarButton
+            label="Imagen"
+            title="Insertar imagen · también puedes pegar o arrastrar"
+            onClick={onImage}
+          >
+            <StudioIcon name="image" />
+            <span className="image-label">Imagen</span>
+          </ToolbarButton>
+        </div>
+
+        <div className="editor-toolbar__group" role="group" aria-label="Narrativa">
+          <NarrativeTools key={draftScope} scope={draftScope} editor={editor} />
         </div>
         <div className="editor-toolbar__group" role="group" aria-label="Historial">
           <ToolbarButton
