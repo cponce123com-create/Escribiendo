@@ -1391,6 +1391,7 @@ function MountedSectionEditor({
       )}
       {canEdit && draftReady ? (
         <EditorToolbar
+          author={{ userId, bookId, sectionId }}
           draftScope={JSON.stringify([userId, bookId, sectionId])}
           editor={editor}
           onLink={abrirEnlace}

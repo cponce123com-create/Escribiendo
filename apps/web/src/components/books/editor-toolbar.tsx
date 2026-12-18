@@ -11,6 +11,7 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { blockStyleValue, isApplePlatform, type BlockStyleValue } from "./editor-toolbar-state";
 
 interface EditorToolbarProps {
+  author?: { userId: string; bookId: string; sectionId: string };
   draftScope?: string;
   editor: Editor | null;
   onLink: () => void;
@@ -139,6 +140,7 @@ export function EditorToolbar({
   onGlossaryTerm,
   onCrossReference,
   onImage,
+  author,
   onLibrary,
   onProofread,
 }: EditorToolbarProps) {
@@ -366,7 +368,13 @@ export function EditorToolbar({
         </div>
 
         <div className="editor-toolbar__group" role="group" aria-label="Narrativa">
-          <NarrativeTools key={draftScope} scope={draftScope} editor={editor} />
+          <NarrativeTools
+            author={author}
+            image={onImage}
+            key={draftScope}
+            scope={draftScope}
+            editor={editor}
+          />
         </div>
         <div className="editor-toolbar__group" role="group" aria-label="Historial">
           <ToolbarButton
