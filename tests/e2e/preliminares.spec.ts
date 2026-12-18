@@ -16,7 +16,9 @@ test("la portada y los créditos se editan en el manuscrito y el logo llega al P
   await page.getByLabel("Tipo").selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
   await expect(page.locator(".ProseMirror")).toBeEditable();
-  await page.locator(".ProseMirror").fill("El río crecía en silencio bajo el puente.");
+  await page
+    .locator('.ProseMirror[contenteditable="true"]')
+    .fill("El río crecía en silencio bajo el puente.");
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
   const nav = page.locator("#studio-manuscript-navigation");
