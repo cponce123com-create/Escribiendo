@@ -1,10 +1,4 @@
 /* Las consultas de contenedor responden también al plegar la navegación. */
-.library-search kbd {
-  flex: none;
-  white-space: nowrap;
-  padding: 0.25rem 0.4rem;
-  font: 500 0.7rem var(--font-ui);
-}
 .library-switch,
 .focus-key {
   display: none;

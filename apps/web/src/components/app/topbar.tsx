@@ -1,4 +1,4 @@
-import { StudioSearch, StudioNotifications } from "@/components/books/studio-topbar";
+import { StudioSearch } from "@/components/books/studio-topbar";
 import Link from "next/link";
 import { LibrarySearch } from "@/components/app/library-search";
 import { WorkspaceSwitcher } from "@/components/app/workspace-switcher";
@@ -67,9 +67,6 @@ export function AppTopbar({ session }: AppTopbarProps) {
         </div>
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
-          <div className="studio-notification-slot">
-            <StudioNotifications />
-          </div>
           <Link
             href="/account"
             className="flex items-center gap-2.5 rounded-full border border-line bg-surface/70 py-1 pl-1 pr-3 transition-colors hover:border-line-strong hover:bg-surface"

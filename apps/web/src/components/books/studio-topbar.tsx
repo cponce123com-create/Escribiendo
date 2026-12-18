@@ -70,17 +70,3 @@ export function StudioSearch() {
     </form>
   );
 }
-
-export function StudioNotifications() {
-  return (
-    <details className="studio-notifications">
-      <summary aria-label="Notificaciones" title="Notificaciones">
-        <StudioIcon name="bell" />
-      </summary>
-      <div>
-        <strong>Notificaciones</strong>
-        <p>El centro de notificaciones está pendiente de implementación.</p>
-      </div>
-    </details>
-  );
-}
