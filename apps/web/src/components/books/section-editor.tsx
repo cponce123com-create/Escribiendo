@@ -6,10 +6,9 @@ import { FOOTNOTE_EDIT_EVENT, parseFootnoteEdit } from "@/lib/editor/footnote-ed
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { tableNodes } from "../editor/book-elements";
 import { WritingDesk } from "./writing-desk";
-import { Extension, type Editor as StudioEditor } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
+import { manuscriptExtensions } from "./manuscript-extensions";
+import { type Editor as StudioEditor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import {
@@ -55,16 +54,10 @@ import { syncBookWords } from "@/lib/editor/dictionary-actions";
 import type { ProofreadingIssue } from "@/lib/editor/local-proofreader";
 import { analyzeLocalSection } from "@/lib/editor/linguistic-rules";
 import { SectionImageControls } from "@/components/books/section-image-controls";
-import { EditorialCrossReference } from "@/components/editor/editorial-cross-reference";
-import { EditorialFootnote } from "@/components/editor/editorial-footnote";
-import { EditorialGlossaryTerm } from "@/components/editor/editorial-glossary-term";
-import { EditorialMarginNote } from "@/components/editor/editorial-margin-note";
 import {
   ManuscriptSearchHighlights,
   manuscriptSearchPluginKey,
 } from "@/components/editor/manuscript-search-highlights";
-import { SpanishTypography } from "@/components/editor/spanish-typography";
-import { EditorialImage } from "@/components/editor/editorial-image";
 import {
   currentSearchHighlight,
   rememberSearchHighlight,
@@ -315,75 +308,7 @@ function MountedSectionEditor({
   }, []);
 
   const editor = useEditor({
-    extensions: [
-      Extension.create({
-        name: "pdfSpacing",
-        addGlobalAttributes() {
-          return [
-            {
-              types: ["paragraph"],
-              attributes: { pdfLineHeight: { default: null, rendered: false } },
-            },
-          ];
-        },
-      }),
-      StarterKit.configure({
-        // El enlace se edita, no se navega: un clic dentro del manuscrito no
-        // debe sacar al autor de la página.
-        link: { openOnClick: false },
-      }),
-      Extension.create({
-        name: "bookParagraph",
-        addGlobalAttributes() {
-          return [
-            {
-              types: ["paragraph"],
-              attributes: {
-                breakBefore: {
-                  default: false,
-                  keepOnSplit: false,
-                  parseHTML: (el) => el.hasAttribute("data-print-break"),
-                  renderHTML: (a) => (a.breakBefore ? { "data-print-break": "true" } : {}),
-                },
-                bookAlign: {
-                  default: null,
-                  parseHTML: (el) => el.getAttribute("data-book-align"),
-                  renderHTML: (attrs) =>
-                    ["left", "center", "right", "justify"].includes(attrs.bookAlign)
-                      ? {
-                          "data-book-align": attrs.bookAlign,
-                          style: "text-align:" + attrs.bookAlign,
-                        }
-                      : {},
-                },
-                bookIndent: {
-                  default: null,
-                  parseHTML: (el) =>
-                    el.hasAttribute("data-book-indent")
-                      ? Number(el.getAttribute("data-book-indent"))
-                      : null,
-                  renderHTML: (attrs) =>
-                    [0, 4, 8].includes(attrs.bookIndent)
-                      ? {
-                          "data-book-indent": attrs.bookIndent,
-                          style: "text-indent:" + attrs.bookIndent + "mm",
-                        }
-                      : {},
-                },
-              },
-            },
-          ];
-        },
-      }),
-      ...tableNodes,
-      SpanishTypography,
-      EditorialImage,
-      EditorialCrossReference,
-      EditorialFootnote,
-      EditorialGlossaryTerm,
-      EditorialMarginNote,
-      ManuscriptSearchHighlights,
-    ],
+    extensions: [...manuscriptExtensions, ManuscriptSearchHighlights],
     content,
     // El editor se inicializa en el cliente: sin esta opción, Next.js
     // intentaría renderizarlo en el servidor y la hidratación no coincidiría.
@@ -2044,6 +1969,14 @@ function MountedSectionEditor({
             bookId={bookId}
             userId={userId}
             sectionId={sectionId}
+            offline={
+              canEdit &&
+              draftReady &&
+              !unreadable &&
+              (machine.state === "synced" || machine.state === "idle")
+                ? { version: machine.serverVersion, title: sectionTitle }
+                : null
+            }
             words={currentWords}
             focused={focused}
             focus={() => setFocused(!focused)}

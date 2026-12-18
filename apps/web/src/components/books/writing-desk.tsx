@@ -1,4 +1,5 @@
 "use client";
+import { OfflineButton } from "./offline-button";
 import { createPortal } from "react-dom";
 import { useState, useRef, useEffect } from "react";
 import type { Editor } from "@tiptap/core";
@@ -64,6 +65,7 @@ export function WritingDesk({
   bookId,
   sectionId,
   words,
+  offline,
   focused,
   focus,
 }: {
@@ -72,6 +74,7 @@ export function WritingDesk({
   bookId: string;
   sectionId: string;
   words: number;
+  offline: { version: number; title: string } | null;
   focused: boolean;
   focus: () => void;
 }) {
@@ -246,6 +249,13 @@ export function WritingDesk({
         </summary>
         <div className="desk-options">
           <strong>Vista de escritura</strong>
+          <OfflineButton
+            editor={editor}
+            userId={userId}
+            bookId={bookId}
+            sectionId={sectionId}
+            offline={offline}
+          />
           <div className="desk-actions">
             <button
               type="button"
