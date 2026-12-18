@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { AuthorDesk } from "./author-desk";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Editor } from "@tiptap/core";
 import { useRef, useState } from "react";
@@ -6,7 +8,17 @@ import { compose, formats, type Format, type Draft } from "./narrative";
 import { fragmentRange, moveFragment, restyle } from "./fragment";
 import type { JSONContent } from "@tiptap/core";
 
-export function NarrativeTools({ editor, scope }: { editor: Editor; scope?: string }) {
+export function NarrativeTools({
+  editor,
+  scope,
+  author,
+  image,
+}: {
+  editor: Editor;
+  scope?: string;
+  author?: { userId: string; bookId: string; sectionId: string };
+  image?: () => void;
+}) {
   const storageKey = "escribiendo:fragmentos:" + scope;
   const [recoverable, setRecoverable] = useState(true);
   const [mode, setMode] = useState<"insert" | "edit">("insert");
@@ -32,7 +44,7 @@ export function NarrativeTools({ editor, scope }: { editor: Editor; scope?: stri
       setRecoverable(false);
     }
   }
-  function open() {
+  function open(requested?: Format) {
     setError("");
     const range = fragmentRange(editor);
     let active: Format = "letter";
@@ -56,7 +68,7 @@ export function NarrativeTools({ editor, scope }: { editor: Editor; scope?: stri
       } catch {
         setRecoverable(false);
       }
-    setKind(range?.kind ?? active);
+    setKind(range?.kind ?? requested ?? active);
     setMode(range ? "edit" : "insert");
     dialog.current?.showModal();
   }
@@ -105,6 +117,7 @@ export function NarrativeTools({ editor, scope }: { editor: Editor; scope?: stri
   }
   return (
     <>
+      {author && image && <AuthorDesk {...author} editor={editor} image={image} format={open} />}
       <button
         type="button"
         className="editor-toolbar__button"
@@ -113,184 +126,197 @@ export function NarrativeTools({ editor, scope }: { editor: Editor; scope?: stri
         aria-haspopup="dialog"
         disabled={!enabled()}
         data-fragment-open=""
-        onClick={open}
+        onClick={() => open()}
       >
         Formatos
       </button>
-      <dialog
-        data-kind={kind}
-        className="narrative-dialog"
-        ref={dialog}
-        aria-label="Formatos narrativos"
-      >
-        <div className="flex items-center justify-between">
-          <strong>{mode === "edit" ? "Formato de párrafos" : "Separador de escena"}</strong>
-          <button type="button" aria-label="Cerrar" onClick={() => dialog.current?.close()}>
-            ✕
-          </button>
-        </div>
-        {mode === "insert" && (
-          <div className="scene-options">
-            {sceneSchema.options.map((mark, i) => (
-              <button
-                key={mark}
-                title={["Clásico", "Editorial", "Minimalista", "Rayas", "Estrella", "Puntos"][i]}
-                type="button"
-                aria-label={"Insertar separador " + mark}
-                onClick={() => insert([{ type: "horizontalRule", attrs: { sceneMark: mark } }])}
-              >
-                {mark}
-              </button>
-            ))}
-          </div>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (mode === "edit") {
-              finish(restyle(editor, kind));
-              return;
-            }
-            if (!draft.body?.trim()) {
-              setError("Escribe el texto antes de insertarlo.");
-              return;
-            }
-            insert(compose(kind, draft));
-          }}
-        >
-          <label>
-            Formato narrativo
-            <select
-              value={kind}
-              onChange={(e) => {
-                setKind(e.target.value as Format);
-                setError("");
-              }}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <div className="writing-tools">
+            <dialog
+              onClick={(e) => e.stopPropagation()}
+              data-kind={kind}
+              className="narrative-dialog"
+              ref={dialog}
+              aria-label="Formatos narrativos"
             >
-              {Object.entries(formats).map(([key, [label]]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {mode === "edit" ? (
-            <>
-              <p>
-                Se aplica a los párrafos completos. Puedes editar el texto directamente en el
-                manuscrito.
-              </p>
-              <button type="submit">Aplicar formato</button>
-              <button type="button" onClick={() => finish(restyle(editor, null))}>
-                Volver a texto normal
-              </button>
-              {editor.state.selection.empty && (
+              <div className="flex items-center justify-between">
+                <strong>{mode === "edit" ? "Formato de párrafos" : "Separador de escena"}</strong>
+                <button type="button" aria-label="Cerrar" onClick={() => dialog.current?.close()}>
+                  ✕
+                </button>
+              </div>
+              {mode === "insert" && (
                 <div className="scene-options">
-                  {(["up", "down", "copy", "delete"] as const).map((action, i) => (
+                  {sceneSchema.options.map((mark, i) => (
                     <button
+                      key={mark}
+                      title={
+                        ["Clásico", "Editorial", "Minimalista", "Rayas", "Estrella", "Puntos"][i]
+                      }
                       type="button"
-                      key={action}
-                      onClick={() => {
-                        if (
-                          action === "delete" &&
-                          !window.confirm("¿Eliminar el fragmento completo?")
-                        )
-                          return;
-                        finish(moveFragment(editor, action));
-                      }}
+                      aria-label={"Insertar separador " + mark}
+                      onClick={() =>
+                        insert([{ type: "horizontalRule", attrs: { sceneMark: mark } }])
+                      }
                     >
-                      {["Subir", "Bajar", "Duplicar", "Eliminar"][i]}
+                      {mark}
                     </button>
                   ))}
                 </div>
               )}
-            </>
-          ) : (
-            <>
-              {kind === "chat" && (
-                <small>
-                  Escribe «Ana: Hola» en cada línea para elegir quién habla. Sin nombres, se
-                  alternan los turnos.
-                </small>
-              )}
-              {(["date", "greeting", "closing", "body", "signature"] as const).map((key) => {
-                const label =
-                  labels[{ date: 1, greeting: 2, body: 3, closing: 4, signature: 5 }[key]];
-                if (!label) return null;
-                const props = {
-                  name: key,
-                  value: draft[key] ?? "",
-                  onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-                    setError("");
-                    persist({ ...drafts, [kind]: { ...draft, [key]: e.target.value } }, kind);
-                  },
-                };
-                return (
-                  <label key={key}>
-                    {label}
-                    {key === "body" ? (
-                      <textarea
-                        {...props}
-                        rows={4}
-                        required
-                        placeholder={
-                          kind === "chat"
-                            ? "Una línea por turno, empezando por la izquierda"
-                            : kind === "poem"
-                              ? "Un verso por línea"
-                              : undefined
-                        }
-                      />
-                    ) : (
-                      <input {...props} />
-                    )}
-                  </label>
-                );
-              })}
-              {draft.body?.trim() && (
-                <section aria-label="Muestra del fragmento" className="fragment-preview">
-                  {compose(kind, draft).map((block, i) => {
-                    const run = block.content?.[0];
-                    const mark = run?.marks?.[0]?.type;
-                    return (
-                      <div
-                        key={i}
-                        style={{
-                          textAlign: block.attrs?.bookAlign,
-                          fontStyle: mark === "italic" ? "italic" : "normal",
-                          fontWeight: mark === "bold" ? 700 : 400,
-                        }}
-                      >
-                        {run?.text ?? "\u00a0"}
-                      </div>
-                    );
-                  })}
-                </section>
-              )}
-              {Object.values(draft).some(Boolean) && (
-                <div className="flex justify-between">
-                  <small role="status">
-                    {recoverable && scope
-                      ? "Borrador en esta pestaña"
-                      : "Solo en memoria. Inserta antes de recargar."}
-                  </small>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm("¿Descartar este borrador?"))
-                        persist({ ...drafts, [kind]: {} }, kind);
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (mode === "edit") {
+                    finish(restyle(editor, kind));
+                    return;
+                  }
+                  if (!draft.body?.trim()) {
+                    setError("Escribe el texto antes de insertarlo.");
+                    return;
+                  }
+                  insert(compose(kind, draft));
+                }}
+              >
+                <label>
+                  Formato narrativo
+                  <select
+                    value={kind}
+                    onChange={(e) => {
+                      setKind(e.target.value as Format);
+                      setError("");
                     }}
                   >
-                    Descartar
-                  </button>
-                </div>
-              )}
-              <button type="submit">Insertar {labels[0].toLowerCase()}</button>
-            </>
-          )}
-        </form>
-        {error && <p role="alert">{error}</p>}
-      </dialog>
+                    {Object.entries(formats).map(([key, [label]]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mode === "edit" ? (
+                  <>
+                    <p>
+                      Se aplica a los párrafos completos. Puedes editar el texto directamente en el
+                      manuscrito.
+                    </p>
+                    <button type="submit">Aplicar formato</button>
+                    <button type="button" onClick={() => finish(restyle(editor, null))}>
+                      Volver a texto normal
+                    </button>
+                    {editor.state.selection.empty && (
+                      <div className="scene-options">
+                        {(["up", "down", "copy", "delete"] as const).map((action, i) => (
+                          <button
+                            type="button"
+                            key={action}
+                            onClick={() => {
+                              if (
+                                action === "delete" &&
+                                !window.confirm("¿Eliminar el fragmento completo?")
+                              )
+                                return;
+                              finish(moveFragment(editor, action));
+                            }}
+                          >
+                            {["Subir", "Bajar", "Duplicar", "Eliminar"][i]}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {kind === "chat" && (
+                      <small>
+                        Escribe «Ana: Hola» en cada línea para elegir quién habla. Sin nombres, se
+                        alternan los turnos.
+                      </small>
+                    )}
+                    {(["date", "greeting", "closing", "body", "signature"] as const).map((key) => {
+                      const label =
+                        labels[{ date: 1, greeting: 2, body: 3, closing: 4, signature: 5 }[key]];
+                      if (!label) return null;
+                      const props = {
+                        name: key,
+                        value: draft[key] ?? "",
+                        onChange: (
+                          e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+                        ) => {
+                          setError("");
+                          persist({ ...drafts, [kind]: { ...draft, [key]: e.target.value } }, kind);
+                        },
+                      };
+                      return (
+                        <label key={key}>
+                          {label}
+                          {key === "body" ? (
+                            <textarea
+                              {...props}
+                              rows={4}
+                              required
+                              placeholder={
+                                kind === "chat"
+                                  ? "Una línea por turno, empezando por la izquierda"
+                                  : kind === "poem"
+                                    ? "Un verso por línea"
+                                    : undefined
+                              }
+                            />
+                          ) : (
+                            <input {...props} />
+                          )}
+                        </label>
+                      );
+                    })}
+                    {draft.body?.trim() && (
+                      <section aria-label="Muestra del fragmento" className="fragment-preview">
+                        {compose(kind, draft).map((block, i) => {
+                          const run = block.content?.[0];
+                          const mark = run?.marks?.[0]?.type;
+                          return (
+                            <div
+                              key={i}
+                              style={{
+                                textAlign: block.attrs?.bookAlign,
+                                fontStyle: mark === "italic" ? "italic" : "normal",
+                                fontWeight: mark === "bold" ? 700 : 400,
+                              }}
+                            >
+                              {run?.text ?? "\u00a0"}
+                            </div>
+                          );
+                        })}
+                      </section>
+                    )}
+                    {Object.values(draft).some(Boolean) && (
+                      <div className="flex justify-between">
+                        <small role="status">
+                          {recoverable && scope
+                            ? "Borrador en esta pestaña"
+                            : "Solo en memoria. Inserta antes de recargar."}
+                        </small>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm("¿Descartar este borrador?"))
+                              persist({ ...drafts, [kind]: {} }, kind);
+                          }}
+                        >
+                          Descartar
+                        </button>
+                      </div>
+                    )}
+                    <button type="submit">Insertar {labels[0].toLowerCase()}</button>
+                  </>
+                )}
+              </form>
+              {error && <p role="alert">{error}</p>}
+            </dialog>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

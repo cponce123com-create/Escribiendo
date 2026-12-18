@@ -440,7 +440,7 @@ const FIELD_SPECS: FieldSpec[] = [
   {
     field: "height",
     regex:
-      /\b(?:medía|media|mide|de estatura)\s+(\d(?:[,.]\d{1,2})?\s*(?:m|metros|cm|centímetros|centimetros))\b/iu,
+      /\b(?:medía|media|mide|de estatura)\s+((?:\d(?:[,.]\d{1,2})?\s*(?:m|metros)|\d{2,3}\s*(?:cm|centímetros|centimetros)))\b/iu,
     evidence: "Estatura mencionada",
     source: "EXPLICIT",
     confidence: 0.9,

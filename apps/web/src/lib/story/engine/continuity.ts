@@ -61,14 +61,26 @@ function ageAlert(
   };
 }
 
+export function heightCm(value: string) {
+  const m = /^(\d+(?:[,.]\d{1,2})?)\s*(cm|cent[ií]metros|m|metros)$/iu.exec(value.trim());
+  if (!m) return null;
+  const cm = Math.round(
+    Number(m[1]?.replace(",", ".")) * (m[2]?.toLowerCase().startsWith("c") ? 1 : 100),
+  );
+  return cm >= 40 && cm <= 260 ? cm : null;
+}
 function attributeAlert(
   character: DetectedCharacter,
   facts: CharacterFactCandidate[],
-  field: "eyes" | "hair",
-  type: "EYES" | "HAIR",
+  field: "eyes" | "hair" | "height",
+  type: "EYES" | "HAIR" | "HEIGHT",
   title: string,
 ): ContinuityAlert | null {
   const values = facts.filter((fact) => fact.field === field);
+  if (field === "height") {
+    const heights = values.map((f) => heightCm(f.value)).filter((h): h is number => h !== null);
+    if (heights.length < 2 || Math.max(...heights) - Math.min(...heights) < 5) return null;
+  }
   const distinct = Array.from(new Set(values.map((fact) => normalizeName(fact.value))));
   if (distinct.length < 2) return null;
 
@@ -182,6 +194,13 @@ export function detectContinuityAlerts(
 
     const candidates = [
       ageAlert(character, facts),
+      attributeAlert(
+        character,
+        facts.filter((f) => f.source === "EXPLICIT"),
+        "height",
+        "HEIGHT",
+        "Posible cambio de estatura",
+      ),
       attributeAlert(character, facts, "eyes", "EYES", "Posible cambio en el color de ojos"),
       attributeAlert(character, facts, "hair", "HAIR", "Posible cambio en el cabello"),
       birthDateAlert(character, facts),

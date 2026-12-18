@@ -1,0 +1,87 @@
+.writing-tools dialog.author-desk {
+  width: min(94vw, 44rem);
+  font: 400 0.94rem/1.5 system-ui;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.author-desk :is(nav, header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.8rem;
+}
+.author-desk :is(button, select),
+.author-hint button {
+  padding: 0.38rem 0.55rem;
+  text-align: left;
+  border-radius: 7px;
+  color: inherit;
+  background: transparent;
+  white-space: normal;
+  cursor: pointer;
+  max-width: 100%;
+}
+.author-desk :is(button:hover, button[aria-pressed="true"]),
+.author-hint button:hover {
+  background: var(--accent);
+  color: white;
+}
+.author-desk button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.author-desk :is(p, label, details, article) {
+  margin: 0.55rem 0;
+}
+.author-desk p {
+  font-size: 0.83rem;
+  opacity: 0.85;
+}
+.author-desk .desk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.55rem;
+}
+.author-desk :is(article, .desk-grid > button, select) {
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.author-desk article {
+  padding: 0.7rem;
+  border-top: 3px solid #5082ad;
+  align-self: start;
+}
+.author-desk article[data-state="Pendiente"] {
+  border-top-color: #cc8423;
+}
+.author-desk article[data-state="Revisada"] {
+  border-top-color: #168976;
+}
+.author-desk article[data-over="true"] {
+  outline: 2px solid var(--accent);
+}
+.author-desk [draggable="true"] {
+  cursor: grab;
+}
+.author-desk label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+.author-desk input[type="checkbox"] {
+  width: auto;
+}
+.author-hint {
+  position: fixed;
+  z-index: 1000;
+  display: grid;
+  max-height: 145px;
+  overflow: auto;
+  width: min(250px, 95vw);
+  background: var(--surface-raised, white);
+  color: var(--ink);
+  box-shadow: 0 4px 20px #0002;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}

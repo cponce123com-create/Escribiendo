@@ -139,7 +139,7 @@ export interface DetectedCharacter {
 }
 
 export type ContinuityAlertType =
-  "AGE" | "EYES" | "HAIR" | "BIRTH_DATE" | "DEATH" | "NAME" | "RELATIONSHIP";
+  "AGE" | "HEIGHT" | "EYES" | "HAIR" | "BIRTH_DATE" | "DEATH" | "NAME" | "RELATIONSHIP";
 
 export interface ContinuityAlert {
   key: string;
