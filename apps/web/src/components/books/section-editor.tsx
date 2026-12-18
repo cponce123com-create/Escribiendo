@@ -68,13 +68,23 @@ import { StudioIcon } from "./studio-icon";
 import { readingMinutes, textMatches } from "@/lib/books/studio";
 import type { BookAssetSummary } from "@/lib/books/assets";
 
+const snapshots = new WeakMap<object, TiptapDocument>();
+function snapshot(editor: StudioEditor) {
+  const doc = editor.state.doc;
+  let json = snapshots.get(doc);
+  if (!json) {
+    json = editor.getJSON() as TiptapDocument;
+    snapshots.set(doc, json);
+  }
+  return json;
+}
 const counts = new WeakMap<object, { words: number; characters: number }>();
 function localCounts(current: StudioEditor) {
   const doc = current.state.doc;
   let value = counts.get(doc);
   if (!value) {
     value = {
-      words: countWordsInDocument(current.getJSON() as TiptapDocument),
+      words: countWordsInDocument(snapshot(current)),
       characters: current.getText().length,
     };
     counts.set(doc, value);
@@ -269,7 +279,7 @@ function MountedSectionEditor({
   useEffect(() => {
     sectionTitleRef.current = sectionTitle;
   }, [sectionTitle]);
-  const latestContentRef = useRef(JSON.stringify(content));
+  const latestContentRef = useRef(() => JSON.stringify(content));
   const flushPendingRef = useRef<() => void>(() => undefined);
   /**
    * Búsqueda de personajes pendiente.
@@ -366,7 +376,9 @@ function MountedSectionEditor({
       },
     },
     onUpdate: ({ editor: current }) => {
-      latestContentRef.current = JSON.stringify(current.getJSON());
+      const json = snapshot(current);
+      let serialized: string | undefined;
+      latestContentRef.current = () => (serialized ??= JSON.stringify(json));
       if (proofreadingIssuesRef.current) setProofreadingStale(true);
       if (!canEdit) {
         return;
@@ -643,7 +655,7 @@ function MountedSectionEditor({
       return;
     }
 
-    const contenido = latestContentRef.current;
+    const contenido = latestContentRef.current();
     const registro: DraftRecord = {
       ...draftIdentity(),
       userId,
@@ -710,7 +722,7 @@ function MountedSectionEditor({
       const formData = new FormData();
       formData.set("sectionId", sectionId);
       formData.set("version", String(versionRef.current));
-      const contenidoAlEnviar = latestContentRef.current;
+      const contenidoAlEnviar = latestContentRef.current();
       const ownDraftKey = draftIdentity().key;
       const selectedDraftKey = selectedDraftKeyRef.current;
       formData.set("content", contenidoAlEnviar);
@@ -920,7 +932,7 @@ function MountedSectionEditor({
         baseVersion: versionRef.current,
         serverVersion: versionRef.current,
         localVersion: localVersionRef.current,
-        content: latestContentRef.current,
+        content: latestContentRef.current(),
         updatedAt: new Date().toISOString(),
         syncState: "local",
       });
@@ -1420,6 +1432,31 @@ function MountedSectionEditor({
               ))}
             </details>
           )}
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const input = e.currentTarget.elements.namedItem("term") as HTMLInputElement;
+              const term = input.value.trim();
+              if (!/^[\p{L}\p{M}]{1,100}$/u.test(term) || readDictionary().length >= 1000) {
+                setDictionaryNotice("Usa solo letras. Máximo 1000 palabras.");
+                return;
+              }
+              void syncWords(Array.from(new Set([...readDictionary(), term])));
+              setProofreadingStale(true);
+              input.value = "";
+            }}
+          >
+            <input
+              required
+              name="term"
+              maxLength={100}
+              className="field"
+              aria-label="Palabra del diccionario"
+              placeholder="Nombre o palabra"
+            />
+            <button className="secondary-button">Añadir al diccionario</button>
+          </form>
           {dictionaryNotice && <p role="status">{dictionaryNotice}</p>}
           {dictionary.length > 0 && (
             <details>
@@ -2124,7 +2161,7 @@ function MountedSectionEditor({
             void sincronizar("manual", true);
           }}
           onTakeServer={() => {
-            const contenidoDescartado = borradorLocal ?? latestContentRef.current;
+            const contenidoDescartado = borradorLocal ?? latestContentRef.current();
             const ownDraftKey = draftIdentity().key;
             const selectedDraftKey = selectedDraftKeyRef.current;
             if (!editor) return;

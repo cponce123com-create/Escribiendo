@@ -1,6 +1,6 @@
 "use client";
 import type { Editor } from "@tiptap/core";
-import type { ContinuityAlert } from "@/lib/story/engine/types";
+import type { sectionReview } from "@/lib/editor/section-review";
 import { useEffect, useRef, useState } from "react";
 
 export function ContinuityPanel({
@@ -12,14 +12,14 @@ export function ContinuityPanel({
   sectionId: string;
   title: string;
 }) {
-  const [alerts, setAlerts] = useState<ContinuityAlert[]>([]);
+  const [result, setResult] = useState<ReturnType<typeof sectionReview> | null>(null);
   const [status, setStatus] = useState("");
   const worker = useRef<Worker | null>(null);
   useEffect(() => {
     const clear = () => {
       worker.current?.terminate();
       worker.current = null;
-      setAlerts([]);
+      setResult(null);
       setStatus("");
     };
     editor.on("update", clear);
@@ -29,9 +29,14 @@ export function ContinuityPanel({
     };
   }, [editor]);
   const review = () => {
-    if (worker.current) return;
+    if (worker.current) {
+      worker.current.terminate();
+      worker.current = null;
+      setStatus("");
+      return;
+    }
     setStatus("Analizando la sección…");
-    setAlerts([]);
+    setResult(null);
     const fail = () => {
       worker.current?.terminate();
       worker.current = null;
@@ -41,14 +46,14 @@ export function ContinuityPanel({
       const task = new Worker(new URL("./continuity.worker.ts", import.meta.url));
       worker.current = task;
       task.onerror = fail;
-      task.onmessage = (event: MessageEvent<ContinuityAlert[]>) => {
+      task.onmessage = (event: MessageEvent<ReturnType<typeof sectionReview>>) => {
         if (worker.current !== task) return;
         task.terminate();
         worker.current = null;
-        setAlerts(event.data);
+        setResult(event.data);
         setStatus(
-          event.data.length
-            ? "Posibles inconsistencias en esta sección"
+          event.data.total
+            ? `Posibles inconsistencias · ${event.data.alerts.length} de ${event.data.total}`
             : "Sin alertas de continuidad en esta sección.",
         );
       };
@@ -65,12 +70,40 @@ export function ContinuityPanel({
   return (
     <div className="my-2 text-sm">
       <button type="button" className="secondary-button" onClick={review}>
-        Revisar continuidad
+        {status.startsWith("Analizando") ? "Cancelar análisis" : "Revisar continuidad"}
       </button>
       <span role="status" className="ml-2">
         {status}
       </span>
-      {alerts.map((a) => (
+      {result && (
+        <>
+          {result.warnings.map((w) => (
+            <p key={w}>{w}</p>
+          ))}
+          {(["names", "dates", "repeats"] as const).map((k) =>
+            result[k].length ? (
+              <details key={k}>
+                <summary>
+                  {
+                    {
+                      names: "Posibles personajes y menciones",
+                      dates: "Referencias temporales en orden de lectura",
+                      repeats: "Párrafos repetidos",
+                    }[k]
+                  }{" "}
+                  · {result[k].length} visibles
+                </summary>
+                <ol>
+                  {result[k].map((line, i) => (
+                    <li key={i}>{line}</li>
+                  ))}
+                </ol>
+              </details>
+            ) : null,
+          )}
+        </>
+      )}
+      {result?.alerts.map((a) => (
         <details key={a.key} className="my-2">
           <summary>
             {a.characterName} · {a.title}

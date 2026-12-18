@@ -90,6 +90,7 @@ export function SectionImageControls({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [chapterOnly, setChapterOnly] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
 
   const selected = useEditorState({
@@ -353,6 +354,21 @@ export function SectionImageControls({
     setMessage("Imagen insertada desde la biblioteca.");
   };
 
+  const used = new Set<string>();
+  if (libraryOpen && chapterOnly)
+    editor?.state.doc.descendants((node) => {
+      if (node.type.name === "image") used.add(String(node.attrs.src));
+    });
+  const filtered = libraryOpen
+    ? assets
+        .filter((a) =>
+          [a.caption, a.originalFilename, a.publicId]
+            .join(" ")
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+        )
+        .filter((a) => !chapterOnly || used.has(a.url))
+    : [];
   return (
     <div
       hidden={!open && !uploading && !error}
@@ -439,41 +455,49 @@ export function SectionImageControls({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <label>
+            <input
+              type="checkbox"
+              checked={chapterOnly}
+              onChange={(e) => setChapterOnly(e.target.checked)}
+            />{" "}
+            Solo de esta sección · {filtered.length}
+          </label>
+          {assets.length > 0 && !filtered.length && <p>Sin coincidencias.</p>}
           {assets.length === 0 ? (
             <p className="text-sm text-ink/70">Todavía no hay imágenes en este libro.</p>
           ) : (
             <ul className="grid max-h-72 grid-cols-2 gap-3 overflow-auto sm:grid-cols-3">
-              {assets
-                .filter((a) =>
-                  [a.caption, a.originalFilename, a.publicId]
-                    .join(" ")
-                    .toLowerCase()
-                    .includes(search.trim().toLowerCase()),
-                )
-                .map((asset) => (
-                  <li key={asset.id}>
-                    <button
-                      type="button"
-                      className="block w-full rounded border border-ink/15 p-2 text-left hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                      onClick={() => insertFromLibrary(asset)}
-                    >
-                      {/* Cloudinary entrega la miniatura recortada al vuelo; la
+              {filtered.map((asset) => (
+                <li key={asset.id}>
+                  <button
+                    type="button"
+                    className="block w-full rounded border border-ink/15 p-2 text-left hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    onClick={() => insertFromLibrary(asset)}
+                  >
+                    {/* Cloudinary entrega la miniatura recortada al vuelo; la
                         URL original del documento no se toca para que la
                         exportación incruste la imagen completa. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={bookAssetThumbnailUrl(asset.url)}
-                        alt={asset.caption ?? asset.originalFilename ?? "Imagen del libro"}
-                        className="h-20 w-full rounded object-cover"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <span className="mt-1 block truncate text-xs text-ink/70">
-                        {asset.caption ?? asset.originalFilename ?? asset.format}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={bookAssetThumbnailUrl(asset.url)}
+                      alt={asset.caption ?? asset.originalFilename ?? "Imagen del libro"}
+                      className="h-20 w-full rounded object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span className="mt-1 block truncate text-xs text-ink/70">
+                      {asset.caption ?? asset.originalFilename ?? asset.format}
+                      {asset.width && asset.height ? (
+                        <small className="block">
+                          {asset.width} × {asset.height} px{" "}
+                          {asset.bytes ? Math.ceil(asset.bytes / 1024) + " KB" : ""}
+                        </small>
+                      ) : null}
+                    </span>
+                  </button>
+                </li>
+              ))}
             </ul>
           )}
         </div>
@@ -485,6 +509,7 @@ export function SectionImageControls({
 
           <IllustrationTools
             key={selected.pos + selected.src}
+            widthPercent={selected.widthPercent}
             src={selected.src}
             disabled={uploading}
             apply={(file) => void upload(file, "replace")}
