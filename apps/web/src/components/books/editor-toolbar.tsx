@@ -1,6 +1,7 @@
 "use client";
 
 import "./writing-tools.css";
+import { restoreBackup } from "@/lib/editor/restore";
 import { newTable, styles, growTable } from "../editor/book-elements";
 import { StudioIcon } from "./studio-icon";
 import type { Editor } from "@tiptap/core";
@@ -139,6 +140,7 @@ export function EditorToolbar({
 }: EditorToolbarProps) {
   const [rows, setRows] = useState(3);
   const [columns, setColumns] = useState(2);
+  const [restoreStatus, setRestoreStatus] = useState("");
   const toolbarId = useId();
   const [expanded, setExpanded] = useState(false);
   const estado = useEditorState({
@@ -575,6 +577,32 @@ export function EditorToolbar({
             >
               Descargar respaldo (.json)
             </ToolbarButton>
+            <label className="block p-2">
+              Restaurar respaldo
+              <input
+                className="block w-full text-xs"
+                type="file"
+                accept=".json,application/json"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  setRestoreStatus("Leyendo respaldo…");
+                  try {
+                    const restored = await restoreBackup(editor, file);
+                    setRestoreStatus(
+                      restored
+                        ? "Sección restaurada. Comprueba el guardado."
+                        : "Restauración cancelada.",
+                    );
+                  } catch {
+                    setRestoreStatus(
+                      "No se pudo validar el respaldo. Se conserva el texto actual.",
+                    );
+                  }
+                }}
+              />
+            </label>
             <p className="editor-toolbar__help">
               El nombre del capítulo se imprime solo, con el estilo de título de la maqueta: no hace
               falta escribirlo en el texto.
@@ -582,6 +610,14 @@ export function EditorToolbar({
           </div>
         </details>
       </div>
+      {restoreStatus && (
+        <p role="status" className="text-sm">
+          {restoreStatus}{" "}
+          <button type="button" onClick={() => setRestoreStatus("")}>
+            Cerrar
+          </button>
+        </p>
+      )}{" "}
     </div>
   );
 }

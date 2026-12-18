@@ -49,6 +49,8 @@ import { useManuscriptPosition } from "./use-manuscript-position";
 import { PartOpening } from "./part-opening";
 import { EditorToolbar } from "@/components/books/editor-toolbar";
 import type { EditorialFindingStatus } from "@escribiendo/book-schema";
+import { ContinuityPanel } from "./continuity-panel";
+import { syncBookWords } from "@/lib/editor/dictionary-actions";
 import type { ProofreadingIssue } from "@/lib/editor/local-proofreader";
 import { analyzeLocalSection } from "@/lib/editor/linguistic-rules";
 import { SectionImageControls } from "@/components/books/section-image-controls";
@@ -1140,9 +1142,55 @@ function MountedSectionEditor({
       setDictionaryNotice("Solo se recordará en esta pestaña.");
     }
   };
+  const [nameAlerts, setNameAlerts] = useState<string[]>([]);
+  const queue = useRef(Promise.resolve());
+  const pendingKey = dictionaryKey + ":pending";
+  const syncWords = (items?: string[]) => {
+    const before = readDictionary();
+    const changes = (from: string[], to: string[]) => to.filter((s) => !from.includes(s));
+    let add: string[] = [],
+      remove: string[] = [];
+    try {
+      const pending = JSON.parse(localStorage.getItem(pendingKey) ?? "null");
+      if (pending) {
+        add = pending.add;
+        remove = pending.remove;
+      } else if (!localStorage.getItem(dictionaryKey + ":migrated")) add = before;
+    } catch {
+      add = before;
+    }
+    if (items) {
+      add = [...new Set([...add, ...changes(before, items)])].filter((s) => items.includes(s));
+      remove = [...new Set([...remove, ...changes(items, before)])].filter(
+        (s) => !items.includes(s),
+      );
+      storeDictionary(items);
+    }
+    const request = JSON.stringify({ add, remove });
+    try {
+      localStorage.setItem(pendingKey, request);
+    } catch {
+      /* almacenamiento deshabilitado */
+    }
+    let names: string[] = [];
+    queue.current = queue.current.then(async () => {
+      try {
+        const result = await syncBookWords(bookId, add, remove);
+        names = result.names;
+        if (localStorage.getItem(pendingKey) === request) {
+          storeDictionary(result.dictionary);
+          localStorage.setItem(dictionaryKey + ":migrated", "1");
+          localStorage.removeItem(pendingKey);
+        }
+      } catch {
+        setDictionaryNotice("Diccionario local. Se intentará sincronizar en la próxima revisión.");
+      }
+    });
+    return queue.current.then(() => names);
+  };
   const remember = (issue: ProofreadingIssue) => {
     const items = Array.from(new Set([...readDictionary(), issue.original]));
-    storeDictionary(items);
+    void syncWords(items);
     const rest =
       proofreadingIssuesRef.current?.filter(
         (i) => i.rule !== "common-typo" || i.original !== issue.original,
@@ -1163,6 +1211,7 @@ function MountedSectionEditor({
     proofreadingIssuesRef.current = [];
 
     try {
+      const namesRequest = syncWords();
       const results = await analyzeLocalSection(
         linguisticEngineRef.current,
         {
@@ -1181,6 +1230,10 @@ function MountedSectionEditor({
         },
       );
 
+      const names = await Promise.race([
+        namesRequest,
+        new Promise<string[]>((resolve) => window.setTimeout(() => resolve([]), 1500)),
+      ]);
       if (
         requestId !== proofreadingRequestRef.current ||
         editor.isDestroyed ||
@@ -1191,7 +1244,16 @@ function MountedSectionEditor({
 
       const saved = readDictionary();
       setDictionary(saved);
-      const known = new Set(saved);
+      const known = new Set([...saved, ...names.flatMap((n) => n.split(/\s+/))]);
+      const tokens = new Set(documentAtStart.textContent.match(/\p{Lu}[\p{L}\p{M}]+/gu) ?? []);
+      const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const indexed = new Map(names.filter((n) => !n.includes(" ")).map((n) => [normalize(n), n]));
+      setNameAlerts(
+        [...tokens]
+          .filter((t) => !known.has(t) && indexed.has(normalize(t)))
+          .slice(0, 10)
+          .map((t) => t + " → " + indexed.get(normalize(t))),
+      );
       const issues = results
         .filter((i) => i.rule !== "common-typo" || !known.has(i.original))
         .slice(0, 100);
@@ -1406,10 +1468,19 @@ function MountedSectionEditor({
               Cerrar
             </button>
           </header>
+          {editor && <ContinuityPanel editor={editor} title={sectionTitle} sectionId={sectionId} />}
+          {nameAlerts.length > 0 && (
+            <details>
+              <summary>Variantes de nombres de personajes ({nameAlerts.length})</summary>
+              {nameAlerts.map((s) => (
+                <p key={s}>{s}</p>
+              ))}
+            </details>
+          )}
           {dictionaryNotice && <p role="status">{dictionaryNotice}</p>}
           {dictionary.length > 0 && (
             <details>
-              <summary>Diccionario de este libro en este equipo ({dictionary.length})</summary>
+              <summary>Diccionario de este libro ({dictionary.length})</summary>
               {dictionary.map((term) => (
                 <button
                   key={term}
@@ -1417,7 +1488,7 @@ function MountedSectionEditor({
                   className="btn btn-ghost btn-sm"
                   aria-label={"Quitar " + term}
                   onClick={() => {
-                    storeDictionary(dictionary.filter((t) => t !== term));
+                    void syncWords(dictionary.filter((t) => t !== term));
                     setProofreadingStale(true);
                   }}
                 >

@@ -226,6 +226,41 @@ export function proofreadText(
 
   if (isEnabled("common-typo")) {
     for (const m of text.matchAll(
+      /(?<![\p{L}\p{M}])(?:los|las|ellos|ellas|nosotros|nosotras)\s+(?:estaba|tenía|eran|estaban|tenían)(?![\p{L}\p{M}])/giu,
+    )) {
+      const [subject, verb] = m[0].toLowerCase().split(/\s+/);
+      if (!subject || !verb || subject === "las" || subject === "los") continue;
+      const plural = subject.startsWith("nosotr")
+        ? {
+            estaba: "estábamos",
+            tenía: "teníamos",
+            eran: "éramos",
+            estaban: "estábamos",
+            tenían: "teníamos",
+          }
+        : { estaba: "estaban", tenía: "tenían" };
+      const replacement = (plural as Record<string, string>)[verb];
+      if (replacement)
+        add(
+          m,
+          "common-typo",
+          m[0].slice(0, -verb.length) + replacement,
+          "Revisa la concordancia entre el pronombre y el verbo.",
+        );
+    }
+    for (const m of text.matchAll(
+      /(?<!\p{L})(?:hace|desde hace)\s+\d+\s+(?:año|día|semana|mes)(?!\p{L})/giu,
+    )) {
+      if (Number(m[0].match(/\d+/)?.[0]) > 1)
+        add(
+          m,
+          "common-typo",
+          m[0] + (/mes$/iu.test(m[0]) ? "es" : "s"),
+          "Revisa el plural de la duración.",
+        );
+    }
+
+    for (const m of text.matchAll(
       /(?<!\p{L})(hubieron|habían|habrán|habrían)(?=\s+(?:muchas?|muchos?|varias|varios|dos|tres|cuatro|cinco)\b)/giu,
     )) {
       const singular: Record<string, string> = {
