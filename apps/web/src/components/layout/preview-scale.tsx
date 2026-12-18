@@ -5,7 +5,6 @@ import { previewGroup } from "@/lib/layout/studio";
 
 export function PreviewScale({
   widthMm,
-  heightMm,
   bleedMm = 0,
   children,
   first,
@@ -14,7 +13,6 @@ export function PreviewScale({
   thumbnails,
 }: {
   widthMm: number;
-  heightMm?: number;
   bleedMm?: number;
   children: ReactNode;
   first: boolean;
@@ -32,14 +30,6 @@ export function PreviewScale({
   const [spread, setSpread] = useState(false);
   const [focus, setFocus] = useState(false);
   const [showThumbs, setThumbs] = useState(false);
-  const [maxHeight, setMaxHeight] = useState(Infinity);
-  useEffect(() => {
-    const resize = () =>
-      setMaxHeight(window.innerWidth >= 1024 ? window.innerHeight * 0.78 : Infinity);
-    resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const el = host.current;
@@ -74,13 +64,7 @@ export function PreviewScale({
   const bleed = guides ? (bleedMm * 96) / 25.4 : 0;
   const gap = Math.max(16, bleed * 2 + 4);
   const total = (spread ? 2 * sheet + gap : sheet) + 2 * bleed;
-  const ratio = width
-    ? Math.min(
-        1,
-        width / total,
-        heightMm && !focus ? maxHeight / ((heightMm * 96) / 25.4 + 2 * bleed) : 1,
-      )
-    : 1;
+  const ratio = width ? Math.min(1, width / total) : 1;
   const scale = zoom ?? ratio;
   const wheel = useEffectEvent((event: WheelEvent) => {
     if (!(event.ctrlKey || event.metaKey) || !event.deltaY) return;

@@ -37,9 +37,7 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
   if (!preview) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <div className="lg:flex lg:items-center lg:gap-2 lg:[&>nav]:min-w-0 lg:[&>nav]:flex-1">
-          <BookFlowNav userId={session.user.id} bookId={book.id} current="preview" />
-        </div>
+        <BookFlowNav userId={session.user.id} bookId={book.id} current="preview" />
         <h1 className="font-serif text-3xl text-ink">Todavía no hay maqueta</h1>
         <p className="text-sm leading-relaxed text-ink-soft">
           Para ver la vista previa paginada hace falta elegir una plantilla en la maquetación. La
@@ -118,125 +116,126 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
 
       <BookFlowNav userId={session.user.id} bookId={book.id} current="preview" />
 
-      <div className="panel flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2 text-sm">
-        <p className="text-xs text-ink-soft lg:max-w-xs">
-          {pageCount} {pageCount === 1 ? "página" : "páginas"}
-          {template
-            ? ` con la plantilla «${template.name}»`
-            : ` con el perfil «${profile.name}»`} · {profile.pageWidthMm} × {profile.pageHeightMm}{" "}
-          mm ·{" "}
-          {preview.realMetrics
-            ? "métricas reales de la fuente"
-            : "Vista aproximada. Fuentes del PDF no disponibles."}
-        </p>
-        <section aria-label="diagnóstico de composición">
-          <DiagnosticsPanel diagnostics={diagnostics} />
-        </section>
-
-        {preview.outline.length > 0 ? (
-          <section aria-label="índice">
-            <details>
-              <summary className="cursor-pointer font-semibold text-sm">
-                Índice · {preview.outline.length} secciones
-              </summary>
-              <ol className="mt-5 space-y-2 text-sm text-ink-soft">
-                {preview.outline.map((item) => (
-                  <li key={`${item.pageIndex}-${item.title}`} className="flex gap-4">
-                    <span className="w-10 shrink-0 text-right font-mono text-xs text-ink-muted">
-                      {item.pageIndex + 1}
-                    </span>
-                    <Link
-                      prefetch={false}
-                      className="underline"
-                      href={`${previewGroup(item.pageIndex + 1) === current ? "" : "?grupo=" + previewGroup(item.pageIndex + 1)}#hoja-${item.pageIndex + 1}`}
-                    >
-                      {item.title}
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            </details>
-          </section>
-        ) : null}
-
-        <details>
-          <summary className="cursor-pointer">Detalles</summary>
-          <p>
-            {formatNumber(preview.wordCount)} palabras · {preview.sectionCount} secciones
-            {preview.cover ? " · Portada incluida" : ""}
+      <div className="grid gap-3 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
+        <div className="panel flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2 text-sm lg:flex-col lg:items-stretch lg:gap-4 lg:break-words">
+          <p className="text-xs text-ink-soft lg:max-w-xs">
+            {pageCount} {pageCount === 1 ? "página" : "páginas"}
+            {template
+              ? ` con la plantilla «${template.name}»`
+              : ` con el perfil «${profile.name}»`}{" "}
+            · {profile.pageWidthMm} × {profile.pageHeightMm} mm ·{" "}
+            {preview.realMetrics
+              ? "métricas reales de la fuente"
+              : "Vista aproximada. Fuentes del PDF no disponibles."}
           </p>
-          <Link className="underline" href={`/books/${book.id}/edicion`}>
-            Inicial capitular {preview.dropCaps ? "activada" : "desactivada"}
-          </Link>
-        </details>
-        <div className="ml-auto">{controls}</div>
-      </div>
-      <div className={template?.config.serifFace === "garamond" ? "preview-garamond" : undefined}>
-        <PreviewScale
-          heightMm={profile.pageHeightMm}
-          bleedMm={profile.bleedMm}
-          start={start}
-          count={pageCount}
-          thumbnails={
-            <>
-              {preview.cover && start === 0 && (
-                <a className="shrink-0 p-2 text-xs underline" href="#hoja-1">
-                  Portada
-                </a>
-              )}
-              {pages.map((page) => {
-                const n = page.index + offset;
-                const frame = page.frame ?? profile;
-                const left =
-                  profile.mirrorMargins && page.side === "verso"
-                    ? frame.marginOuterMm
-                    : frame.marginInnerMm + frame.gutterMm;
-                return (
-                  <a
-                    key={n}
-                    aria-label={"Página " + n}
-                    className="shrink-0 text-center text-xs"
-                    href={"#hoja-" + n}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      className="w-14 mx-auto bg-white border border-line hover:border-accent"
-                      viewBox={`0 0 ${frame.pageWidthMm} ${frame.pageHeightMm}`}
-                    >
-                      <path
-                        stroke="#47585a"
-                        strokeWidth="1.4"
-                        d={page.drawnLines
-                          .map(
-                            (line) => `M${left + line.leftMm} ${line.baselineMm}h${line.widthMm}`,
-                          )
-                          .join(" ")}
-                      />
-                      {page.blocks.some((b) => b.image) && (
-                        <rect x="28%" y="25%" width="44%" height="28%" fill="#8ba5a1" />
-                      )}
-                    </svg>
-                    {n}
+          <section aria-label="diagnóstico de composición">
+            <DiagnosticsPanel diagnostics={diagnostics} />
+          </section>
+
+          {preview.outline.length > 0 ? (
+            <section aria-label="índice">
+              <details>
+                <summary className="cursor-pointer font-semibold text-sm">
+                  Índice · {preview.outline.length} secciones
+                </summary>
+                <ol className="mt-5 space-y-2 text-sm text-ink-soft">
+                  {preview.outline.map((item) => (
+                    <li key={`${item.pageIndex}-${item.title}`} className="flex gap-4">
+                      <span className="w-10 shrink-0 text-right font-mono text-xs text-ink-muted">
+                        {item.pageIndex + 1}
+                      </span>
+                      <Link
+                        prefetch={false}
+                        className="underline"
+                        href={`${previewGroup(item.pageIndex + 1) === current ? "" : "?grupo=" + previewGroup(item.pageIndex + 1)}#hoja-${item.pageIndex + 1}`}
+                      >
+                        {item.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            </section>
+          ) : null}
+
+          <details>
+            <summary className="cursor-pointer">Detalles</summary>
+            <p>
+              {formatNumber(preview.wordCount)} palabras · {preview.sectionCount} secciones
+              {preview.cover ? " · Portada incluida" : ""}
+            </p>
+            <Link className="underline" href={`/books/${book.id}/edicion`}>
+              Inicial capitular {preview.dropCaps ? "activada" : "desactivada"}
+            </Link>
+          </details>
+          <div className="ml-auto lg:ml-0">{controls}</div>
+        </div>
+        <div className={template?.config.serifFace === "garamond" ? "preview-garamond" : undefined}>
+          <PreviewScale
+            bleedMm={profile.bleedMm}
+            start={start}
+            count={pageCount}
+            thumbnails={
+              <>
+                {preview.cover && start === 0 && (
+                  <a className="shrink-0 p-2 text-xs underline" href="#hoja-1">
+                    Portada
                   </a>
-                );
-              })}
-            </>
-          }
-          first={start === 0}
-          widthMm={pages.reduce(
-            (max, p) => Math.max(max, p.frame?.pageWidthMm ?? 0),
-            profile.pageWidthMm,
-          )}
-        >
-          <PaginatedPreview
-            pages={pages}
-            coverOffset={offset}
-            profile={profile}
-            typography={preview.typography}
-            serifStrokeEm={template?.config.serifStrokeEm}
-            cover={start === 0 ? preview.cover : null}
-          />
-        </PreviewScale>
+                )}
+                {pages.map((page) => {
+                  const n = page.index + offset;
+                  const frame = page.frame ?? profile;
+                  const left =
+                    profile.mirrorMargins && page.side === "verso"
+                      ? frame.marginOuterMm
+                      : frame.marginInnerMm + frame.gutterMm;
+                  return (
+                    <a
+                      key={n}
+                      aria-label={"Página " + n}
+                      className="shrink-0 text-center text-xs"
+                      href={"#hoja-" + n}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        className="w-14 mx-auto bg-white border border-line hover:border-accent"
+                        viewBox={`0 0 ${frame.pageWidthMm} ${frame.pageHeightMm}`}
+                      >
+                        <path
+                          stroke="#47585a"
+                          strokeWidth="1.4"
+                          d={page.drawnLines
+                            .map(
+                              (line) => `M${left + line.leftMm} ${line.baselineMm}h${line.widthMm}`,
+                            )
+                            .join(" ")}
+                        />
+                        {page.blocks.some((b) => b.image) && (
+                          <rect x="28%" y="25%" width="44%" height="28%" fill="#8ba5a1" />
+                        )}
+                      </svg>
+                      {n}
+                    </a>
+                  );
+                })}
+              </>
+            }
+            first={start === 0}
+            widthMm={pages.reduce(
+              (max, p) => Math.max(max, p.frame?.pageWidthMm ?? 0),
+              profile.pageWidthMm,
+            )}
+          >
+            <PaginatedPreview
+              pages={pages}
+              coverOffset={offset}
+              profile={profile}
+              typography={preview.typography}
+              serifStrokeEm={template?.config.serifStrokeEm}
+              cover={start === 0 ? preview.cover : null}
+            />
+          </PreviewScale>
+        </div>
       </div>
       {controls}
     </div>
