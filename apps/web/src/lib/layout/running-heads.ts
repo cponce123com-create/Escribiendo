@@ -137,7 +137,7 @@ export function resolvePageDecorations(
       ...(template?.sceneMark && page.blocks.some((b) => b.sceneBreak)
         ? {
             blocks: page.blocks.map((b) =>
-              b.sceneBreak ? { ...b, sceneMark: template.sceneMark } : b,
+              b.sceneBreak && !b.sceneMark ? { ...b, sceneMark: template.sceneMark } : b,
             ),
           }
         : {}),

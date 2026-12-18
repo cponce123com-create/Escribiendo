@@ -53,6 +53,7 @@ export interface LayoutBlock {
   ornament?: "none" | "diamond" | "star" | "leaves";
   /** Separador del manuscrito, independiente de las reglas de los créditos. */
   sceneBreak?: boolean;
+  sceneMark?: string;
   styleOverride?: Partial<
     Pick<
       TypographyStyle,
@@ -758,6 +759,7 @@ export function* paginateSteps(
       placeBlock(
         {
           ...(block.sceneBreak ? { sceneBreak: true } : {}),
+          ...(block.sceneMark ? { sceneMark: block.sceneMark } : {}),
           id: block.id,
           kind: block.kind,
           style,

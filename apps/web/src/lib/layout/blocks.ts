@@ -1,6 +1,6 @@
 import { coverStyle, coverSize } from "@/lib/editorial/cover-design";
 import { letteringInset, halfTitleNodes } from "../editorial/title-page";
-import { chapterHeading, type ChapterStyle } from "./studio";
+import { sceneSchema, chapterHeading, type ChapterStyle } from "./studio";
 import {
   CHAPTER_LIKE_SECTION_TYPES,
   parseTiptapDocument,
@@ -291,11 +291,13 @@ export function sectionToBlocks(
   };
 
   /** Reglas y separadores: no tienen texto, pero sí ocupan su línea. */
-  const pushRule = (): void => {
+  const pushRule = (value: unknown): void => {
+    const sceneMark = sceneSchema.safeParse(value).data;
     blocks.push({
       id: `${section.id}-${index}`,
       kind: "rule",
       sceneBreak: true,
+      ...(sceneMark ? { sceneMark } : {}),
       text: "",
       runs: [],
       ...registration(),
@@ -420,7 +422,7 @@ export function sectionToBlocks(
         break;
       case "horizontalRule":
       case "sceneBreak":
-        pushRule();
+        pushRule(node.attrs?.sceneMark);
         break;
 
       case "image":

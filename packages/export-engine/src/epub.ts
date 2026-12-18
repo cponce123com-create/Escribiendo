@@ -311,7 +311,11 @@ function chapterXhtml(
     }
 
     if (block.kind === "rule") {
-      body.push('<hr class="scene"/>');
+      body.push(
+        block.text
+          ? `<div role="separator" style="text-align:center;white-space:pre;margin:1.2em 0">${escapeXml(block.text)}</div>`
+          : '<hr class="scene"/>',
+      );
       continue;
     }
 

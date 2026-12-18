@@ -1,4 +1,5 @@
 import "server-only";
+import { sceneSchema } from "../layout/studio";
 import { AppError } from "@/lib/errors";
 import { halfTitleNodes } from "../editorial/title-page";
 import { coverStyle } from "../editorial/cover-design";
@@ -683,7 +684,10 @@ export function sectionToBlocks(
       case "sceneBreak":
         // Un separador de escena no es un salto de página: es una marca
         // tipográfica dentro del capítulo.
-        blocks.push({ kind: "rule", text: "" });
+        blocks.push({
+          kind: "rule",
+          text: sceneSchema.safeParse(node.attrs?.sceneMark).data ?? "",
+        });
         break;
 
       case "image": {
