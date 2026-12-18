@@ -118,7 +118,7 @@ function NoteCard({
   if (editing) return <NoteEditor note={note} onClose={() => setEditing(false)} />;
 
   return (
-    <li className="panel p-5">
+    <li id={`note-${note.id}`} className="panel note-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-serif text-lg text-ink">
@@ -175,7 +175,7 @@ function NoteEditor({ note, onClose }: { note: NoteSummary; onClose: () => void 
   };
 
   return (
-    <li className="panel p-5">
+    <li id={`note-${note.id}`} className="panel note-card p-5">
       <form
         className="space-y-4"
         aria-label={`Editar la nota «${note.title}»`}

@@ -36,9 +36,16 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
   const view =
     params.view === "guides" ? "guides" : params.view === "ideas" ? "ideas" : "structure";
   const choosingBook = !selectedBook && view !== "ideas";
-  const search = params.q?.trim() ?? "";
+  const search = view === "guides" ? "" : (params.q?.trim() ?? "");
   const items =
-    view === "ideas" ? await guardStorySchema(() => listPlanItems(session, { search })) : [];
+    view === "ideas"
+      ? await guardStorySchema(() =>
+          listPlanItems(session, {
+            search,
+            ...(selectedBook ? { bookId: selectedBook.id } : {}),
+          }),
+        )
+      : [];
   let modularData = null;
   let writingData = null;
   let writingError = "";
@@ -57,7 +64,9 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
     }
   }
   const canManage = canPerform(session.workspace.role, "story:manage");
-  const isFiltered = Boolean(selectedBook || search);
+  const isFiltered = Boolean((view === "ideas" && selectedBook) || search);
+  const clearHref =
+    view === "ideas" ? "/planning?view=ideas" : `/planning?book=${selectedBook?.id}`;
 
   return (
     <div
@@ -154,26 +163,28 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
                 </select>
               </div>
 
-              <div>
-                <label className="field-label" htmlFor="plan-q">
-                  Buscar
-                </label>
-                <input
-                  id="plan-q"
-                  name="q"
-                  type="search"
-                  className="field-input"
-                  placeholder="Título o resumen"
-                  defaultValue={search}
-                />
-              </div>
+              {view !== "guides" && (
+                <div>
+                  <label className="field-label" htmlFor="plan-q">
+                    Buscar
+                  </label>
+                  <input
+                    id="plan-q"
+                    name="q"
+                    type="search"
+                    className="field-input"
+                    placeholder="Título o resumen"
+                    defaultValue={search}
+                  />
+                </div>
+              )}
 
               <div className="studio-filter-actions">
                 <button type="submit" name="view" value={view} className="btn btn-secondary">
                   Filtrar
                 </button>
                 {isFiltered ? (
-                  <Link className="btn btn-ghost" href="/planning">
+                  <Link className="btn btn-ghost" href={clearHref}>
                     Limpiar
                   </Link>
                 ) : null}
@@ -208,7 +219,7 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
       </nav>
       {modularData ? (
         <ModularPlanningBoard
-          key={modularData.book.id}
+          key={`${modularData.book.id}:${search}`}
           data={modularData}
           canManage={canManage}
           initialSearch={search}
@@ -231,6 +242,7 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
 
       {view === "ideas" ? (
         <PlanningBoard
+          key={selectedBook?.id ?? "all"}
           books={books}
           items={items}
           canManage={canManage}

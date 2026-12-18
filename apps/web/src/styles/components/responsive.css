@@ -49,9 +49,6 @@
   }
 }
 @media (max-width: 47.99rem) {
-  .standard-search-slot {
-    display: none;
-  }
   .frontend-studio #contenido {
     padding: 1rem;
   }

@@ -7,8 +7,7 @@
 /* Estudio editorial: proporciones y acabados de la referencia visual aprobada. */
 .studio-rail,
 .studio-brand,
-.studio-search-slot,
-.studio-notification-slot {
+.studio-search-slot {
   display: none;
 }
 .editorial-studio {
@@ -182,34 +181,6 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 13px;
-}
-.editorial-studio .studio-notification-slot {
-  display: block;
-}
-.studio-notifications {
-  position: relative;
-}
-.studio-notifications summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 10px;
-}
-.studio-notifications > div {
-  position: absolute;
-  width: 270px;
-  right: 0;
-  top: 45px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-raised);
-  box-shadow: 0 8px 30px #0002;
-  font-size: 13px;
-}
-.studio-notifications p {
-  margin-top: 8px;
-  color: var(--ink-soft);
-  line-height: 1.5;
 }
 .editorial-studio .app-topbar a[aria-label="Abrir mi cuenta"] {
   border: 0;
@@ -1335,9 +1306,6 @@
     max-width: none;
   }
   .editorial-studio .studio-topbar-inner > div.lg\:hidden {
-    display: none;
-  }
-  .editorial-studio .studio-notification-slot {
     display: none;
   }
   .editorial-studio .app-topbar a[aria-label="Abrir mi cuenta"] {

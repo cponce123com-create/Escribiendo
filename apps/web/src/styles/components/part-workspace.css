@@ -9,9 +9,6 @@
   display: none;
 }
 @media (min-width: 768px) {
-  .editorial-studio:has(.studio-workspace--parts) .standard-search-slot {
-    display: block;
-  }
   .editorial-studio .studio-workspace--parts {
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;

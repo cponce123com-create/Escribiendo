@@ -50,7 +50,11 @@ export default async function NotesPage() {
                     {note.title}
                   </h2>
                 </div>
-                <Link className="btn btn-ghost btn-sm" href={`/books/${note.bookId}/notes`}>
+                <Link
+                  className="btn btn-ghost btn-sm"
+                  href={`/books/${note.bookId}/notes#note-${note.id}`}
+                  aria-label={`Abrir nota: ${note.title}`}
+                >
                   Abrir
                 </Link>
               </div>

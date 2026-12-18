@@ -63,9 +63,6 @@
 .app-topbar .studio-topbar-inner {
   min-width: 0;
 }
-.standard-search-slot {
-  min-width: 0;
-}
 @media (max-width: 47.99rem) {
   .frontend-studio .studio-topbar-inner {
     gap: 0.5rem;
