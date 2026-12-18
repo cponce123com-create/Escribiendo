@@ -20,12 +20,12 @@ test("escritorio y recuperación", async ({ page: p, context }) => {
   await p.getByRole("tab", { name: "Notas" }).click();
   await expect(p.locator(".studio-inspector")).toHaveAttribute("data-collapsed", "false");
   await p.getByLabel("Ocultar panel editorial").click();
-  await p.locator(".desk-menu summary").click();
+  await p.locator(".desk-menu > summary").click();
   await p.getByLabel("Papel").selectOption("Marfil");
   await p.getByLabel("Letra").selectOption("Garamond");
   await p.getByLabel("Resaltar párrafo").check();
   await p.getByLabel("Máquina de escribir").check();
-  await p.locator(".desk-menu summary").click();
+  await p.locator(".desk-menu > summary").click();
   await p.reload();
   await expect(edit).toBeEditable();
   await expect(p.locator(".manuscript-editor")).toHaveAttribute("data-paper", "Marfil");
