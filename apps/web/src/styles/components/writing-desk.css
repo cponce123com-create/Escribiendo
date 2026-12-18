@@ -336,3 +336,8 @@
     flex-shrink: 0;
   }
 }
+@media (max-width: 380px) {
+  .grid:has(> * > #lectura) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
