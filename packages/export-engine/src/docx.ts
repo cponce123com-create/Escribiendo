@@ -469,6 +469,32 @@ export function buildDocx(
 
     let dropCapApplied = false;
     for (const block of chapter.blocks) {
+      if (block.tableRows) {
+        body.push(
+          "<w:tbl><w:tblPr><w:tblBorders>" +
+            ["top", "left", "bottom", "right", "insideH", "insideV"]
+              .map((side) => "<w:" + side + ' w:val="single" w:sz="4"/>')
+              .join("") +
+            "</w:tblBorders></w:tblPr>" +
+            block.tableRows
+              .map(
+                (row) =>
+                  "<w:tr>" +
+                  row
+                    .map(
+                      (value) =>
+                        '<w:tc><w:p><w:r><w:t xml:space="preserve">' +
+                        escapeXml(value) +
+                        "</w:t></w:r></w:p></w:tc>",
+                    )
+                    .join("") +
+                  "</w:tr>",
+              )
+              .join("") +
+            "</w:tbl>",
+        );
+        continue;
+      }
       if (block.kind === "pageBreak") {
         body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
         continue;

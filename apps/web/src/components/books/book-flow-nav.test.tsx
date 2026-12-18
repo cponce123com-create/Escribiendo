@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { BookFlowNav } from "./book-flow-nav";
+
+vi.mock("@/lib/books/resume", () => ({ resumeBook: vi.fn() }));
 
 const stages = ["draft", "edit", "layout", "preview", "export"] as const;
 it.each(stages)("mantiene el recorrido y marca solo la etapa %s", (current) => {

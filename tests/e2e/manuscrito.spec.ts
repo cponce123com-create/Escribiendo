@@ -109,8 +109,8 @@ test.describe("Resiliencia del manuscrito", () => {
   }) => {
     await abrirSeccion(page, SECTION_TITLE);
 
-    const deshacer = page.getByRole("button", { name: "Deshacer" });
-    const rehacer = page.getByRole("button", { name: "Rehacer" });
+    const deshacer = page.getByRole("button", { name: "Deshacer", exact: true });
+    const rehacer = page.getByRole("button", { name: "Rehacer", exact: true });
 
     await expect(deshacer).toBeDisabled();
     await expect(rehacer).toBeDisabled();

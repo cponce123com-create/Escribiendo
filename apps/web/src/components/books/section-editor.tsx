@@ -6,7 +6,8 @@ import { FOOTNOTE_EDIT_EVENT, parseFootnoteEdit } from "@/lib/editor/footnote-ed
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { Extension } from "@tiptap/core";
+import { tableNodes } from "../editor/book-elements";
+import { Extension, type Editor as StudioEditor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
@@ -71,6 +72,19 @@ import { StudioIcon } from "./studio-icon";
 import { readingMinutes, textMatches } from "@/lib/books/studio";
 import type { BookAssetSummary } from "@/lib/books/assets";
 
+const counts = new WeakMap<object, { words: number; characters: number }>();
+function localCounts(current: StudioEditor) {
+  const doc = current.state.doc;
+  let value = counts.get(doc);
+  if (!value) {
+    value = {
+      words: countWordsInDocument(current.getJSON() as TiptapDocument),
+      characters: current.getText().length,
+    };
+    counts.set(doc, value);
+  }
+  return value;
+}
 interface SectionEditorProps {
   sectionId: string;
   sectionTitle: string;
@@ -322,6 +336,12 @@ function MountedSectionEditor({
             {
               types: ["paragraph"],
               attributes: {
+                breakBefore: {
+                  default: false,
+                  keepOnSplit: false,
+                  parseHTML: (el) => el.hasAttribute("data-print-break"),
+                  renderHTML: (a) => (a.breakBefore ? { "data-print-break": "true" } : {}),
+                },
                 bookAlign: {
                   default: null,
                   parseHTML: (el) => el.getAttribute("data-book-align"),
@@ -352,6 +372,7 @@ function MountedSectionEditor({
           ];
         },
       }),
+      ...tableNodes,
       SpanishTypography,
       EditorialImage,
       EditorialCrossReference,
@@ -465,8 +486,7 @@ function MountedSectionEditor({
       current
         ? {
             imageSelected: current.isActive("image"),
-            words: countWordsInDocument(current.getJSON() as TiptapDocument),
-            characters: current.getText().length,
+            ...localCounts(current),
           }
         : null,
   });
@@ -990,8 +1010,15 @@ function MountedSectionEditor({
       flushPendingRef.current();
       runPendingScan();
     };
+    const onExit = () => {
+      if (document.visibilityState !== "hidden") flushPendingRef.current();
+    };
+    window.addEventListener("pagehide", onExit);
     document.addEventListener("visibilitychange", onHidden);
-    return () => document.removeEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", onExit);
+      document.removeEventListener("visibilitychange", onHidden);
+    };
   }, [runPendingScan]);
 
   // Limpieza de los temporizadores al desmontar.
@@ -1066,6 +1093,8 @@ function MountedSectionEditor({
     }
 
     const warn = (event: BeforeUnloadEvent) => {
+      flushPendingRef.current();
+      event.returnValue = true;
       event.preventDefault();
     };
 
@@ -1091,6 +1120,36 @@ function MountedSectionEditor({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [sincronizar]);
 
+  const dictionaryKey = "escribiendo:dictionary:" + userId + ":" + bookId;
+  const [dictionary, setDictionary] = useState<string[]>([]);
+  const [dictionaryNotice, setDictionaryNotice] = useState("");
+  const readDictionary = () => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(dictionaryKey) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((s): s is string => typeof s === "string") : [];
+    } catch {
+      return dictionary;
+    }
+  };
+  const storeDictionary = (items: string[]) => {
+    setDictionary(items);
+    try {
+      localStorage.setItem(dictionaryKey, JSON.stringify(items));
+      setDictionaryNotice("");
+    } catch {
+      setDictionaryNotice("Solo se recordará en esta pestaña.");
+    }
+  };
+  const remember = (issue: ProofreadingIssue) => {
+    const items = Array.from(new Set([...readDictionary(), issue.original]));
+    storeDictionary(items);
+    const rest =
+      proofreadingIssuesRef.current?.filter(
+        (i) => i.rule !== "common-typo" || i.original !== issue.original,
+      ) ?? [];
+    proofreadingIssuesRef.current = rest;
+    setProofreadingIssues(rest);
+  };
   const currentWords = liveStats?.words ?? wordCount;
 
   const revisarTextoLocal = async (): Promise<void> => {
@@ -1104,7 +1163,7 @@ function MountedSectionEditor({
     proofreadingIssuesRef.current = [];
 
     try {
-      const issues = await analyzeLocalSection(
+      const results = await analyzeLocalSection(
         linguisticEngineRef.current,
         {
           bookId,
@@ -1130,6 +1189,12 @@ function MountedSectionEditor({
         return;
       }
 
+      const saved = readDictionary();
+      setDictionary(saved);
+      const known = new Set(saved);
+      const issues = results
+        .filter((i) => i.rule !== "common-typo" || !known.has(i.original))
+        .slice(0, 100);
       proofreadingIssuesRef.current = issues;
       setProofreadingIssues(issues);
       setProofreadingStale(false);
@@ -1330,11 +1395,7 @@ function MountedSectionEditor({
           <header className="local-proofreader__header">
             <div>
               <h2 id="local-proofreader-heading">Corrector local</h2>
-              <p>
-                Revisa reglas frecuentes en español (hasta 100 propuestas). El análisis ocurre en
-                esta página y no envía texto a servicios externos. Las propuestas no cambian el
-                manuscrito hasta que las aceptes.
-              </p>
+              <p>Revisión en español · Tú decides qué aplicar.</p>
             </div>
             <button
               type="button"
@@ -1345,6 +1406,26 @@ function MountedSectionEditor({
               Cerrar
             </button>
           </header>
+          {dictionaryNotice && <p role="status">{dictionaryNotice}</p>}
+          {dictionary.length > 0 && (
+            <details>
+              <summary>Diccionario de este libro en este equipo ({dictionary.length})</summary>
+              {dictionary.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  aria-label={"Quitar " + term}
+                  onClick={() => {
+                    storeDictionary(dictionary.filter((t) => t !== term));
+                    setProofreadingStale(true);
+                  }}
+                >
+                  {term} ×
+                </button>
+              ))}
+            </details>
+          )}
           {proofreadingStale ? (
             <div className="local-proofreader__notice" role="status">
               El texto cambió después de la revisión. Vuelve a revisar antes de aplicar propuestas.
@@ -1387,6 +1468,31 @@ function MountedSectionEditor({
                     </div>
                     <p>{issue.explanation}</p>
                     <div className="local-proofreader__actions">
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        type="button"
+                        disabled={proofreadingStale}
+                        onClick={() =>
+                          editor
+                            ?.chain()
+                            .focus()
+                            .setTextSelection({ from: issue.from, to: issue.to })
+                            .scrollIntoView()
+                            .run()
+                        }
+                      >
+                        Ver en texto
+                      </button>
+                      {issue.rule === "common-typo" && /^[\p{L}\p{M}]+$/u.test(issue.original) && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={proofreadingStale}
+                          onClick={() => remember(issue)}
+                        >
+                          Recordar palabra
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"

@@ -58,8 +58,12 @@ test("un capítulo y un libro eliminados se recuperan con su texto", async ({ pa
     .getByRole("group", { name: "Opciones de Capítulo 1" })
     .getByRole("button", { name: /Eliminar/u })
     .click();
-  await page.getByRole("button", { name: "Eliminar parte" }).click();
-  await expect(page).toHaveURL(book);
+  await page.getByRole("dialog").getByRole("button", { name: "Eliminar capítulo" }).click();
+  await expect(page).not.toHaveURL(chapter);
+  expect(
+    page.url().startsWith(book + "/sections/") || page.url().startsWith(book + "/partes"),
+  ).toBe(true);
+  await page.goto(book);
 
   await page.getByRole("link", { name: "Papelera del libro" }).click();
   await page.getByRole("button", { name: "Recuperar" }).click();

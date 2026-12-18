@@ -36,6 +36,7 @@ export interface ExportInlineRun {
 }
 
 export interface ExportBlock {
+  tableRows?: string[][];
   id?: string;
   alignment?: "left" | "center" | "right" | "justify";
   bookIndent?: number;
@@ -276,6 +277,34 @@ function chapterXhtml(
 
   let dropCapApplied = false;
   for (const block of chapter.blocks) {
+    if (block.tableRows) {
+      body.push(
+        "<table><tbody>" +
+          block.tableRows
+            .map((row, i) => {
+              const tag = i ? "td" : "th";
+              return (
+                "<tr>" +
+                row
+                  .map(
+                    (value) =>
+                      "<" +
+                      tag +
+                      ' style="border:1px solid;padding:.3em">' +
+                      escapeXml(value) +
+                      "</" +
+                      tag +
+                      ">",
+                  )
+                  .join("") +
+                "</tr>"
+              );
+            })
+            .join("") +
+          "</tbody></table>",
+      );
+      continue;
+    }
     if (block.kind === "pageBreak") {
       body.push('<div class="pagebreak"></div>');
       continue;

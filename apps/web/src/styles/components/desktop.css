@@ -413,3 +413,13 @@
     width: 102px;
   }
 }
+
+@media (min-width: 1024px) {
+  .editorial-studio .editor-toolbar-wrap.writing-tools {
+    padding-block: 4px;
+    margin-bottom: 4px;
+  }
+  .editorial-studio .writing-tools .editor-toolbar {
+    row-gap: 3px;
+  }
+}

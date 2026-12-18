@@ -1,6 +1,7 @@
 "use client";
 
 import "./writing-tools.css";
+import { newTable, styles, growTable } from "../editor/book-elements";
 import { StudioIcon } from "./studio-icon";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
@@ -20,6 +21,8 @@ interface EditorToolbarProps {
 }
 
 interface EditorToolbarState {
+  inTable: boolean;
+  page: boolean;
   align: string;
   indent: string;
   bold: boolean;
@@ -36,6 +39,8 @@ interface EditorToolbarState {
 }
 
 const ESTADO_VACIO: EditorToolbarState = {
+  inTable: false,
+  page: false,
   align: "",
   indent: "",
   bold: false,
@@ -132,6 +137,8 @@ export function EditorToolbar({
   onLibrary,
   onProofread,
 }: EditorToolbarProps) {
+  const [rows, setRows] = useState(3);
+  const [columns, setColumns] = useState(2);
   const toolbarId = useId();
   const [expanded, setExpanded] = useState(false);
   const estado = useEditorState({
@@ -146,6 +153,8 @@ export function EditorToolbar({
         : null;
 
       return {
+        inTable: instancia.isActive("table"),
+        page: !!instancia.getAttributes("paragraph").breakBefore,
         align: instancia.getAttributes("paragraph").bookAlign ?? "",
         indent: String(instancia.getAttributes("paragraph").bookIndent ?? ""),
         bold: instancia.isActive("bold"),
@@ -384,6 +393,98 @@ export function EditorToolbar({
             Más <span aria-hidden="true">⌄</span>
           </summary>
           <div>
+            <label className="flex gap-2 p-2">
+              Estilo
+              <select
+                aria-label="Estilo editorial"
+                value=""
+                disabled={!editor.isActive("paragraph") || estado?.inTable}
+                onChange={(e) => {
+                  const preset = styles[e.target.value as keyof typeof styles];
+                  if (!preset) return;
+                  const chain = editor
+                    .chain()
+                    .focus()
+                    .updateAttributes("paragraph", { bookAlign: preset.bookAlign, bookIndent: 0 });
+                  if (preset.italic) chain.setItalic();
+                  if (e.target.value === "quote") chain.setBold();
+                  chain.run();
+                }}
+              >
+                <option value="">Elegir…</option>
+                {Object.entries(styles).map(([v, p]) => (
+                  <option key={v} value={v}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ToolbarButton
+              label="Salto de página"
+              title="Iniciar este párrafo en página nueva"
+              pressed={estado?.page}
+              disabled={!editor.isActive("paragraph") || estado?.inTable}
+              onClick={() =>
+                editor
+                  .chain()
+                  .focus()
+                  .updateAttributes("paragraph", { breakBefore: !estado?.page })
+                  .run()
+              }
+            >
+              {estado?.page ? "Quitar salto de página" : "Salto de página antes"}
+            </ToolbarButton>
+            {estado?.inTable ? (
+              <>
+                <ToolbarButton
+                  label="Agregar fila"
+                  title="Agregar fila al final"
+                  onClick={() => growTable(editor, false)}
+                >
+                  Agregar fila
+                </ToolbarButton>
+                <ToolbarButton
+                  label="Agregar columna"
+                  title="Agregar columna a la derecha"
+                  onClick={() => growTable(editor, true)}
+                >
+                  Agregar columna
+                </ToolbarButton>
+              </>
+            ) : (
+              <>
+                <div className="flex gap-2 p-2">
+                  <label>
+                    Filas{" "}
+                    <select value={rows} onChange={(e) => setRows(Number(e.target.value))}>
+                      {[2, 3, 4, 5, 6, 8, 10].map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Columnas{" "}
+                    <select value={columns} onChange={(e) => setColumns(Number(e.target.value))}>
+                      {[2, 3, 4, 5, 6].map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <ToolbarButton
+                  label="Insertar tabla"
+                  title="Crear tabla con encabezado"
+                  disabled={
+                    !editor.state.selection.empty || editor.state.selection.$from.depth !== 1
+                  }
+                  onClick={() =>
+                    editor.chain().focus().insertContent(newTable(rows, columns)).run()
+                  }
+                >
+                  Insertar tabla
+                </ToolbarButton>
+              </>
+            )}
             <ToolbarButton
               label="Biblioteca de imágenes"
               title="Herramientas de imagen"
@@ -456,6 +557,23 @@ export function EditorToolbar({
             >
               <Icono tipo="link" />
               <span>Referencia cruzada</span>
+            </ToolbarButton>
+            <ToolbarButton
+              label="Descargar respaldo"
+              title="Guardar una copia local con formato y referencias a imágenes"
+              onClick={() => {
+                const file = new Blob([JSON.stringify(editor.getJSON())], {
+                  type: "application/json",
+                });
+                const url = URL.createObjectURL(file);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "manuscrito-" + Date.now() + ".json";
+                a.click();
+                window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+              }}
+            >
+              Descargar respaldo (.json)
             </ToolbarButton>
             <p className="editor-toolbar__help">
               El nombre del capítulo se imprime solo, con el estilo de título de la maqueta: no hace

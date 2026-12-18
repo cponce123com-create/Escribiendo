@@ -64,6 +64,7 @@ export function chaptersForReflowableFormats(
       (block) => ({
         kind: block.kind,
         text: block.text,
+        ...("tableRows" in block && block.tableRows ? { tableRows: block.tableRows } : {}),
         ...("bookIndent" in block && typeof block.bookIndent === "number"
           ? { bookIndent: block.bookIndent }
           : {}),
