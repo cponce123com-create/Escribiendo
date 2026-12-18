@@ -1,16 +1,19 @@
 import type { Editor } from "@tiptap/core";
 import { useRef, useState } from "react";
 import { sceneSchema } from "@/lib/layout/studio";
-import { letterBlocks } from "./letter";
+import { compose, formats, type Format, type Draft } from "./narrative";
+import type { JSONContent } from "@tiptap/core";
 
 export function NarrativeTools({ editor }: { editor: Editor }) {
+  const [kind, setKind] = useState<Format>("letter");
+  const [drafts, setDrafts] = useState<Partial<Record<Format, Draft>>>({});
+  const draft = drafts[kind] ?? {};
+  const labels = formats[kind];
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const enabled = () =>
     editor.isEditable && editor.state.selection.empty && !editor.isActive("table");
-  function insert(
-    content: ReturnType<typeof letterBlocks> | { type: string; attrs: { sceneMark: string } }[],
-  ) {
+  function insert(content: JSONContent[]) {
     if (!enabled()) return;
     const { $from } = editor.state.selection;
     const tail = $from.parentOffset === $from.parent.content.size ? [{ type: "paragraph" }] : [];
@@ -19,7 +22,7 @@ export function NarrativeTools({ editor }: { editor: Editor }) {
       return;
     }
     dialog.current?.close();
-    if (content[0]?.type === "paragraph") dialog.current?.querySelector("form")?.reset();
+    if (content[0]?.type === "paragraph") setDrafts({ ...drafts, [kind]: {} });
     editor.commands.focus();
   }
   return (
@@ -27,7 +30,7 @@ export function NarrativeTools({ editor }: { editor: Editor }) {
       <button
         type="button"
         className="editor-toolbar__button"
-        title="Insertar carta o separador en el cursor"
+        title="Insertar carta, poema, conversación o separador"
         aria-haspopup="dialog"
         disabled={!enabled()}
         onClick={() => {
@@ -35,9 +38,9 @@ export function NarrativeTools({ editor }: { editor: Editor }) {
           dialog.current?.showModal();
         }}
       >
-        Carta y adornos
+        Formatos
       </button>
-      <dialog className="narrative-dialog" ref={dialog} aria-label="Carta y separadores">
+      <dialog className="narrative-dialog" ref={dialog} aria-label="Formatos narrativos">
         <div className="flex items-center justify-between">
           <strong>Separador de escena</strong>
           <button type="button" aria-label="Cerrar" onClick={() => dialog.current?.close()}>
@@ -59,47 +62,83 @@ export function NarrativeTools({ editor }: { editor: Editor }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const data = new FormData(e.currentTarget);
-            const get = (key: string) => String(data.get(key) ?? "");
-            if (!get("body").trim()) {
-              setError("Escribe el cuerpo de la carta.");
+            if (!draft.body?.trim()) {
+              setError("Escribe el texto antes de insertarlo.");
               return;
             }
-            insert(
-              letterBlocks({
-                date: get("date"),
-                greeting: get("greeting"),
-                body: get("body"),
-                closing: get("closing"),
-                signature: get("signature"),
-              }),
-            );
+            insert(compose(kind, draft));
           }}
         >
-          <strong>Carta</strong>
           <label>
-            Lugar y fecha
-            <input name="date" placeholder="Lima, 18 de diciembre" />
+            Formato narrativo
+            <select
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as Format);
+                setError("");
+              }}
+            >
+              {Object.entries(formats).map(([key, [label]]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
-          <label>
-            Saludo
-            <input name="greeting" placeholder="Querida Lucía," />
-          </label>
-          <label>
-            Mensaje
-            <textarea required name="body" rows={5} placeholder="Te escribo porque…" />
-          </label>
-          <div className="flex gap-2">
-            <label>
-              Despedida
-              <input name="closing" placeholder="Con cariño," />
-            </label>
-            <label>
-              Firma
-              <input name="signature" placeholder="Sebastián" />
-            </label>
-          </div>
-          <button type="submit">Insertar carta</button>
+          {(["date", "greeting", "closing", "body", "signature"] as const).map((key) => {
+            const label = labels[{ date: 1, greeting: 2, body: 3, closing: 4, signature: 5 }[key]];
+            if (!label) return null;
+            const props = {
+              name: key,
+              value: draft[key] ?? "",
+              onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                setError("");
+                setDrafts({ ...drafts, [kind]: { ...draft, [key]: e.target.value } });
+              },
+            };
+            return (
+              <label key={key}>
+                {label}
+                {key === "body" ? (
+                  <textarea
+                    {...props}
+                    rows={4}
+                    required
+                    placeholder={
+                      kind === "chat"
+                        ? "Una línea por turno, empezando por la izquierda"
+                        : kind === "poem"
+                          ? "Un verso por línea"
+                          : undefined
+                    }
+                  />
+                ) : (
+                  <input {...props} />
+                )}
+              </label>
+            );
+          })}
+          {draft.body?.trim() && (
+            <section aria-label="Muestra del fragmento" className="fragment-preview">
+              {compose(kind, draft).map((block, i) => {
+                const run = block.content?.[0];
+                const mark = run?.marks?.[0]?.type;
+                return (
+                  <div
+                    key={i}
+                    style={{
+                      textAlign: block.attrs?.bookAlign,
+                      fontStyle: mark === "italic" ? "italic" : "normal",
+                      fontWeight: mark === "bold" ? 700 : 400,
+                    }}
+                  >
+                    {run?.text}
+                  </div>
+                );
+              })}
+            </section>
+          )}
+          <button type="submit">Insertar {labels[0].toLowerCase()}</button>
         </form>
         {error && <p role="alert">{error}</p>}
       </dialog>
