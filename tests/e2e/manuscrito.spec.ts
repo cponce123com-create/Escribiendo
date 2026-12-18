@@ -444,7 +444,7 @@ test.describe("Resiliencia del manuscrito", () => {
     await page.locator(".ProseMirror").click();
     await page.keyboard.type("Frase escrita sin conexión.");
 
-    await expect(page.getByText(/Sin conexión/)).toBeVisible();
+    await expect(page.getByText(/Sin conexión\./)).toBeVisible();
     await expect(page.getByText(/guardado en este equipo/)).toBeVisible();
 
     await context.setOffline(false);
@@ -468,7 +468,7 @@ test.describe("Resiliencia del manuscrito", () => {
     await page.locator(".ProseMirror").click();
     await page.keyboard.type("Frase que el servidor no va a recibir.");
 
-    await expect(page.getByText(/No se ha podido guardar|Sin conexión/)).toBeVisible();
+    await expect(page.getByText(/No se ha podido guardar|Sin conexión\./)).toBeVisible();
 
     // Al recargar, el borrador del equipo se recupera: el texto sigue ahí.
     await page.unroute("**/books/**/sections/**");
