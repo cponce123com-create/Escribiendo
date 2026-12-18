@@ -810,13 +810,14 @@ export function* paginateSteps(
     }
 
     const indentMm =
-      block.kind === "body" && block.firstOfSection
+      block.styleOverride?.firstLineIndentMm ??
+      (block.kind === "body" && block.firstOfSection
         ? typography.firstParagraphNoIndent
           ? 0
           : typography.bodyFirstLineIndentMm
         : block.kind === "firstParagraph"
           ? 0
-          : style.firstLineIndentMm;
+          : style.firstLineIndentMm);
 
     const dropCapLines = normalizeDropCapLines(block.dropCapLines);
     const dropCap = block.dropCapCharacter

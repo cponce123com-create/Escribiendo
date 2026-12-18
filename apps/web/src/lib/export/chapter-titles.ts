@@ -64,8 +64,11 @@ export function chaptersForReflowableFormats(
       (block) => ({
         kind: block.kind,
         text: block.text,
+        ...("bookIndent" in block && typeof block.bookIndent === "number"
+          ? { bookIndent: block.bookIndent }
+          : {}),
         ...("alignment" in block
-          ? { alignment: block.alignment as "left" | "right" | "center" }
+          ? { alignment: block.alignment as "left" | "right" | "center" | "justify" }
           : {}),
         ...("id" in block ? { id: block.id as string } : {}),
         ...(block.runs ? { runs: block.runs } : {}),

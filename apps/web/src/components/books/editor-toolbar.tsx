@@ -1,5 +1,6 @@
 "use client";
 
+import "./writing-tools.css";
 import { StudioIcon } from "./studio-icon";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
@@ -14,10 +15,13 @@ interface EditorToolbarProps {
   onGlossaryTerm: () => void;
   onCrossReference: () => void;
   onImage: () => void;
+  onLibrary: () => void;
   onProofread: () => void;
 }
 
 interface EditorToolbarState {
+  align: string;
+  indent: string;
   bold: boolean;
   italic: boolean;
   underline: boolean;
@@ -32,6 +36,8 @@ interface EditorToolbarState {
 }
 
 const ESTADO_VACIO: EditorToolbarState = {
+  align: "",
+  indent: "",
   bold: false,
   italic: false,
   underline: false,
@@ -123,6 +129,7 @@ export function EditorToolbar({
   onGlossaryTerm,
   onCrossReference,
   onImage,
+  onLibrary,
   onProofread,
 }: EditorToolbarProps) {
   const toolbarId = useId();
@@ -139,6 +146,8 @@ export function EditorToolbar({
         : null;
 
       return {
+        align: instancia.getAttributes("paragraph").bookAlign ?? "",
+        indent: String(instancia.getAttributes("paragraph").bookIndent ?? ""),
         bold: instancia.isActive("bold"),
         italic: instancia.isActive("italic"),
         underline: instancia.isActive("underline"),
@@ -174,7 +183,20 @@ export function EditorToolbar({
   };
 
   return (
-    <div className="editor-toolbar-wrap">
+    <div
+      className="editor-toolbar-wrap writing-tools"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          const menu = e.currentTarget.querySelector("details[open]");
+          menu?.removeAttribute("open");
+          menu?.querySelector("summary")?.focus();
+        }
+      }}
+      onClick={(event) => {
+        if (event.target instanceof Element)
+          event.target.closest("button")?.closest("details")?.removeAttribute("open");
+      }}
+    >
       <button
         type="button"
         className="mobile-format-toggle"
@@ -291,11 +313,38 @@ export function EditorToolbar({
           >
             <span aria-hidden="true">∗∗∗</span>
           </ToolbarButton>
-          <ToolbarButton label="Imagen" title="Insertar o gestionar imágenes" onClick={onImage}>
+          <ToolbarButton
+            label="Imagen"
+            title="Insertar imagen · también puedes pegar o arrastrar"
+            onClick={onImage}
+          >
             <StudioIcon name="image" />
+            <span className="image-label">Imagen</span>
           </ToolbarButton>
         </div>
 
+        <div className="editor-toolbar__group" role="group" aria-label="Formato del párrafo">
+          <select
+            aria-label="Alineación del párrafo"
+            title="Alineación del párrafo"
+            className="editor-toolbar__select paragraph-choice"
+            disabled={!editor.isActive("paragraph")}
+            value={estado?.align ?? ""}
+            onChange={(e) =>
+              editor
+                .chain()
+                .focus()
+                .updateAttributes("paragraph", { bookAlign: e.target.value || null })
+                .run()
+            }
+          >
+            <option value="">Alineación</option>
+            <option value="left">Izquierda</option>
+            <option value="center">Centro</option>
+            <option value="right">Derecha</option>
+            <option value="justify">Justificar</option>
+          </select>
+        </div>
         <div className="editor-toolbar__group" role="group" aria-label="Historial">
           <ToolbarButton
             label="Deshacer"
@@ -324,11 +373,62 @@ export function EditorToolbar({
             <span>Revisar</span>
           </ToolbarButton>
         </div>
-        <details className="studio-toolbar-more">
+        <details
+          className="studio-toolbar-more"
+          onBlur={(e) => {
+            if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget))
+              e.currentTarget.open = false;
+          }}
+        >
           <summary>
             Más <span aria-hidden="true">⌄</span>
           </summary>
           <div>
+            <ToolbarButton
+              label="Biblioteca de imágenes"
+              title="Herramientas de imagen"
+              onClick={onLibrary}
+            >
+              <span>Herramientas de imagen</span>
+            </ToolbarButton>
+            <label className="flex items-center gap-2 p-2 text-sm">
+              Sangría
+              <select
+                disabled={!editor.isActive("paragraph")}
+                value={estado?.indent ?? ""}
+                onChange={(e) =>
+                  editor
+                    .chain()
+                    .focus()
+                    .updateAttributes("paragraph", {
+                      bookIndent: e.target.value ? Number(e.target.value) : null,
+                    })
+                    .run()
+                }
+              >
+                <option value="">Plantilla</option>
+                <option value="0">Sin sangría</option>
+                <option value="4">4 mm</option>
+                <option value="8">8 mm</option>
+              </select>
+            </label>
+            <ToolbarButton
+              label="Limpiar formato"
+              title="Quitar estilos del texto y del párrafo"
+              onClick={() =>
+                editor
+                  .chain()
+                  .focus()
+                  .unsetBold()
+                  .unsetItalic()
+                  .unsetUnderline()
+                  .unsetStrike()
+                  .resetAttributes("paragraph", ["bookAlign", "bookIndent"])
+                  .run()
+              }
+            >
+              <span>Limpiar formato</span>
+            </ToolbarButton>
             <ToolbarButton label="Nota al pie" title="Nota al pie" onClick={onFootnote}>
               <Icono tipo="footnote" />
               <span>Nota al pie</span>

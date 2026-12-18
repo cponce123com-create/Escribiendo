@@ -37,7 +37,8 @@ export interface ExportInlineRun {
 
 export interface ExportBlock {
   id?: string;
-  alignment?: "left" | "center" | "right";
+  alignment?: "left" | "center" | "right" | "justify";
+  bookIndent?: number;
   kind: ExportBlockKind;
   text: string;
   /** Tramos con formato. Si falta, se usa `text` tal cual. */
@@ -328,7 +329,7 @@ function chapterXhtml(
     const dropCapClass = chapter.dropCap && !dropCapApplied && block.kind === "body";
     if (dropCapClass) dropCapApplied = true;
     body.push(
-      `<p${block.alignment ? ` style="text-align:${block.alignment}"` : ""}${dropCapClass ? ' class="drop-cap"' : ""}>${inlineContent(block, titles)}</p>`,
+      `<p${block.alignment || block.bookIndent !== undefined ? ` style="${block.alignment ? "text-align:" + block.alignment : ""}${block.bookIndent !== undefined ? ";text-indent:" + block.bookIndent + "mm" : ""}"` : ""}${dropCapClass ? ' class="drop-cap"' : ""}>${inlineContent(block, titles)}</p>`,
     );
   }
 

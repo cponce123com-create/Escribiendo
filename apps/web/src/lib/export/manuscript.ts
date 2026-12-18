@@ -546,6 +546,8 @@ export interface ManuscriptRun {
 
 /** Bloques de un documento Tiptap, con su clase y su formato. */
 export interface ManuscriptBlock {
+  alignment?: "left" | "right" | "center" | "justify";
+  bookIndent?: number;
   kind: "title" | "heading" | "body" | "quote" | "pageBreak" | "rule" | "image";
   text: string;
   runs?: ManuscriptRun[];
@@ -613,9 +615,20 @@ export function sectionToBlocks(
         pushRuns("heading", inlineRuns(node, counter));
         break;
 
-      case "paragraph":
+      case "paragraph": {
+        const before = blocks.length;
         pushRuns("body", inlineRuns(node, counter));
+        const block = blocks[before],
+          align = node.attrs?.bookAlign,
+          indent = node.attrs?.bookIndent;
+        if (
+          block &&
+          (align === "left" || align === "center" || align === "right" || align === "justify")
+        )
+          block.alignment = align;
+        if (block && (indent === 0 || indent === 4 || indent === 8)) block.bookIndent = indent;
         break;
+      }
 
       case "blockquote":
         pushRuns("quote", inlineRuns(node, counter));

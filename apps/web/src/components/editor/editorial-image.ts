@@ -135,7 +135,8 @@ export const EditorialImage = Node.create({
     ];
   },
 
-  renderHTML({ HTMLAttributes }) {
+  renderHTML({ node }) {
+    const HTMLAttributes = node.attrs;
     const src = stringOrNull(HTMLAttributes.src);
     const alt = stringOrNull(HTMLAttributes.alt) ?? "";
     const caption = stringOrNull(HTMLAttributes.caption);
@@ -153,6 +154,8 @@ export const EditorialImage = Node.create({
         "data-width-percent": String(widthPercent),
         "data-caption": caption ?? undefined,
         "data-public-id": stringOrNull(HTMLAttributes.publicId) ?? undefined,
+        "data-width-px": HTMLAttributes.widthPx,
+        "data-height-px": HTMLAttributes.heightPx,
         class: `editorial-image align-${alignment}`,
         style: `width: ${widthPercent}%`,
       }),

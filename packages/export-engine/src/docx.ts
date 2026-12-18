@@ -316,7 +316,13 @@ function blockParagraph(
   const frame = dropCap
     ? `<w:framePr w:dropCap="drop" w:lines="${dropCapLines}" w:wrap="around"/>`
     : "";
-  const alignment = block.alignment ? `<w:jc w:val="${block.alignment}"/>` : "";
+  const alignment =
+    (block.alignment
+      ? `<w:jc w:val="${block.alignment === "justify" ? "both" : block.alignment}"/>`
+      : "") +
+    (block.bookIndent !== undefined
+      ? `<w:ind w:firstLine="${Math.round((block.bookIndent * 1440) / 25.4)}"/>`
+      : "");
   const properties =
     style || frame || alignment ? `<w:pPr>${style}${frame}${alignment}</w:pPr>` : "";
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import type { Transaction } from "@tiptap/pm/state";
+import { useEffect, type RefObject, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import type { BookAssetSummary } from "@/lib/books/assets";
@@ -12,6 +13,10 @@ const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 interface SectionImageControlsProps {
+  picker: RefObject<HTMLInputElement | null>;
+  open: boolean;
+  close: () => void;
+  show: () => void;
   editor: Editor | null;
   bookId: string;
   assets: readonly BookAssetSummary[];
@@ -63,12 +68,21 @@ async function readJson<T>(response: Response): Promise<T | null> {
 }
 
 export function SectionImageControls({
+  picker: insertInput,
+  close,
+  open,
+  show,
   editor,
   bookId,
   assets,
   onAssetRegistered,
 }: SectionImageControlsProps) {
-  const insertInput = useRef<HTMLInputElement>(null);
+  const busy = useRef<AbortController | null>(null);
+  const [search, setSearch] = useState("");
+  const [stage, setStage] = useState("");
+  const [retry, setRetry] = useState<File | null>(null);
+  useEffect(() => () => busy.current?.abort(), [editor]);
+
   const replaceInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +114,18 @@ export function SectionImageControls({
     editor?.chain().updateEditorialImage(attrs).run();
   };
 
-  const upload = async (file: File, mode: "insert" | "replace"): Promise<void> => {
+  const upload = async (
+    file: File,
+    mode: "insert" | "replace",
+    position?: number,
+  ): Promise<void> => {
+    show();
+    if (busy.current) {
+      setError("Espera a que termine la subida actual.");
+      return;
+    }
+    setMessage(null);
+    setRetry(null);
     const validation = fileError(file);
 
     if (validation) {
@@ -113,19 +138,54 @@ export function SectionImageControls({
       return;
     }
 
+    if (!editor.isEditable) {
+      setError("Espera a que se habilite la edición.");
+      return;
+    }
+    let at = position ?? editor.state.selection.from;
+    const target = mode === "replace" ? editor.state.doc.nodeAt(at) : null;
+    if (mode === "replace" && target?.type.name !== "image") {
+      setError("Selecciona la imagen para reemplazarla.");
+      return;
+    }
+    let lost = false;
+    const follow = ({ transaction }: { transaction: Transaction }) => {
+      const point = transaction.mapping.mapResult(at, target ? 1 : -1);
+      lost ||= point.deletedAcross || (!!target && point.deleted);
+      at = point.pos;
+    };
+    editor.on("transaction", follow);
+    const controller = new AbortController();
+    busy.current = controller;
+    const signal = controller.signal;
+    const timer = setTimeout(() => controller.abort(), 90000);
+    setStage("Preparando imagen…");
     setUploading(true);
     setError(null);
     setMessage(null);
 
     try {
+      if (typeof createImageBitmap === "function") {
+        const bitmap = await createImageBitmap(file).catch(() => null);
+        if (bitmap) {
+          const large = Math.max(bitmap.width, bitmap.height) > 12000;
+          bitmap.close();
+          if (large) {
+            setError("Reduce la imagen a 12 000 píxeles por lado como máximo.");
+            return;
+          }
+        }
+      }
       const signatureResponse = await fetch("/api/cloudinary/signature", {
         method: "POST",
+        signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ purpose: "interior", bookId }),
       });
       const signature = await readJson<SignatureResponse & { error?: string }>(signatureResponse);
 
       if (!signatureResponse.ok || !signature) {
+        if (mode === "insert") setRetry(file);
         setError(signature?.error ?? "No se ha podido preparar la subida de la imagen.");
         return;
       }
@@ -140,8 +200,10 @@ export function SectionImageControls({
       }
       form.append("signature", signature.signature);
 
+      setStage("Subiendo imagen…");
       const uploadResponse = await fetch(signature.uploadUrl, {
         method: "POST",
+        signal,
         body: form,
       });
       const uploaded = await readJson<CloudinaryUpload & { error?: { message?: string } }>(
@@ -149,11 +211,13 @@ export function SectionImageControls({
       );
 
       if (!uploadResponse.ok || !uploaded?.secure_url) {
+        if (mode === "insert") setRetry(file);
         setError(uploaded?.error?.message ?? "Cloudinary no ha aceptado la imagen.");
         return;
       }
 
-      const alt = selected?.alt || file.name.replace(/\.[^.]+$/u, "");
+      const alt = (mode === "replace" && selected?.alt) || file.name.replace(/\.[^.]+$/u, "");
+      setStage("Guardando en la biblioteca…");
       const registered = await registerBookAssetAction({
         bookId,
         publicId: uploaded.public_id,
@@ -167,6 +231,7 @@ export function SectionImageControls({
       });
 
       if (!registered.ok) {
+        if (mode === "insert") setRetry(file);
         setError(registered.message);
         return;
       }
@@ -176,23 +241,42 @@ export function SectionImageControls({
         alt,
         widthPx: registered.asset.width,
         heightPx: registered.asset.height,
-        widthPercent: selected?.widthPercent ?? 100,
-        alignment: selected?.alignment ?? "center",
+        widthPercent: mode === "replace" ? (selected?.widthPercent ?? 100) : 100,
+        alignment: mode === "replace" ? (selected?.alignment ?? "center") : "center",
         publicId: registered.asset.publicId,
       };
 
-      if (mode === "replace") {
-        editor.chain().focus().updateEditorialImage(attrs).run();
-        setMessage("Imagen reemplazada.");
-      } else {
-        editor.chain().focus().insertEditorialImage(attrs).run();
-        setMessage("Imagen insertada.");
-      }
-
+      if (signal.aborted || editor.isDestroyed) return;
       onAssetRegistered(registered.asset);
+      if (lost || !editor.isEditable || (target && editor.state.doc.nodeAt(at) !== target)) {
+        setError("El destino cambió. La imagen está disponible en Biblioteca.");
+        return;
+      }
+      const ok = target
+        ? editor
+            .chain()
+            .command(({ tr }) => {
+              tr.setNodeMarkup(at, undefined, { ...target.attrs, ...attrs });
+              return true;
+            })
+            .run()
+        : editor.commands.insertContentAt(at, { type: "image", attrs }, { updateSelection: false });
+      if (!ok) {
+        setError("No se pudo insertar aquí. Elige otro párrafo y usa Biblioteca.");
+        return;
+      }
+      setMessage(target ? "Imagen reemplazada." : "Imagen insertada.");
     } catch {
-      setError("No se ha podido subir la imagen. Comprueba la conexión e inténtalo de nuevo.");
+      if (mode === "insert") setRetry(file);
+      setError(
+        signal.aborted
+          ? "Se agotó el tiempo de subida."
+          : "No se pudo subir la imagen. Comprueba tu conexión.",
+      );
     } finally {
+      clearTimeout(timer);
+      editor.off("transaction", follow);
+      busy.current = null;
       setUploading(false);
 
       if (insertInput.current) {
@@ -205,12 +289,43 @@ export function SectionImageControls({
     }
   };
 
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const root = editor.view.dom;
+    const receive = (event: ClipboardEvent | DragEvent) => {
+      const transfer = "clipboardData" in event ? event.clipboardData : event.dataTransfer;
+      if (!transfer?.files.length || !editor.isEditable) return;
+      event.preventDefault();
+      event.stopPropagation();
+      show();
+      if (transfer.files.length !== 1) {
+        setError("Inserta una imagen por vez.");
+        return;
+      }
+      const pos =
+        "clientX" in event
+          ? editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
+          : undefined;
+      void upload(transfer.files[0]!, "insert", pos);
+    };
+    const over = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    };
+    root.addEventListener("dragover", over, true);
+    root.addEventListener("drop", receive, true);
+    root.addEventListener("paste", receive, true);
+    return () => {
+      root.removeEventListener("drop", receive, true);
+      root.removeEventListener("paste", receive, true);
+      root.removeEventListener("dragover", over, true);
+    };
+  });
   const insertFromLibrary = (asset: BookAssetSummary): void => {
     if (!editor) {
       return;
     }
 
-    editor
+    const inserted = editor
       .chain()
       .focus()
       .insertEditorialImage({
@@ -223,12 +338,38 @@ export function SectionImageControls({
         publicId: asset.publicId,
       })
       .run();
+    if (!inserted) {
+      setError("Elige otro párrafo para insertar.");
+      return;
+    }
+    setError(null);
+    setRetry(null);
     setLibraryOpen(false);
     setMessage("Imagen insertada desde la biblioteca.");
   };
 
   return (
-    <div className="space-y-3">
+    <div
+      hidden={!open && !uploading && !error}
+      className="space-y-3 rounded-lg border border-ink/15 p-3"
+    >
+      {uploading && (
+        <div role="status">
+          <progress aria-label="Subida de imagen" /> {stage}
+        </div>
+      )}
+      {retry && (
+        <button
+          type="button"
+          className="secondary-button min-h-10"
+          onClick={() => void upload(retry, "insert")}
+        >
+          Reintentar aquí
+        </button>
+      )}
+      <p className="text-xs">
+        Arrastra o pega una imagen · JPG, PNG, WebP o AVIF · Hasta 15 MB y 12 000 px por lado
+      </p>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Imágenes">
         <input
           ref={insertInput}
@@ -246,7 +387,7 @@ export function SectionImageControls({
         />
         <button
           type="button"
-          className="secondary-button"
+          className="secondary-button min-h-10"
           disabled={uploading}
           onClick={() => insertInput.current?.click()}
         >
@@ -254,12 +395,29 @@ export function SectionImageControls({
         </button>
         <button
           type="button"
-          className="secondary-button"
+          className="secondary-button min-h-10"
           aria-expanded={libraryOpen}
           onClick={() => setLibraryOpen((open) => !open)}
         >
           Biblioteca ({assets.length})
         </button>
+        {!uploading && (
+          <button
+            type="button"
+            className="ml-auto text-sm underline"
+            onClick={() => {
+              setMessage(null);
+              setError(null);
+              setRetry(null);
+              setLibraryOpen(false);
+              editor?.commands.blur();
+              if (selected && editor) editor.commands.setTextSelection(editor.state.selection.to);
+              close();
+            }}
+          >
+            Cerrar
+          </button>
+        )}
       </div>
 
       {libraryOpen ? (
@@ -268,34 +426,49 @@ export function SectionImageControls({
           role="region"
           aria-label="Biblioteca de imágenes"
         >
+          <input
+            className="field"
+            type="search"
+            placeholder="Buscar imágenes"
+            aria-label="Buscar imágenes"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           {assets.length === 0 ? (
             <p className="text-sm text-ink/70">Todavía no hay imágenes en este libro.</p>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {assets.map((asset) => (
-                <li key={asset.id}>
-                  <button
-                    type="button"
-                    className="block w-full rounded border border-ink/15 p-2 text-left hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                    onClick={() => insertFromLibrary(asset)}
-                  >
-                    {/* Cloudinary entrega la miniatura recortada al vuelo; la
+            <ul className="grid max-h-72 grid-cols-2 gap-3 overflow-auto sm:grid-cols-3">
+              {assets
+                .filter((a) =>
+                  [a.caption, a.originalFilename, a.publicId]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(search.trim().toLowerCase()),
+                )
+                .map((asset) => (
+                  <li key={asset.id}>
+                    <button
+                      type="button"
+                      className="block w-full rounded border border-ink/15 p-2 text-left hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      onClick={() => insertFromLibrary(asset)}
+                    >
+                      {/* Cloudinary entrega la miniatura recortada al vuelo; la
                         URL original del documento no se toca para que la
                         exportación incruste la imagen completa. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={bookAssetThumbnailUrl(asset.url)}
-                      alt={asset.caption ?? asset.originalFilename ?? "Imagen del libro"}
-                      className="h-20 w-full rounded object-cover"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <span className="mt-1 block truncate text-xs text-ink/70">
-                      {asset.caption ?? asset.originalFilename ?? asset.format}
-                    </span>
-                  </button>
-                </li>
-              ))}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={bookAssetThumbnailUrl(asset.url)}
+                        alt={asset.caption ?? asset.originalFilename ?? "Imagen del libro"}
+                        className="h-20 w-full rounded object-cover"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <span className="mt-1 block truncate text-xs text-ink/70">
+                        {asset.caption ?? asset.originalFilename ?? asset.format}
+                      </span>
+                    </button>
+                  </li>
+                ))}
             </ul>
           )}
         </div>
@@ -328,16 +501,15 @@ export function SectionImageControls({
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm">
               Tamaño
-              <select
-                className="field mt-1 block"
+              {selected.widthPercent} %
+              <input
+                type="range"
+                aria-label="Ancho de imagen"
+                min="10"
+                max="100"
                 value={selected.widthPercent}
-                onChange={(event) => updateSelected({ widthPercent: Number(event.target.value) })}
-              >
-                <option value={25}>25 %</option>
-                <option value={50}>50 %</option>
-                <option value={75}>75 %</option>
-                <option value={100}>100 %</option>
-              </select>
+                onChange={(e) => updateSelected({ widthPercent: Number(e.target.value) })}
+              />
             </label>
 
             <div className="flex gap-1" role="group" aria-label="Alineación de la imagen">
@@ -373,7 +545,7 @@ export function SectionImageControls({
             />
             <button
               type="button"
-              className="secondary-button"
+              className="secondary-button min-h-10"
               disabled={uploading}
               onClick={() => replaceInput.current?.click()}
             >
@@ -381,7 +553,7 @@ export function SectionImageControls({
             </button>
             <button
               type="button"
-              className="secondary-button"
+              className="secondary-button min-h-10"
               onClick={() => editor?.chain().focus().deleteNode("image").run()}
             >
               Quitar imagen
