@@ -103,6 +103,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   AUTH_PASSWORD_RESET_COMPLETED: "Contraseña restablecida",
   AUTH_PASSWORD_RESET_ISSUED_CLI: "Enlace de recuperación emitido",
   AUTH_OTHER_SESSIONS_REVOKED: "Otras sesiones cerradas",
+  STRUCTURE_CHANGE: "Estructura del manuscrito actualizada",
   BOOK_CREATED: "Libro creado",
   BOOK_IMPORTED: "Libro importado",
   BOOK_UPDATED: "Datos del libro actualizados",
