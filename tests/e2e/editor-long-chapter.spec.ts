@@ -1,4 +1,3 @@
-import { login } from "./support/session";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 async function book(page: Page) {
@@ -15,7 +14,7 @@ async function book(page: Page) {
 }
 test("revisión y guardado de capítulo largo", async ({ page }) => {
   test.setTimeout(130000);
-  await login(page);
+  // Chromium ya carga la sesión guardada por el proyecto de preparación.
   await book(page);
   const ed = page.locator(".ProseMirror").first();
   await ed.fill(
