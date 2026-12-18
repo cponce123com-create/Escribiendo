@@ -44,6 +44,13 @@ export const manuscriptExtensions = [
         {
           types: ["paragraph"],
           attributes: {
+            narrative: {
+              default: null,
+              keepOnSplit: false,
+              renderHTML: (a) => (a.narrative ? { "data-narrative": a.narrative } : {}),
+            },
+            narrativeItalic: { default: false, rendered: false, keepOnSplit: false },
+            fragmentId: { default: null, keepOnSplit: false, rendered: false },
             breakBefore: {
               default: false,
               keepOnSplit: false,

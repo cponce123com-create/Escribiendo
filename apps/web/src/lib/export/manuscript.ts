@@ -632,6 +632,10 @@ export function sectionToBlocks(
         break;
       }
       case "paragraph": {
+        if (node.attrs?.narrative && !node.content?.length) {
+          blocks.push({ kind: "body", text: "\u00a0", bookIndent: 0 });
+          break;
+        }
         const before = blocks.length;
         pushRuns("body", inlineRuns(node, counter));
         const block = blocks[before],

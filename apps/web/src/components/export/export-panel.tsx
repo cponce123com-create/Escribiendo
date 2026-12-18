@@ -78,6 +78,41 @@ const FORMATOS: Array<{
  * caduca a los pocos minutos: si caduca, se vuelve a pedir.
  */
 export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
+  const [downloading, setDownloading] = useState(false);
+  const [failed, setFailed] = useState<{ url: string; message: string } | null>(null);
+  async function download(url: string, filename: string) {
+    if (downloading) return;
+    setFailed(null);
+    setDownloading(true);
+    try {
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok || response.redirected) {
+        setFailed({
+          url,
+          message:
+            response.status === 409
+              ? "Esta edición ya no se puede reproducir. Genera una copia nueva."
+              : response.status === 403
+                ? "El enlace venció o no está disponible. Genera una copia nueva."
+                : "No se pudo descargar. Revisa la conexión y vuelve a intentarlo.",
+        });
+        return;
+      }
+      const href = URL.createObjectURL(await response.blob());
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = filename;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(href), 60000);
+    } catch {
+      setFailed({
+        url,
+        message: "Descarga interrumpida. Comprueba tu conexión y vuelve a intentarlo.",
+      });
+    } finally {
+      setDownloading(false);
+    }
+  }
   const [marks, setMarks] = useState(false);
   const [format, setFormat] = useState<ExportFormat>(hasLayout ? "PDF_DIGITAL" : "EPUB3");
   const [state, formAction, pending] = useActionState<ExportActionState, FormData>(
@@ -192,9 +227,27 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
           ) : null}
 
           <div className="mt-4">
-            <a className="btn btn-primary" href={state.downloadUrl} download>
-              Descargar
+            <a
+              className="btn btn-primary"
+              href={state.downloadUrl}
+              download
+              aria-busy={downloading}
+              onClick={(e) => {
+                if (
+                  !state.downloadUrl ||
+                  !state.metadata?.fileName ||
+                  e.ctrlKey ||
+                  e.metaKey ||
+                  e.shiftKey
+                )
+                  return;
+                e.preventDefault();
+                void download(state.downloadUrl, state.metadata.fileName);
+              }}
+            >
+              {downloading ? "Descargando…" : "Descargar"}
             </a>
+            {failed?.url === state.downloadUrl && <p role="alert">{failed.message}</p>}
             {state.format ? (
               <form action={formAction} className="mt-3">
                 <input type="hidden" name="bookId" value={bookId} />

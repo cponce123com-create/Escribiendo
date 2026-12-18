@@ -32,3 +32,16 @@ it("identifica a los interlocutores sin contar líneas vacías", () => {
     ),
   ).toEqual(["Ana: Hola", "Sol: Hola"]);
 });
+it("mantiene la estrofa vacía de una carta y un poema", () => {
+  for (const kind of ["letter", "poem", "song"] as const) {
+    const blocks = compose(kind, { body: "Luna\n\nSol" });
+    expect(blocks).toHaveLength(3);
+    expect(blocks[1]?.content ?? []).toEqual([]);
+  }
+});
+it("respeta turnos consecutivos y tres voces", () => {
+  const lines = ["Ana: Hola", "Ana: ¿Estás?", "Leo: Sí", "Eva: Yo también"];
+  const blocks = compose("chat", { body: lines.join("\n") });
+  expect(blocks.map((b) => b.content?.[0]?.text)).toEqual(lines);
+  expect(blocks.map((b) => b.attrs?.bookAlign)).toEqual(["left", "left", "right", "left"]);
+});

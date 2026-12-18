@@ -270,6 +270,7 @@ export function sectionToBlocks(
     sectionTitle: section.title,
   });
 
+  let stanzaGap = 0;
   const pushRuns = (kind: LayoutBlockKind, runs: InlineRun[]): void => {
     const limpios = trimRuns(runs);
     const text = runsToText(limpios);
@@ -352,8 +353,15 @@ export function sectionToBlocks(
         break;
 
       case "paragraph": {
+        if (node.attrs?.narrative && !node.content?.length) {
+          stanzaGap = Math.min(6, stanzaGap + 1);
+          break;
+        }
         const before = blocks.length;
         pushRuns("body", inlineRuns(node, counter, inlineOptions));
+        if (stanzaGap && blocks[before] && node.attrs?.narrative)
+          blocks[before].styleOverride = { spaceBeforePt: stanzaGap * 12 };
+        stanzaGap = 0;
         const lineHeight = node.attrs?.pdfLineHeight;
         const block = blocks[before];
         if (block && node.attrs?.breakBefore === true) block.breaksBefore = true;

@@ -173,8 +173,8 @@ export function WritingDesk({
           ) {
             const box = sel.getRangeAt(0).getBoundingClientRect();
             move({
-              left: Math.min(innerWidth - 146, Math.max(8, box.left + box.width / 2 - 64)),
-              top: box.top > 150 ? box.top - 46 : box.bottom + 6,
+              left: Math.min(innerWidth - 240, Math.max(8, box.left + box.width / 2 - 112)),
+              top: Math.min(innerHeight - 52, box.top > 150 ? box.top - 46 : box.bottom + 6),
             });
           } else hide();
           return;
@@ -229,6 +229,18 @@ export function WritingDesk({
               {["B", "I", "U"][i]}
             </button>
           ))}
+          <button
+            type="button"
+            className="fragment-shortcut"
+            onClick={() =>
+              editor.view.dom
+                .closest(".studio-editor-body")
+                ?.querySelector<HTMLButtonElement>("[data-fragment-open]")
+                ?.click()
+            }
+          >
+            Convertir
+          </button>
         </div>
       )}
       <details
