@@ -332,6 +332,7 @@ describe("formato en línea en EPUB y DOCX", () => {
             ],
           },
           { kind: "rule", text: "" },
+          { kind: "rule", text: "— · —" },
           {
             kind: "image",
             text: "La plaza al anochecer",
@@ -359,6 +360,7 @@ describe("formato en línea en EPUB y DOCX", () => {
     expect(capitulo).toContain("<sup>dos</sup>");
     expect(capitulo).toContain('<a href="https://ejemplo.test/libro">enlace</a>');
     expect(capitulo).toContain('<hr class="scene"/>');
+    expect(capitulo).toContain(">— · —</div>");
   });
 
   it("el EPUB declara los recursos remotos de las imágenes", () => {

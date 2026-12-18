@@ -1,3 +1,4 @@
+import { sceneSchema } from "@/lib/layout/studio";
 import { tableNodes } from "../editor/book-elements";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorialCrossReference } from "@/components/editor/editorial-cross-reference";
@@ -28,6 +29,18 @@ export const manuscriptExtensions = [
     name: "bookParagraph",
     addGlobalAttributes() {
       return [
+        {
+          types: ["horizontalRule"],
+          attributes: {
+            sceneMark: {
+              default: null,
+              parseHTML: (el) => sceneSchema.safeParse(el.getAttribute("data-scene")).data ?? null,
+              renderHTML: (attrs) => ({
+                "data-scene": sceneSchema.safeParse(attrs.sceneMark).data ?? "",
+              }),
+            },
+          },
+        },
         {
           types: ["paragraph"],
           attributes: {

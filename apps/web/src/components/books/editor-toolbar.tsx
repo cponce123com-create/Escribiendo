@@ -1,6 +1,7 @@
 "use client";
 
 import "./writing-tools.css";
+import { NarrativeTools } from "./narrative-tools";
 import { restoreBackup } from "@/lib/editor/restore";
 import { newTable, styles, growTable } from "../editor/book-elements";
 import { StudioIcon } from "./studio-icon";
@@ -23,6 +24,7 @@ interface EditorToolbarProps {
 
 interface EditorToolbarState {
   inTable: boolean;
+  selected?: boolean;
   page: boolean;
   align: string;
   indent: string;
@@ -156,6 +158,7 @@ export function EditorToolbar({
 
       return {
         inTable: instancia.isActive("table"),
+        selected: !instancia.state.selection.empty,
         page: !!instancia.getAttributes("paragraph").breakBefore,
         align: instancia.getAttributes("paragraph").bookAlign ?? "",
         indent: String(instancia.getAttributes("paragraph").bookIndent ?? ""),
@@ -320,10 +323,14 @@ export function EditorToolbar({
           <ToolbarButton
             label="Cambio de escena"
             title="Cambio de escena: separa dos momentos dentro del capítulo"
-            onClick={() => editor.chain().focus().setHorizontalRule().run()}
+            disabled={estado?.inTable || estado?.selected}
+            onClick={() => {
+              if (editor.state.selection.empty) editor.chain().focus().setHorizontalRule().run();
+            }}
           >
             <span aria-hidden="true">∗∗∗</span>
           </ToolbarButton>
+          <NarrativeTools editor={editor} />
           <ToolbarButton
             label="Imagen"
             title="Insertar imagen · también puedes pegar o arrastrar"
