@@ -196,6 +196,30 @@ export function toPdfPages(
 
       block.lines.forEach((line, index) => {
         const baselineMm = y + lineHeightMm * 0.8;
+        if (line.tableStrip) {
+          const { values, first, last } = line.tableStrip;
+          const w = textWidthMm / values.length;
+          const edge = (x1Mm: number, y1Mm: number, x2Mm: number, y2Mm: number) =>
+            rules.push({ x1Mm, y1Mm, x2Mm, y2Mm, widthPt: 0.4 });
+          if (first || index === 0) edge(leftMm, y, leftMm + textWidthMm, y);
+          values.forEach((text, i) => {
+            const x = leftMm + i * w;
+            edge(x, y, x, y + lineHeightMm);
+            if (text)
+              runs.push({
+                text,
+                font: "regular",
+                family: block.style.fontFamily,
+                sizePt: block.style.fontSizePt,
+                xMm: x + 1,
+                baselineMm,
+              });
+          });
+          edge(leftMm + textWidthMm, y, leftMm + textWidthMm, y + lineHeightMm);
+          y += lineHeightMm;
+          if (last || index === block.lines.length - 1) edge(leftMm, y, leftMm + textWidthMm, y);
+          return;
+        }
         const baseFont: "regular" | "bold" | "italic" = isHeadingKind(block.kind)
           ? "bold"
           : block.kind === "blockquote"

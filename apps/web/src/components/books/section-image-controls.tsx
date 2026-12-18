@@ -1,5 +1,6 @@
 "use client";
 
+import { IllustrationTools } from "./illustration-tools";
 import type { Transaction } from "@tiptap/pm/state";
 import { useEffect, type RefObject, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
@@ -24,6 +25,8 @@ interface SectionImageControlsProps {
 }
 
 interface SelectedImage {
+  src: string;
+  pos: number;
   alt: string;
   caption: string;
   widthPercent: number;
@@ -102,6 +105,8 @@ export function SectionImageControls({
         attrs.alignment === "left" || attrs.alignment === "right" ? attrs.alignment : "center";
 
       return {
+        src: String(attrs.src ?? ""),
+        pos: current.state.selection.from,
         alt: typeof attrs.alt === "string" ? attrs.alt : "",
         caption: typeof attrs.caption === "string" ? attrs.caption : "",
         widthPercent: Number.isFinite(widthPercent) ? widthPercent : 100,
@@ -478,6 +483,12 @@ export function SectionImageControls({
         <fieldset className="space-y-3 rounded border border-ink/15 p-3">
           <legend className="px-1 text-sm font-medium">Imagen seleccionada</legend>
 
+          <IllustrationTools
+            key={selected.pos + selected.src}
+            src={selected.src}
+            disabled={uploading}
+            apply={(file) => void upload(file, "replace")}
+          />
           <label className="block text-sm">
             Texto alternativo
             <input

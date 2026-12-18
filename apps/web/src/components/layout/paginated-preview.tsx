@@ -554,6 +554,39 @@ function PreviewBlock({
       ) : (
         block.lines.map((line, index) => {
           const placement = drawnLines[index];
+          if (line.tableStrip) {
+            const { values, first, last } = line.tableStrip;
+            return (
+              <div
+                key={index}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(" + values.length + ",minmax(0,1fr))",
+                  height: lineHeight + "pt",
+                  lineHeight: lineHeight + "pt",
+                  borderTop: first || index === 0 ? "0.4pt solid" : undefined,
+                  borderBottom:
+                    last || index === block.lines.length - 1 ? "0.4pt solid" : undefined,
+                  borderRight: "0.4pt solid",
+                  textAlign: "left",
+                  textIndent: 0,
+                }}
+              >
+                {values.map((value, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      borderLeft: "0.4pt solid",
+                      paddingLeft: PX_PER_MM,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {value}
+                  </span>
+                ))}
+              </div>
+            );
+          }
           // El motor reserva el hueco de la inicial pero deja la letra en el
           // texto; aquí se quita exactamente el grafema que se dibuja aparte,
           // conservando comillas, rayas y signos de apertura.

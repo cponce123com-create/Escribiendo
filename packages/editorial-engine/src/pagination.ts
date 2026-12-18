@@ -49,6 +49,7 @@ export type LayoutBlockKind =
   | "image";
 
 export interface LayoutBlock {
+  tableCells?: string[];
   ornament?: "none" | "diamond" | "star" | "leaves";
   /** Separador del manuscrito, independiente de las reglas de los créditos. */
   sceneBreak?: boolean;
@@ -217,6 +218,7 @@ export interface LayoutDiagnostic {
 }
 
 export interface LaidOutLine {
+  tableStrip?: { values: string[]; first: boolean; last: boolean };
   text: string;
   hyphenated: boolean;
   overflow: boolean;
@@ -899,8 +901,29 @@ export function* paginateSteps(
       }
       return best;
     };
-    let lines =
-      reuseLines && !block.tocEntry
+    const composeRow = (cells: string[]): LaidOutLine[] => {
+      const columns = cells.map((text) =>
+        breakIntoLines(text, {
+          ...breakOptions,
+          lineWidthMm: Math.max(1, widthMm / cells.length - 2),
+          firstLineIndentMm: 0,
+          balanced: false,
+        }),
+      );
+      const height = Math.max(1, ...columns.map((c) => c.length));
+      return Array.from({ length: height }, (_, i) => {
+        const values = columns.map((c) => c[i]?.text ?? "");
+        return {
+          text: values.join(" | "),
+          hyphenated: false,
+          overflow: columns.some((c) => c[i]?.overflow),
+          tableStrip: { values, first: i === 0, last: i === height - 1 },
+        };
+      });
+    };
+    let lines = block.tableCells?.length
+      ? composeRow(block.tableCells)
+      : reuseLines && !block.tocEntry
         ? reuseLines([block.text, block.runs, breakOptions, balanceTitle], wrap)
         : wrap();
     if (block.tocEntry) {
@@ -1319,13 +1342,18 @@ export function balanceSpreads(pages: LaidOutPage[]) {
 }
 
 function toLaidOutLine(
-  line: LineBreak & { segments?: InlineRun[]; toc?: TocFolioGeometry },
+  line: LineBreak & {
+    segments?: InlineRun[];
+    toc?: TocFolioGeometry;
+    tableStrip?: LaidOutLine["tableStrip"];
+  },
 ): LaidOutLine {
   return {
     text: line.text,
     hyphenated: line.hyphenated,
     overflow: line.overflow,
     ...(line.segments && line.segments.length > 0 ? { segments: line.segments } : {}),
+    ...(line.tableStrip ? { tableStrip: line.tableStrip } : {}),
     ...(line.toc ? { toc: line.toc } : {}),
   };
 }

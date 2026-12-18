@@ -404,7 +404,18 @@ export function sectionToBlocks(
               .map((p) => runsToText(inlineRuns(p, counter, inlineOptions)))
               .join(" "),
           );
+          const before = blocks.length;
           pushRuns("body", [{ text: cells.join("  |  ") }]);
+          const rowBlock = blocks[before];
+          if (rowBlock && cells.length > 0 && cells.length <= 12) {
+            rowBlock.tableCells = cells;
+            rowBlock.styleOverride = {
+              firstLineIndentMm: 0,
+              spaceBeforePt: 0,
+              spaceAfterPt: 0,
+              fontSizePt: 9,
+            };
+          }
         }
         break;
       case "horizontalRule":
@@ -703,6 +714,7 @@ export function bookToBlocks(
       }
 
       const dropCapCharacter =
+        !block.tableCells &&
         sectionDropCaps &&
         section.isChapter &&
         section.type.toUpperCase() !== "SUBCHAPTER" &&
