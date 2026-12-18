@@ -77,3 +77,7 @@ describe("proofreadText", () => {
     expect(issue).toMatchObject({ from: 5, to: 13, original: "Haber si", suggestion: "A ver si" });
   });
 });
+it("limita la sugerencia de inciso al diálogo", () => {
+  expect(proofreadText("—Hola - dijo Ana.").map((i) => i.suggestion)).toContain("—");
+  expect(proofreadText("—Hola —dijo Ana.\nLista - dijo Ana.")).toEqual([]);
+});

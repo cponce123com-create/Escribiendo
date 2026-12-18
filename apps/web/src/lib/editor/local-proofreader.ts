@@ -178,6 +178,18 @@ export function proofreadText(
     }
   }
   if (isEnabled("punctuation")) {
+    for (const m of text.matchAll(
+      /(?<=\s)[–—-][ \t]*(?=(?:dijo|respondió|preguntó|susurró|contestó|añadió|murmuró)\b)/gu,
+    )) {
+      if (
+        m[0] !== "—" &&
+        text
+          .slice(text.lastIndexOf("\n", m.index - 1) + 1, m.index)
+          .trimStart()
+          .startsWith("—")
+      )
+        add(m, "punctuation", "—", "Une la raya del inciso al verbo de habla.");
+    }
     for (const m of text.matchAll(/^[-–][ \t]*(?=[¿¡«A-ZÁÉÍÓÚÑ])/gmu))
       add(m, "punctuation", "—", "Si es una intervención de diálogo, usa una raya sin espacio.");
     for (const m of text.matchAll(/^—[ \t]+(?=\S)/gmu))

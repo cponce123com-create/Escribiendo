@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   compress: true,
   productionBrowserSourceMaps: false,
   experimental: {
+    // Evita duplicar módulos compartidos entre rutas del libro.
+    turbopackChunking: { requestCost: 24000, minChunkSize: 10000, maxMergeChunkSize: 40000 },
     // Por defecto Next recorta a 10 MB lo que pasa por `proxy.ts` y un libro de
     // 12 MB llegaba a medias. Quién puede enviar tanto lo decide `server.mjs`.
     proxyClientMaxBodySize: "16mb",
