@@ -178,6 +178,29 @@ export function proofreadText(
     }
   }
   if (isEnabled("punctuation")) {
+    for (const m of text.matchAll(/^[-–][ \t]*(?=[¿¡«A-ZÁÉÍÓÚÑ])/gmu))
+      add(m, "punctuation", "—", "Si es una intervención de diálogo, usa una raya sin espacio.");
+    for (const m of text.matchAll(/^—[ \t]+(?=\S)/gmu))
+      add(m, "punctuation", "—", "La raya inicial de diálogo se une a la primera palabra.");
+    for (const m of text.matchAll(/(?<!\.)\.{3}(?!\.)/gu))
+      add(m, "punctuation", "…", "Puedes usar el signo de puntos suspensivos.");
+    for (const m of text.matchAll(/"([^"\n]{1,160})"/gu))
+      add(m, "punctuation", "«" + m[1] + "»", "En narrativa puedes usar comillas angulares.");
+    for (const m of text.matchAll(/^(?:—)?[A-ZÁÉÍÓÚÑ][^¿¡.!?\n]{0,160}[?!](?![?!])/gmu)) {
+      const start = m[0].startsWith("—") ? 1 : 0;
+      const sign = m[0].endsWith("?") ? "¿" : "¡";
+      const original = m[0][start];
+      if (original)
+        found.push({
+          original,
+          rule: "punctuation",
+          suggestion: sign + original,
+          start: m.index + start,
+          end: m.index + start + 1,
+          explanation: "Revisa si falta el signo de apertura.",
+        });
+    }
+
     for (const match of text.matchAll(/([!?])\1+/gu)) {
       add(match, "punctuation", match[1] ?? "", "Revisa si querías repetir este signo.");
     }
@@ -202,6 +225,23 @@ export function proofreadText(
   }
 
   if (isEnabled("common-typo")) {
+    for (const m of text.matchAll(
+      /(?<!\p{L})(hubieron|habían|habrán|habrían)(?=\s+(?:muchas?|muchos?|varias|varios|dos|tres|cuatro|cinco)\b)/giu,
+    )) {
+      const singular: Record<string, string> = {
+        hubieron: "hubo",
+        habían: "había",
+        habrán: "habrá",
+        habrían: "habría",
+      };
+      add(
+        m,
+        "common-typo",
+        singular[m[0].toLowerCase()]!,
+        "Si «haber» indica existencia, se usa en singular.",
+      );
+    }
+
     for (const { pattern, suggestion, explanation } of COMMON_TYPOS) {
       for (const match of text.matchAll(pattern)) {
         const replacement = suggestion.replace("$1", match[1] ?? "");

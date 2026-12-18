@@ -546,6 +546,7 @@ export interface ManuscriptRun {
 
 /** Bloques de un documento Tiptap, con su clase y su formato. */
 export interface ManuscriptBlock {
+  tableRows?: string[][];
   alignment?: "left" | "right" | "center" | "justify";
   bookIndent?: number;
   kind: "title" | "heading" | "body" | "quote" | "pageBreak" | "rule" | "image";
@@ -615,6 +616,20 @@ export function sectionToBlocks(
         pushRuns("heading", inlineRuns(node, counter));
         break;
 
+      case "table": {
+        const tableRows = (node.content ?? []).map((row) =>
+          (row.content ?? []).map((cell) =>
+            (cell.content ?? []).map((p) => runsToText(inlineRuns(p, counter))).join(" "),
+          ),
+        );
+        if (tableRows.length)
+          blocks.push({
+            kind: "body",
+            text: tableRows.map((r) => r.join(" | ")).join("\n"),
+            tableRows,
+          });
+        break;
+      }
       case "paragraph": {
         const before = blocks.length;
         pushRuns("body", inlineRuns(node, counter));
@@ -626,6 +641,8 @@ export function sectionToBlocks(
           (align === "left" || align === "center" || align === "right" || align === "justify")
         )
           block.alignment = align;
+        if (block && node.attrs?.breakBefore === true && before > 0)
+          blocks.splice(before, 0, { kind: "pageBreak", text: "" });
         if (block && (indent === 0 || indent === 4 || indent === 8)) block.bookIndent = indent;
         break;
       }
@@ -687,6 +704,10 @@ export function sectionToBlocks(
   }
 
   return blocks.filter(
-    (block) => block.kind === "rule" || block.kind === "image" || block.text.length > 0,
+    (block) =>
+      block.kind === "pageBreak" ||
+      block.kind === "rule" ||
+      block.kind === "image" ||
+      block.text.length > 0,
   );
 }

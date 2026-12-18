@@ -354,6 +354,7 @@ export function sectionToBlocks(
         pushRuns("body", inlineRuns(node, counter, inlineOptions));
         const lineHeight = node.attrs?.pdfLineHeight;
         const block = blocks[before];
+        if (block && node.attrs?.breakBefore === true) block.breaksBefore = true;
         const align = node.attrs?.bookAlign,
           indent = node.attrs?.bookIndent;
         if (
@@ -396,6 +397,16 @@ export function sectionToBlocks(
         pushRuns("list", listRuns(node, counter, inlineOptions));
         break;
 
+      case "table":
+        for (const row of node.content ?? []) {
+          const cells = (row.content ?? []).map((cell) =>
+            (cell.content ?? [])
+              .map((p) => runsToText(inlineRuns(p, counter, inlineOptions)))
+              .join(" "),
+          );
+          pushRuns("body", [{ text: cells.join("  |  ") }]);
+        }
+        break;
       case "horizontalRule":
       case "sceneBreak":
         pushRule();
@@ -716,7 +727,8 @@ export function bookToBlocks(
         // Un salto propio de la sección abre página nueva, aunque la sección
         // no sea un capítulo.
         breaksBefore:
-          !titleBlock && index === 0 && (followsMatter || section.pageBreakBefore === true),
+          block.breaksBefore === true ||
+          (!titleBlock && index === 0 && (followsMatter || section.pageBreakBefore === true)),
         ...(hidesFolio ? { hideFolio: true } : {}),
         ...(cover &&
         block.kind === "image" &&

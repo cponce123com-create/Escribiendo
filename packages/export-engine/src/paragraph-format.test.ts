@@ -26,3 +26,37 @@ it("conserva la alineación y la sangría en ambos formatos", () => {
   expect(word).toContain('w:val="both"');
   expect(word).toContain('w:firstLine="227"');
 });
+it("exporta tablas escapadas y conserva el salto manual", () => {
+  const time = new Date("2026-01-01T00:00:00Z");
+  const model: ExportDocumentModel = {
+    ...doc,
+    chapters: [
+      {
+        id: "c",
+        title: "Prueba",
+        blocks: [
+          { kind: "body", text: "Inicio" },
+          { kind: "pageBreak", text: "" },
+          {
+            kind: "body",
+            text: "A & B",
+            tableRows: [
+              ["Nombre", "Valor"],
+              ["A & B", "1"],
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const xml = (bytes: Uint8Array, path: string) =>
+    new TextDecoder().decode(zipEntries(bytes).get(path)?.data);
+  const chapter = xml(buildEpub(model, time), "EPUB/text/chapter-001.xhtml");
+  expect(chapter).toContain('class="pagebreak"');
+  expect(chapter).toContain("<table>");
+  expect(chapter).toContain("A &amp; B");
+  const word = xml(buildDocx(model, time), "word/document.xml");
+  expect(word).toContain('<w:br w:type="page"/>');
+  expect(word).toContain("<w:tbl>");
+  expect(word).toContain("A &amp; B");
+});

@@ -49,3 +49,34 @@
     top: 100%;
   }
 }
+.ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 1em 0;
+}
+.ProseMirror :is(td, th) {
+  border: 1px solid var(--line);
+  padding: 0.45em;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.ProseMirror th {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.ProseMirror :is(th, td) p {
+  margin: 0;
+  text-indent: 0;
+}
+.ProseMirror [data-print-break] {
+  border-top: 1px dashed currentColor;
+  margin-top: 1.5em;
+}
+.ProseMirror [data-print-break]::before {
+  content: "Salto de página";
+  display: block;
+  opacity: 0.75;
+  font: 12px system-ui;
+  padding: 0.5em 0;
+  text-align: center;
+}
