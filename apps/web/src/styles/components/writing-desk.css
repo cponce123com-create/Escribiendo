@@ -1,0 +1,285 @@
+.editorial-studio .app-sidebar {
+  background: #103932;
+}
+.editorial-studio .studio-writing-column,
+.editorial-studio .studio-chapter-hero,
+.editorial-studio .manuscript-editor,
+.editorial-studio .editor-toolbar-wrap {
+  background: var(--surface-raised);
+  box-shadow: none;
+  border-radius: 0;
+  border: 0;
+}
+.editorial-studio .studio-chapter-hero {
+  border-bottom: 1px solid var(--line);
+}
+.editorial-studio .studio-editor-status {
+  bottom: 0;
+  flex-wrap: wrap;
+  border-radius: 0;
+  border-width: 1px 0 0;
+  overflow: visible;
+}
+.editorial-studio .studio-manuscript-nav {
+  position: relative;
+}
+.editorial-studio .studio-section-row a > span:last-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow: hidden;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.editorial-studio .studio-section-row,
+.editorial-studio .studio-section-row a {
+  height: auto;
+  min-height: 36px;
+}
+.editorial-studio .studio-section-row[data-kind="PART"] a {
+  color: var(--accent-strong, var(--ink));
+  font-weight: 700;
+}
+.editorial-studio .studio-section-row.is-current {
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface-raised));
+  box-shadow: inset 3px 0 var(--accent);
+}
+.desk-grip,
+.desk-top {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .editorial-studio .studio-search-slot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .editorial-studio .studio-search-slot .studio-search {
+    flex: 1;
+    min-width: 0;
+  }
+  .desk-top,
+  .desk-top button,
+  .desk-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .desk-top a,
+  .desk-top button {
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+  .desk-top a {
+    background: #096961;
+    color: white;
+    text-decoration: none;
+  }
+  .desk-grip {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 3;
+  }
+  .desk-grip:hover,
+  .desk-grip:active {
+    background: var(--accent);
+  }
+  .editorial-studio
+    .studio-workspace:not(.studio-workspace--collapsed):not(.studio-workspace--parts) {
+    grid-template-columns: var(--index-width, 292px) minmax(0, 1fr) 280px;
+  }
+  .editorial-studio
+    .studio-workspace.studio-workspace--inspector-collapsed:not(.studio-workspace--collapsed):not(
+      .studio-workspace--parts
+    ) {
+    grid-template-columns: var(--index-width, 292px) minmax(0, 1fr) 44px;
+  }
+}
+@media (min-width: 768px) {
+  .editorial-studio .studio-inspector--collapsed > .studio-tabs {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    width: 100%;
+    overflow: visible;
+  }
+  .editorial-studio .studio-inspector--collapsed .studio-tabs button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    color: var(--ink-soft);
+  }
+  .editorial-studio .studio-inspector--collapsed .studio-tabs button:hover {
+    background: var(--canvas);
+    color: var(--accent);
+  }
+  .editorial-studio .studio-sidebar-shortcuts {
+    gap: 6px;
+  }
+  .editorial-studio .studio-sidebar-shortcuts a {
+    min-height: 30px;
+  }
+  .editorial-studio .studio-sidebar-shortcuts > div {
+    justify-content: space-around;
+  }
+  .index-width {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .index-width input {
+    min-width: 0;
+    flex: 1;
+  }
+}
+.desk-menu {
+  position: relative;
+  order: 5;
+  color: var(--ink);
+}
+.desk-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.desk-options,
+.desk-selection {
+  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 35px #12262324;
+}
+.desk-options {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(300px, 85vw);
+  max-height: 65dvh;
+  overflow: auto;
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.desk-options label,
+.desk-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.desk-options select,
+.desk-options button,
+.desk-options a {
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--canvas);
+}
+.desk-options progress {
+  width: 100%;
+}
+.desk-selection {
+  position: fixed;
+  display: flex;
+  z-index: 100;
+  padding: 3px;
+  color: var(--ink);
+}
+.desk-selection button {
+  width: 38px;
+  height: 34px;
+}
+.desk-selection button:hover {
+  background: var(--canvas);
+}
+.desk-selection button:first-child {
+  font-weight: bold;
+}
+.desk-selection button:nth-child(2) {
+  font-style: italic;
+}
+.desk-selection button:last-child {
+  text-decoration: underline;
+}
+.editorial-studio .manuscript-editor[data-paper] .ProseMirror {
+  font-size: var(--desk-size);
+  line-height: var(--desk-line);
+  max-width: min(100%, var(--desk-width));
+  color: inherit;
+  margin-inline: auto;
+}
+.editorial-studio .manuscript-editor[data-paper="Blanco"] {
+  background: white;
+  color: #182022;
+}
+.editorial-studio .manuscript-editor[data-paper="Marfil"] {
+  background: #fffcf4;
+  color: #29261e;
+}
+.editorial-studio .manuscript-editor[data-paper="Sepia"] {
+  background: #f2e7d2;
+  color: #382719;
+}
+.editorial-studio .manuscript-editor[data-paper="Oscuro"] {
+  background: #192529;
+  color: #f1f3ef;
+  caret-color: white;
+}
+.manuscript-editor[data-face="Garamond"] .ProseMirror {
+  font-family: "Cormorant Garamond", serif;
+}
+.manuscript-editor[data-face="Georgia"] .ProseMirror {
+  font-family: Georgia, serif;
+}
+.manuscript-editor[data-face="Sans"] .ProseMirror {
+  font-family: var(--font-ui);
+}
+.ProseMirror:focus:has(> .desk-current) > :not(.desk-current) {
+  opacity: 0.55;
+}
+@media (max-width: 1100px) {
+  .desk-options {
+    position: fixed;
+    inset: auto 5vw 16dvh auto;
+    max-height: 62dvh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio-section-row,
+  .desk-top button,
+  .studio-tabs button {
+    transition:
+      background-color 0.18s,
+      color 0.18s;
+  }
+  .desk-options {
+    animation: desk-show 0.16s ease-out;
+  }
+  @keyframes desk-show {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+}

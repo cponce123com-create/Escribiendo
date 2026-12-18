@@ -87,6 +87,8 @@ test.describe("Resiliencia del manuscrito", () => {
 
     const panel = page.getByRole("complementary", { name: "Panel editorial" });
     const editor = page.locator(".studio-writing-column");
+    await panel.getByRole("tab", { name: "Buscar" }).click();
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
     const anchoAbierto = (await editor.boundingBox())?.width ?? 0;
 
     await panel.getByRole("button", { name: "Ocultar panel editorial" }).click();

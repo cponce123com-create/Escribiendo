@@ -7,6 +7,7 @@ import { FOOTNOTE_EDIT_EVENT, parseFootnoteEdit } from "@/lib/editor/footnote-ed
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { tableNodes } from "../editor/book-elements";
+import { WritingDesk } from "./writing-desk";
 import { Extension, type Editor as StudioEditor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { TextSelection } from "@tiptap/pm/state";
@@ -2037,6 +2038,17 @@ function MountedSectionEditor({
       ) : null}
 
       <div className="studio-editor-status">
+        {editor && (
+          <WritingDesk
+            editor={editor}
+            bookId={bookId}
+            userId={userId}
+            sectionId={sectionId}
+            words={currentWords}
+            focused={focused}
+            focus={() => setFocused(!focused)}
+          />
+        )}
         <span className="studio-word-stats">
           {formatNumber(currentWords)} palabras <i />
           {formatNumber(liveStats?.characters ?? 0)} caracteres <i />
