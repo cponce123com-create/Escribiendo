@@ -581,10 +581,19 @@ export function ManuscriptSidebar({
       {!collapsed ? (
         <>
           <nav className="studio-sidebar-shortcuts" aria-label="Herramientas del libro">
-            <Link href={`/characters?book=${bookId}`}>
+            <Link
+              title="Personajes del libro"
+              aria-label="Personajes del libro"
+              href={`/characters?book=${bookId}`}
+            >
               <StudioIcon name="people" /> Personajes del libro
             </Link>
-            <Link href={`/books/${bookId}/laboratorio`} prefetch={false}>
+            <Link
+              title="Laboratorio editorial"
+              aria-label="Laboratorio editorial"
+              href={`/books/${bookId}/laboratorio`}
+              prefetch={false}
+            >
               <StudioIcon name="search" /> Laboratorio editorial
             </Link>
             {canMove && (

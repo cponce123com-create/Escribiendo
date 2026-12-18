@@ -23,9 +23,12 @@ function compactViewport(): boolean {
   return window.matchMedia(COMPACT_EDITOR_QUERY).matches;
 }
 
+function deskKey(panel: EditorPanel, compact: boolean) {
+  return editorPanelKey(panel, compact) + (panel === "inspector" && !compact ? ":rail" : "");
+}
 function readPanel(panel: EditorPanel): boolean {
   const compact = compactViewport();
-  const key = editorPanelKey(panel, compact);
+  const key = deskKey(panel, compact);
   try {
     return editorPanelCollapsed(window.localStorage.getItem(key), compact || panel === "inspector");
   } catch {
@@ -46,7 +49,7 @@ function subscribeToPanels(onChange: () => void): () => void {
 }
 
 function togglePanel(panel: EditorPanel, current: boolean): void {
-  const key = editorPanelKey(panel, compactViewport());
+  const key = deskKey(panel, compactViewport());
   fallback.set(key, !current);
   try {
     window.localStorage.setItem(key, String(!current));
