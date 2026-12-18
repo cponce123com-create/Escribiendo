@@ -1,5 +1,7 @@
 "use client";
 import "./author-desk.css";
+import { ReviewDesk, CommentsDesk } from "./review-desk";
+import { WriterTools, SideReference, type Companion } from "./writer-companion";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
@@ -9,7 +11,18 @@ import { parseTiptapDocument } from "@escribiendo/book-schema";
 import { authorNames, chapterIndex } from "@/lib/editor/author-actions";
 import { formats, type Format } from "./narrative";
 
-const tabs = ["Comandos", "Libro", "Escenas", "Cronología", "Hilos", "Estilo", "Atajos"] as const;
+const tabs = [
+  "Comandos",
+  "Libro",
+  "Escenas",
+  "Cronología",
+  "Hilos",
+  "Estilo",
+  "Cambios",
+  "Comentarios",
+  "Banco",
+  "Atajos",
+] as const;
 type Tab = (typeof tabs)[number];
 const initial = {
   macros: "",
@@ -52,6 +65,8 @@ export function AuthorDesk({
   bookId: string;
   sectionId: string;
 }) {
+  const [base, setBase] = useState(() => editor.state.doc);
+  const [side, pin] = useState<Companion | null>(null);
   const scope = "escribiendo:autor:" + userId + ":" + bookId;
   const key = scope + ":" + sectionId;
   const [prefs, setPrefs] = useState(() => read(scope, initial));
@@ -329,6 +344,9 @@ export function AuthorDesk({
           .run();
       },
     ],
+    ["Cambios", () => open("Cambios")],
+    ["Comentarios", () => open("Comentarios")],
+    ["Banco de ideas", () => open("Banco")],
     ["Pendiente", () => open("Hilos")],
     ["Personajes y lugares", () => open("Atajos")],
     ...Object.entries(formats).map(([id, labels]): [string, () => void] => [
@@ -342,8 +360,10 @@ export function AuthorDesk({
       },
     ],
   ];
-  const filtered = commands.filter(([label]) =>
-    norm(label).includes(norm(query.trim().replace(/^\//u, ""))),
+  const filtered = commands.filter(
+    ([label]) =>
+      (!!query.trim() || !["Cambios", "Comentarios", "Banco de ideas"].includes(label)) &&
+      norm(label).includes(norm(query.trim().replace(/^\//u, ""))),
   );
   function run(action: () => void) {
     close();
@@ -403,6 +423,7 @@ export function AuthorDesk({
       {typeof document !== "undefined" &&
         createPortal(
           <div className="writing-tools">
+            {side && <SideReference key={side.instance} item={side} remove={() => pin(null)} />}
             <dialog
               onClick={(e) => e.stopPropagation()}
               className="narrative-dialog author-desk"
@@ -425,6 +446,28 @@ export function AuthorDesk({
                   </button>
                 ))}
               </nav>
+              {tab === "Cambios" && (
+                <ReviewDesk
+                  editor={editor}
+                  bookId={bookId}
+                  sectionId={sectionId}
+                  close={close}
+                  base={base}
+                  setBase={setBase}
+                />
+              )}
+              {tab === "Comentarios" && (
+                <CommentsDesk editor={editor} bookId={bookId} sectionId={sectionId} close={close} />
+              )}
+              {tab === "Banco" && (
+                <WriterTools
+                  editor={editor}
+                  bookId={bookId}
+                  sectionId={sectionId}
+                  close={close}
+                  pin={pin}
+                />
+              )}
               {notice && <p role="status">{notice}</p>}
               {tab === "Libro" && (
                 <>
@@ -889,7 +932,11 @@ export function AuthorDesk({
                   )}
                 </>
               )}
-              {tab !== "Comandos" && (
+              {(tab === "Escenas" ||
+                tab === "Cronología" ||
+                tab === "Hilos" ||
+                tab === "Atajos" ||
+                tab === "Estilo") && (
                 <p>Notas y preferencias locales de este navegador. No se exportan.</p>
               )}
             </dialog>
