@@ -86,7 +86,12 @@ export function StudioInspector({
             aria-selected={tab === label}
             aria-controls={`studio-panel-${index}`}
             tabIndex={tab === label ? 0 : -1}
-            onClick={() => setTab(label)}
+            title={label}
+            aria-label={label}
+            onClick={() => {
+              setTab(label);
+              if (panelCollapsed) togglePanel();
+            }}
             onKeyDown={(event) => {
               let next: number | undefined;
               if (event.key === "ArrowRight") next = (index + 1) % TABS.length;
@@ -100,7 +105,22 @@ export function StudioInspector({
               }
             }}
           >
-            {label}
+            {panelCollapsed ? (
+              <StudioIcon
+                name={
+                  (
+                    {
+                      Buscar: "search",
+                      Historial: "history",
+                      Notas: "note",
+                      Detalles: "settings",
+                    } as const
+                  )[label]
+                }
+              />
+            ) : (
+              label
+            )}
           </button>
         ))}
       </div>

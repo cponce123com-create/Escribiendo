@@ -27,9 +27,9 @@ function readPanel(panel: EditorPanel): boolean {
   const compact = compactViewport();
   const key = editorPanelKey(panel, compact);
   try {
-    return editorPanelCollapsed(window.localStorage.getItem(key), compact);
+    return editorPanelCollapsed(window.localStorage.getItem(key), compact || panel === "inspector");
   } catch {
-    return fallback.get(key) ?? compact;
+    return fallback.get(key) ?? (compact || panel === "inspector");
   }
 }
 

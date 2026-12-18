@@ -617,6 +617,40 @@ export function ManuscriptSidebar({
                 </button>
               </div>
             )}
+            <button
+              className="desk-grip"
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+              onPointerMove={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                const nav = e.currentTarget.closest<HTMLElement>(".studio-manuscript-nav");
+                const input = nav?.querySelector<HTMLInputElement>(".index-width input");
+                if (nav && input) {
+                  const width = Math.min(
+                    380,
+                    Math.max(
+                      220,
+                      2 * Math.round((e.clientX - nav.getBoundingClientRect().left) / 2),
+                    ),
+                  );
+                  input.value = String(width);
+                  nav
+                    .closest<HTMLElement>(".studio-workspace")
+                    ?.style.setProperty("--index-width", width + "px");
+                }
+              }}
+              onLostPointerCapture={(e) => {
+                const input = e.currentTarget
+                  .closest("nav,aside,.studio-sidebar-shortcuts")
+                  ?.querySelector<HTMLInputElement>(".index-width input");
+                if (input)
+                  try {
+                    localStorage.setItem("studio-index-width", input.value);
+                  } catch {}
+              }}
+            />
             <label className="index-width text-xs">
               Ancho
               <input
@@ -624,8 +658,8 @@ export function ManuscriptSidebar({
                 type="range"
                 min="220"
                 max="380"
-                step="10"
-                defaultValue="250"
+                step="2"
+                defaultValue="292"
                 onChange={(e) => {
                   const width = e.currentTarget.value;
                   e.currentTarget
