@@ -341,3 +341,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* El borde inferior de la columna coincide con la barra fija incluso en enfoque. */
+@media (min-width: 768px) {
+  .editorial-studio .studio-workspace .studio-writing-column {
+    padding-bottom: 0;
+  }
+  .editorial-studio .writing-tools .editor-toolbar select.paragraph-choice {
+    width: 124px;
+    min-width: 124px;
+    padding-inline: 8px;
+  }
+}
