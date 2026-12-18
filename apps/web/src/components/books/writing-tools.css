@@ -155,3 +155,22 @@
 .ProseMirror hr[data-scene=""]::before {
   content: "* * *";
 }
+.narrative-dialog select {
+  width: 100%;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: inherit;
+}
+.fragment-preview {
+  max-height: 10rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 1rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font:
+    1rem/1.6 Georgia,
+    serif;
+  border-radius: 8px;
+}
