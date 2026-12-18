@@ -21,7 +21,7 @@ const defaults = {
   zoom: 100,
   paper: "Sistema",
   font: "Original",
-  leading: "1.8",
+  leading: "Sistema",
   measure: "72",
   dim: false,
   center: false,
@@ -49,7 +49,7 @@ function read(key: string) {
 const options = {
   paper: ["Sistema", "Blanco", "Marfil", "Sepia", "Oscuro"],
   font: ["Original", "Garamond", "Georgia", "Sans"],
-  leading: ["1.5", "1.8", "2.1"],
+  leading: ["Sistema", "1.5", "1.8", "2.1"],
   measure: ["58", "72", "86"],
 };
 const labels = {
@@ -137,8 +137,14 @@ export function WritingDesk({
     if (!sheet) return;
     sheet.dataset.paper = prefs.paper;
     sheet.dataset.face = prefs.font;
-    sheet.style.setProperty("--desk-size", (1.125 * prefs.zoom) / 100 + "rem");
-    sheet.style.setProperty("--desk-line", prefs.leading);
+    sheet.style.setProperty(
+      "--desk-size",
+      "calc(var(--writing-font-size, 17px) * " + prefs.zoom / 100 + ")",
+    );
+    sheet.style.setProperty(
+      "--desk-line",
+      prefs.leading === "Sistema" ? "var(--writing-line-height, 1.85)" : prefs.leading,
+    );
     sheet.style.setProperty("--desk-width", prefs.measure + "ch");
     let current: Element | null = null,
       frame = 0;

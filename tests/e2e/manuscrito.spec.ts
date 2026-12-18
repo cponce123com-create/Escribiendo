@@ -89,6 +89,11 @@ test.describe("Resiliencia del manuscrito", () => {
     const editor = page.locator(".studio-writing-column");
     await panel.getByRole("tab", { name: "Buscar" }).click();
     await expect(panel).toHaveAttribute("data-collapsed", "false");
+    await page.locator(".studio-workspace").evaluate(async (node) => {
+      await Promise.all(
+        node.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
     const anchoAbierto = (await editor.boundingBox())?.width ?? 0;
 
     await panel.getByRole("button", { name: "Ocultar panel editorial" }).click();
@@ -122,7 +127,7 @@ test.describe("Resiliencia del manuscrito", () => {
     await page.keyboard.type("Texto para probar el formato.");
     await page.keyboard.press("Shift+Home");
 
-    const negrita = page.getByRole("button", { name: "Negrita" });
+    const negrita = page.getByRole("button", { name: "Negrita", exact: true });
     await negrita.click();
     await expect(negrita).toHaveAttribute("aria-pressed", "true");
     await expect(deshacer).toBeEnabled();
