@@ -280,3 +280,27 @@ export function countWords(text: string): number {
 export function countWordsInDocument(document: TiptapDocument): number {
   return countWords(extractPlainText(document));
 }
+
+/** Signos con los que se escribe a mano un separador de escena. */
+const SCENE_SYMBOLS = /[*#~⁂•·]/u;
+const SCENE_TEXT = /^[*#~⁂•·—–\-\s]{1,15}$/u;
+
+/**
+ * Párrafo que solo contiene un separador de escena escrito a mano, como
+ * «* * *», «***», «#» o «⁂».
+ *
+ * Al pegar un texto desde Word el separador llega como un párrafo más y se
+ * componía con sangría, a la izquierda. Reconocerlo permite tratarlo igual que
+ * el separador del editor: centrado y con la marca elegida en la maqueta.
+ */
+export function isTypedSceneBreak(node: TiptapNode): boolean {
+  if (node.type !== "paragraph" || !node.content?.length) return false;
+  if (node.content.some((child) => child.type !== "text")) return false;
+
+  const text = node.content
+    .map((child) => child.text ?? "")
+    .join("")
+    .trim();
+
+  return SCENE_TEXT.test(text) && SCENE_SYMBOLS.test(text);
+}

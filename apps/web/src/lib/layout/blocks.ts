@@ -3,6 +3,7 @@ import { letteringInset, halfTitleNodes } from "../editorial/title-page";
 import { sceneSchema, chapterHeading, type ChapterStyle } from "./studio";
 import {
   CHAPTER_LIKE_SECTION_TYPES,
+  isTypedSceneBreak,
   parseTiptapDocument,
   type TiptapDocument,
   type TiptapNode,
@@ -239,6 +240,26 @@ function headingKind(node: TiptapNode): LayoutBlockKind {
 }
 
 /**
+ * Párrafos de una cita, en orden y sin perder los de una cita anidada.
+ *
+ * Una cita mal formada con el texto directamente dentro se trata como un solo
+ * párrafo, que es lo que era.
+ */
+export function quoteParagraphs(
+  node: TiptapNode,
+  runsOf: (child: TiptapNode) => InlineRun[],
+): InlineRun[][] {
+  const children = node.content ?? [];
+
+  if (children.every((child) => child.type === "text" || child.type === "hardBreak"))
+    return [runsOf(node)];
+
+  return children.flatMap((child) =>
+    child.type === "blockquote" ? quoteParagraphs(child, runsOf) : [runsOf(child)],
+  );
+}
+
+/**
  * Convierte el contenido de una sección en bloques de maquetación.
  *
  * Es una traducción pura del contenido. El título editorial no se inserta aquí:
@@ -357,6 +378,11 @@ export function sectionToBlocks(
           stanzaGap = Math.min(6, stanzaGap + 1);
           break;
         }
+        // «* * *» escrito a mano es un separador, no un párrafo con sangría.
+        if (isTypedSceneBreak(node)) {
+          pushRule(undefined);
+          break;
+        }
         const before = blocks.length;
         pushRuns("body", inlineRuns(node, counter, inlineOptions));
         if (stanzaGap && blocks[before] && node.attrs?.narrative)
@@ -394,9 +420,27 @@ export function sectionToBlocks(
         break;
       }
 
-      case "blockquote":
-        pushRuns("blockquote", inlineRuns(node, counter, inlineOptions));
+      case "blockquote": {
+        // Cada párrafo de la cita es un bloque: unirlos pegaba las frases
+        // («amor:No sé…») y convertía una carta entera en un solo párrafo.
+        const paragraphs = quoteParagraphs(node, (child) =>
+          child.type === "bulletList" || child.type === "orderedList"
+            ? listRuns(child, counter, inlineOptions)
+            : inlineRuns(child, counter, inlineOptions),
+        );
+        const first = blocks.length;
+        for (const runs of paragraphs) pushRuns("blockquote", runs);
+        const quote = blocks.slice(first);
+        quote.forEach((block, position) => {
+          if (position > 0) {
+            block.continuesQuote = true;
+            block.styleOverride = { ...block.styleOverride, spaceBeforePt: 0 };
+          }
+          if (position < quote.length - 1)
+            block.styleOverride = { ...block.styleOverride, spaceAfterPt: 0 };
+        });
         break;
+      }
 
       case "codeBlock":
         pushRuns("code", inlineRuns(node, counter, inlineOptions));
@@ -707,6 +751,11 @@ export function bookToBlocks(
         startsChapter: opensChapter,
         breaksBefore: followsMatter || section.pageBreakBefore === true,
         ...(opensRecto ? { openRecto: true } : {}),
+        // La página que solo lleva el título de una parte va sin folio, como
+        // la portadilla.
+        ...(hidesFolio || (sectionType === "PART" && contentBlocks.length === 0)
+          ? { hideFolio: true }
+          : {}),
       });
     }
 

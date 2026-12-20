@@ -54,6 +54,8 @@ export interface LayoutBlock {
   /** Separador del manuscrito, independiente de las reglas de los créditos. */
   sceneBreak?: boolean;
   sceneMark?: string;
+  /** Párrafo de una cita que sigue a otro de la misma cita: lleva sangría. */
+  continuesQuote?: boolean;
   styleOverride?: Partial<
     Pick<
       TypographyStyle,
@@ -751,8 +753,19 @@ export function* paginateSteps(
 
     if (block.kind === "rule") {
       const height = spaceBeforeMm + lineHeight + spaceAfterMm;
+      // Un separador de escena no puede cerrar la página: el lector no sabría
+      // si la escena cambia. Viaja con las primeras líneas de lo que sigue.
+      const following = blocks[blockIndex + 1];
+      const keepWithNext =
+        block.sceneBreak &&
+        following &&
+        following.kind !== "rule" &&
+        !following.startsChapter &&
+        !following.breaksBefore
+          ? Math.max(1, minAtBottom) * lineHeight
+          : 0;
 
-      if (usedHeightMm + height > heightMm && usedHeightMm > 0) {
+      if (usedHeightMm + height + keepWithNext > heightMm && usedHeightMm > 0) {
         flushPage();
       }
 
@@ -813,9 +826,15 @@ export function* paginateSteps(
       continue;
     }
 
+    const previous = blocks[blockIndex - 1];
     const indentMm =
       block.styleOverride?.firstLineIndentMm ??
-      (block.kind === "body" && block.firstOfSection
+      (block.kind === "blockquote" && block.continuesQuote
+        ? typography.body.firstLineIndentMm
+        : undefined) ??
+      // Tras un separador de escena el párrafo arranca sin sangría, como al
+      // empezar el capítulo.
+      (block.kind === "body" && (block.firstOfSection || previous?.sceneBreak === true)
         ? typography.firstParagraphNoIndent
           ? 0
           : typography.bodyFirstLineIndentMm

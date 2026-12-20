@@ -7,4 +7,4 @@
  * devolver un trabajo hecho con el motor anterior, que ya no se puede
  * reproducir.
  */
-export const EXPORT_ENGINE_VERSION = 4;
+export const EXPORT_ENGINE_VERSION = 5;

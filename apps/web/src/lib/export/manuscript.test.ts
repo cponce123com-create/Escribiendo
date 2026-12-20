@@ -20,6 +20,7 @@ import {
   loadManuscriptFromSnapshot,
   manuscriptHash,
   readSectionSnapshot,
+  sectionToBlocks,
 } from "./manuscript";
 
 const session = {
@@ -275,4 +276,29 @@ it("refuses to silently drop missing legacy sections", async () => {
   await expect(
     loadManuscriptForJob(session, "book-1", [{ id: "missing", version: 1 }]),
   ).rejects.toThrow(/archivo parcial/);
+});
+
+describe("cartas y separadores en el EPUB y el DOCX", () => {
+  it("cada párrafo de una cita es su propio bloque y «* * *» es un separador", () => {
+    const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const blocks = sectionToBlocks(
+      section({
+        content: {
+          type: "doc",
+          content: [
+            { type: "blockquote", content: [paragraph("Hola, amor:"), paragraph("No sé.")] },
+            paragraph("* * *"),
+            paragraph("Después."),
+          ],
+        },
+      }),
+    );
+
+    expect(blocks.map((block) => [block.kind, block.text])).toEqual([
+      ["quote", "Hola, amor:"],
+      ["quote", "No sé."],
+      ["rule", ""],
+      ["body", "Después."],
+    ]);
+  });
 });

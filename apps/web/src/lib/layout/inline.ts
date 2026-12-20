@@ -207,7 +207,30 @@ export function trimRuns(runs: readonly InlineRun[]): InlineRun[] {
     result.pop();
   }
 
-  return result.filter((run) => run.text.length > 0);
+  return closePunctuationGaps(result).filter((run) => run.text.length > 0);
+}
+
+/** Signos que nunca llevan espacio delante. */
+const CLOSING_PUNCTUATION = /^[,;:?!)\]»”]/u;
+
+/**
+ * Quita el espacio que queda delante de una coma, un punto y coma, dos puntos,
+ * un cierre de interrogación o exclamación, un paréntesis o unas comillas.
+ *
+ * Suele colarse al poner una palabra en cursiva con el espacio dentro
+ * («*lamentablemente *,»): en pantalla apenas se nota, pero en el libro deja
+ * la coma separada de su palabra. Se mira también entre tramos con distinto
+ * formato, que es donde aparece.
+ */
+function closePunctuationGaps(runs: InlineRun[]): InlineRun[] {
+  for (const [index, run] of runs.entries()) {
+    run.text = run.text.replace(/[ \u00a0]+(?=[,;:?!)\]»”])/gu, "");
+    const next = runs.slice(index + 1).find((candidate) => candidate.text.length > 0);
+    if (next && !run.footnote && CLOSING_PUNCTUATION.test(next.text))
+      run.text = run.text.replace(/[ \u00a0]+$/u, "");
+  }
+
+  return runs;
 }
 
 /** Tramos de una lista: cada elemento en su propia línea. */

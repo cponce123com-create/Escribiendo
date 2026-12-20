@@ -24,6 +24,7 @@ export {
   extractPlainText,
   parseTiptapDocument,
   tiptapDocumentSchema,
+  isTypedSceneBreak,
   type TiptapDocument,
   type TiptapMark,
   type TiptapNode,
