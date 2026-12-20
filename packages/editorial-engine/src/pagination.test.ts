@@ -988,3 +988,22 @@ describe("separadores de escena y citas", () => {
     ]);
   });
 });
+
+it("un separador de escena deja media línea de aire antes y después", () => {
+  const linea = lineHeightMm(ESTILO);
+  const result = paginate(
+    [
+      bloque("a", "Antes."),
+      { id: "s", kind: "rule", text: "", sceneBreak: true },
+      bloque("b", "Después."),
+    ],
+    GEOMETRY,
+    TIPOGRAFIA,
+  );
+  const separador = result.pages[0]!.blocks.find((block) => block.id === "s")!;
+
+  expect(separador.spaceBeforeMm).toBeCloseTo(linea / 2);
+  expect(separador.spaceAfterMm).toBeCloseTo(linea / 2);
+  // Tres líneas de texto más una de aire: la retícula no se rompe.
+  expect(result.pages[0]!.usedHeightMm).toBeCloseTo(linea * 4);
+});
