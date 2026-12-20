@@ -752,7 +752,13 @@ export function* paginateSteps(
     registerMarginNotes(block, usedHeightMm + spaceBeforeMm);
 
     if (block.kind === "rule") {
-      const height = spaceBeforeMm + lineHeight + spaceAfterMm;
+      // Un separador de escena respira: media línea en blanco antes y otra
+      // después. Suman una línea entera, así el texto que sigue no se sale de
+      // la retícula. Arriba de una página no hace falta el aire de antes.
+      const breath = block.sceneBreak ? lineHeight / 2 : 0;
+      const ruleBefore = spaceBeforeMm + (usedHeightMm > 0 ? breath : 0);
+      const ruleAfter = spaceAfterMm + breath;
+      const height = ruleBefore + lineHeight + ruleAfter;
       // Un separador de escena no puede cerrar la página: el lector no sabría
       // si la escena cambia. Viaja con las primeras líneas de lo que sigue.
       const following = blocks[blockIndex + 1];
@@ -777,8 +783,8 @@ export function* paginateSteps(
           kind: block.kind,
           style,
           lines: [],
-          spaceBeforeMm,
-          spaceAfterMm,
+          spaceBeforeMm: ruleBefore,
+          spaceAfterMm: ruleAfter,
           sectionId: block.sectionId,
           sectionTitle: block.sectionTitle,
           startsChapter: block.startsChapter,
