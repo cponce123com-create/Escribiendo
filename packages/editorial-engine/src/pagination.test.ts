@@ -942,3 +942,49 @@ describe("huecos al pie con mínimos de tres líneas", () => {
     expect(lineas("strict", 4)[0]).toEqual([["a", LINEAS_POR_PAGINA - 4]]);
   });
 });
+
+describe("separadores de escena y citas", () => {
+  const separador = (id: string): LayoutBlock => ({
+    id,
+    kind: "rule",
+    text: "",
+    sceneBreak: true,
+  });
+
+  it("un separador no cierra la página: pasa con las líneas que lo siguen", () => {
+    // Relleno que deja una sola línea libre: cabe el separador, no el texto.
+    const relleno = palabrasiguales(PALABRAS_POR_LINEA * (LINEAS_POR_PAGINA - 1));
+    const result = paginate(
+      [bloque("a", relleno), separador("s"), bloque("b", palabrasiguales(PALABRAS_POR_LINEA * 3))],
+      GEOMETRY,
+      TIPOGRAFIA,
+    );
+    const pageOf = (id: string) =>
+      result.pages.findIndex((page) => page.blocks.some((block) => block.id === id));
+
+    expect(pageOf("s")).toBe(pageOf("b"));
+    expect(result.pages[0]!.blocks.at(-1)?.sceneBreak).not.toBe(true);
+  });
+
+  it("tras un separador el párrafo empieza sin sangría; en una carta, sí la lleva", () => {
+    const tipografia = { ...TIPOGRAFIA, body: { ...ESTILO, firstLineIndentMm: 5 } };
+    const result = paginate(
+      [
+        bloque("a", "Antes.", { firstOfSection: true }),
+        bloque("b", "Sigue."),
+        separador("s"),
+        bloque("c", "Después."),
+        bloque("q1", "Hola, amor:", { kind: "blockquote" }),
+        bloque("q2", "No sé.", { kind: "blockquote", continuesQuote: true }),
+      ],
+      GEOMETRY,
+      tipografia,
+    );
+    const indent = (id: string) =>
+      result.pages[0]!.blocks.find((block) => block.id === id)!.firstLineIndentMm;
+
+    expect([indent("a"), indent("b"), indent("c"), indent("q1"), indent("q2")]).toEqual([
+      0, 5, 0, 0, 5,
+    ]);
+  });
+});

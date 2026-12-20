@@ -908,3 +908,92 @@ describe("páginas propias de los preliminares", () => {
     expect(sections.map((section) => section.pageBreakBefore)).toEqual([true, true, false, false]);
   });
 });
+
+describe("cartas, separadores y puntuación pegados desde Word", () => {
+  const parrafo = (...content: unknown[]) => ({ type: "paragraph", content });
+  const texto = (text: string, marks?: unknown[]) => ({
+    type: "text",
+    text,
+    ...(marks ? { marks } : {}),
+  });
+
+  it("una cita conserva sus párrafos en lugar de pegar las frases", () => {
+    const blocks = sectionToBlocks(
+      seccion(
+        documento({
+          type: "blockquote",
+          content: [
+            parrafo(texto("Hola, amor:")),
+            parrafo(texto("No sé si las cartas llegan a donde estás.")),
+            parrafo(texto("Te quiero.")),
+          ],
+        }),
+      ),
+    );
+
+    expect(blocks.map((block) => [block.kind, block.text])).toEqual([
+      ["blockquote", "Hola, amor:"],
+      ["blockquote", "No sé si las cartas llegan a donde estás."],
+      ["blockquote", "Te quiero."],
+    ]);
+    // Aire antes y después de la carta, no entre sus párrafos.
+    expect(blocks.map((block) => block.styleOverride ?? {})).toEqual([
+      { spaceAfterPt: 0 },
+      { spaceBeforePt: 0, spaceAfterPt: 0 },
+      { spaceBeforePt: 0 },
+    ]);
+    expect(blocks.map((block) => block.continuesQuote ?? false)).toEqual([false, true, true]);
+  });
+
+  it("«* * *» escrito a mano se compone como el separador del editor", () => {
+    const blocks = sectionToBlocks(
+      seccion(
+        documento(
+          parrafo(texto("Fin de la escena.")),
+          ...["* * *", "***", " #  ", "⁂", "— * —"].map((mark) => parrafo(texto(mark))),
+          parrafo(texto("*Ojo*: esto es texto.")),
+          parrafo(texto("—")),
+        ),
+      ),
+    );
+
+    expect(blocks.map((block) => (block.sceneBreak ? "separador" : block.text))).toEqual([
+      "Fin de la escena.",
+      "separador",
+      "separador",
+      "separador",
+      "separador",
+      "separador",
+      "*Ojo*: esto es texto.",
+      "—",
+    ]);
+  });
+
+  it("no deja la coma separada de una palabra en cursiva", () => {
+    const [block] = sectionToBlocks(
+      seccion(
+        documento(
+          parrafo(
+            texto("Borró "),
+            texto("lamentablemente ", [{ type: "italic" }]),
+            texto(", que sonaba a súplica ; luego ( nada )."),
+          ),
+        ),
+      ),
+    );
+
+    expect(block?.text).toBe("Borró lamentablemente, que sonaba a súplica; luego ( nada).");
+  });
+
+  it("la página que solo lleva el título de una parte va sin folio", () => {
+    const parte = { ...seccion(documento(), "La casa de los recuerdos"), id: "p", type: "PART" };
+    const capitulo = {
+      ...seccion(documento(parrafo(texto("El segundo día fue peor."))), "Capítulo 1"),
+      id: "c",
+    };
+    const blocks = bookToBlocks([parte, capitulo]);
+
+    expect(blocks.find((block) => block.sectionId === "p")?.hideFolio).toBe(true);
+    expect(blocks.filter((block) => block.sectionId === "c").some((b) => b.hideFolio)).toBe(false);
+  });
+});

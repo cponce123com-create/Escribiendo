@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import {
   emptyTiptapDocument,
+  isTypedSceneBreak,
   parseTiptapDocument,
   type TiptapDocument,
 } from "@escribiendo/book-schema";
@@ -19,7 +20,7 @@ import {
 } from "@escribiendo/editorial-engine";
 import { editorialImageFromNode } from "@/lib/layout/image";
 import { inlineRuns, trimRuns, type FootnoteCounter } from "@/lib/layout/inline";
-import { seccionesExportables } from "@/lib/layout/blocks";
+import { quoteParagraphs, seccionesExportables } from "@/lib/layout/blocks";
 import { createHash } from "node:crypto";
 
 /**
@@ -636,6 +637,10 @@ export function sectionToBlocks(
           blocks.push({ kind: "body", text: "\u00a0", bookIndent: 0 });
           break;
         }
+        if (isTypedSceneBreak(node)) {
+          blocks.push({ kind: "rule", text: "" });
+          break;
+        }
         const before = blocks.length;
         pushRuns("body", inlineRuns(node, counter));
         const block = blocks[before],
@@ -653,7 +658,9 @@ export function sectionToBlocks(
       }
 
       case "blockquote":
-        pushRuns("quote", inlineRuns(node, counter));
+        // Un bloque por párrafo: si no, las frases de una carta salen pegadas.
+        for (const runs of quoteParagraphs(node, (child) => inlineRuns(child, counter)))
+          pushRuns("quote", runs);
         break;
 
       case "codeBlock":
