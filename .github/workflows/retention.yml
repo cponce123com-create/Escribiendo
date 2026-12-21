@@ -46,9 +46,10 @@ jobs:
           exit "$faltan"
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
-      - name: Aplicar política de retención
+      - name: Simular o aplicar política de retención
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          # Solo una ejecución manual con dry_run desactivado puede borrar.
+          DRY_RUN: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             pnpm retention:clean --dry-run
