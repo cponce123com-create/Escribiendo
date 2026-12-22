@@ -329,9 +329,12 @@ function chapterXhtml(
 
       if (src) {
         body.push(
-          `<figure class="image align-${escapeXml(alignment)}" style="width: ${widthPercent}%">` +
+          `<figure class="image align-${escapeXml(alignment)}" style="width: ${widthPercent}%${block.image?.placement === "page" ? "; break-before: page; break-after: page" : ""}">` +
             `<img src="${escapeXml(embedded ?? src)}" alt="${escapeXml(alt || caption || "Imagen del libro")}"/>` +
-            (caption.length > 0 ? `<figcaption>${escapeXml(caption)}</figcaption>` : "") +
+            // El texto alternativo describe la imagen a quien no la ve; no es un pie.
+            (block.image?.caption?.trim()
+              ? `<figcaption>${escapeXml(block.image.caption)}</figcaption>`
+              : "") +
             `</figure>`,
         );
       } else if (caption.length > 0) {

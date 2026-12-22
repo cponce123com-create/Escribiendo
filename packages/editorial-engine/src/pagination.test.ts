@@ -1007,3 +1007,78 @@ it("un separador de escena deja media línea de aire antes y después", () => {
   // Tres líneas de texto más una de aire: la retícula no se rompe.
   expect(result.pages[0]!.usedHeightMm).toBeCloseTo(linea * 4);
 });
+
+describe("colocación de ilustraciones", () => {
+  const GEOMETRY = {
+    pageWidthMm: 150,
+    pageHeightMm: 210,
+    marginTopMm: 26,
+    marginBottomMm: 14,
+    marginInnerMm: 20,
+    marginOuterMm: 20,
+    chapterStartsRecto: false,
+  };
+  const text = (id: string, words: number): LayoutBlock => ({
+    id,
+    kind: "body",
+    text: Array.from({ length: words }, () => "palabra").join(" "),
+  });
+  const picture = (id: string, placement?: "auto" | "page" | "flow"): LayoutBlock => ({
+    id,
+    kind: "image",
+    text: "",
+    image: { widthPx: 1600, heightPx: 900, ...(placement ? { placement } : {}) },
+  });
+  const run = (...blocks: LayoutBlock[]) => paginate(blocks, GEOMETRY, undefined).pages;
+  /** Páginas con texto suficiente para que la imagen final no quepa. */
+  const filler = text("texto", 220);
+
+  it("centra la imagen que se queda sola y le quita el folio", () => {
+    const pages = run(filler, picture("fin", "auto"), {
+      ...text("sig", 5),
+      startsChapter: true,
+    });
+    const page = pages.find((item) => item.blocks[0]?.id === "fin")!;
+    const block = page.blocks[0]!;
+
+    expect(page.blocks).toHaveLength(1);
+    expect(page.hideFolio).toBe(true);
+    // Mismo blanco arriba y abajo de la hoja, aunque los márgenes sean distintos.
+    expect(26 + block.spaceBeforeMm).toBeCloseTo((210 - block.imageLayout!.totalHeightMm) / 2);
+    // La página cuenta: la siguiente lleva el folio que le toca.
+    expect(pages[page.index]!.folio).toBe(page.folio + 1);
+  });
+
+  it("no centra si hay texto en la página o si se pide seguir al texto", () => {
+    const withText = run(picture("a", "auto"), text("b", 20))[0]!;
+    expect(withText.blocks[0]!.spaceBeforeMm).toBe(0);
+    expect(withText.hideFolio).toBeUndefined();
+
+    const flow = run(picture("a", "flow"))[0]!;
+    expect(flow.blocks[0]!.spaceBeforeMm).toBe(0);
+    expect(flow.hideFolio).toBeUndefined();
+  });
+
+  it("deja aire alrededor y mantiene la retícula del texto", () => {
+    const [page] = run(text("a", 10), picture("b", "auto"), text("c", 10));
+    const block = page!.blocks[1]!;
+    const line = lineHeightMm(block.style);
+    const lines =
+      (block.spaceBeforeMm + block.imageLayout!.totalHeightMm + block.spaceAfterMm) / line;
+
+    expect(block.spaceBeforeMm).toBeGreaterThanOrEqual(line - 1e-6);
+    expect(block.spaceAfterMm).toBeGreaterThanOrEqual(line - 1e-6);
+    expect(lines).toBeCloseTo(Math.round(lines), 6);
+  });
+
+  it("reserva una página propia cuando se pide", () => {
+    const pages = run(text("a", 10), picture("b", "page"), text("c", 10));
+
+    expect(pages.map((page) => page.blocks.map((block) => block.id))).toEqual([
+      ["a"],
+      ["b"],
+      ["c"],
+    ]);
+    expect(pages[1]!.blocks[0]!.spaceBeforeMm).toBeGreaterThan(20);
+  });
+});

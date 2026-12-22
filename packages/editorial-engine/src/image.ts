@@ -10,7 +10,22 @@ import { breakIntoLines, type MeasureOptions } from "./measure";
 
 export type ImageAlignment = "left" | "center" | "right";
 
+/**
+ * Colocación en la página.
+ *
+ * - `auto`: sigue al texto; si se queda sola en una página, se centra en ella.
+ * - `page`: ocupa siempre una página propia, centrada.
+ * - `flow`: sigue al texto y nunca se centra en vertical.
+ */
+export type ImagePlacement = "auto" | "page" | "flow";
+
+export function normalizeImagePlacement(value: unknown): ImagePlacement {
+  return value === "page" || value === "flow" ? value : "auto";
+}
+
 export interface EditorialImage {
+  /** Sin valor, la imagen pertenece a una página ya diseñada y no se recoloca. */
+  placement?: ImagePlacement;
   src?: string;
   alt?: string;
   /** Pie de imagen. Se compone debajo, en cuerpo menor. */

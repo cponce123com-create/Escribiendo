@@ -60,7 +60,9 @@ test("la exportación avisa de los cambios que solo están en este equipo", asyn
   });
 
   await page.goto(`/books/${bookId}/sections/${section.id}`);
-  const editor = page.locator('.ProseMirror[contenteditable="true"]');
+  const editor = page.locator(
+    '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
+  );
   await expect(editor).toBeVisible();
   // El servidor deja de aceptar guardados: el texto queda en el navegador.
   await page.route("**/sections/**", (route) =>
@@ -68,6 +70,7 @@ test("la exportación avisa de los cambios que solo están en este equipo", asyn
   );
   await editor.click();
   await page.keyboard.type("Texto que no llegó al servidor. ");
+  await expect(editor).toContainText("Texto que no llegó al servidor.");
   await page.waitForTimeout(1_500);
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto(`/books/${bookId}/export`);
@@ -90,4 +93,36 @@ test("el plan se crea desde el manuscrito y el avance se marca en grupo", async 
 
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("una ilustración que se queda sola va centrada y sin folio", async ({ page }) => {
+  const bookId = await createBook(page);
+  await prisma.bookSection.update({
+    where: {
+      id: (await prisma.bookSection.findFirstOrThrow({ where: { bookId, title: "El regreso" } }))
+        .id,
+    },
+    data: {
+      content: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Fin del camino." }] },
+          {
+            type: "image",
+            attrs: { alt: "Cierre", widthPx: 1600, heightPx: 900, placement: "page" },
+          },
+        ],
+      },
+    },
+  });
+  await page.goto(`/books/${bookId}/layout`);
+  await page.getByRole("button", { name: "Aplicar plantilla" }).click();
+  await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
+  await page.goto(`/books/${bookId}/preview`);
+
+  const sheet = page.locator('figure[id^="hoja-"]').filter({
+    has: page.locator('[data-block-kind="image"]'),
+  });
+  await expect(sheet).toHaveCount(1);
+  await expect(sheet.locator("[data-block-kind]")).toHaveCount(1);
 });
