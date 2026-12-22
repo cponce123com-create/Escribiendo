@@ -469,7 +469,7 @@ test.describe("Maquetación", () => {
       await openLayout(page);
       const option = page.getByLabel("Tamaño de página").locator(`option[value="${other.id}"]`);
       await expect(option).toHaveCount(0);
-      await page.getByRole("button", { name: /Incluir los tamaños de otros libros/ }).click();
+      await page.getByRole("button", { name: /Ver de otros libros/ }).click();
       await expect(option).toHaveText(/^Otro libro · /);
     } finally {
       await prisma.layoutProfile.delete({ where: { id: other.id } });

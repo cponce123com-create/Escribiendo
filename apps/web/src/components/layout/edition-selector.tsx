@@ -424,56 +424,59 @@ export function EditionSelector({
                 ))}
               </select>
             </label>
-            <label className="field-label min-w-0">
-              Tamaño de página
-              <select
-                className="field-input mt-2 min-h-11 w-full min-w-0"
-                value={paperSize}
-                onChange={(e) =>
-                  change({
-                    size:
-                      modern && Object.hasOwn(trimChoices, e.target.value)
-                        ? trimKey(e.target.value, composition)
-                        : e.target.value,
-                    copy: false,
-                  })
-                }
-              >
-                {/* Si el libro usa un tamaño de la lista, su perfil sería la misma opción repetida. */}
-                {current &&
-                  ([size, initial.size].includes(current.id) ||
-                    !isAutomaticProfile(current.name)) &&
-                  profileOption(current)}
-                <option value="template">
-                  Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
-                </option>
-                {Object.entries(trimLabels).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
+            <div className="relative min-w-0">
+              <label className="field-label block min-w-0">
+                Tamaño de página
+                <select
+                  className="field-input mt-2 min-h-11 w-full min-w-0"
+                  value={paperSize}
+                  onChange={(e) =>
+                    change({
+                      size:
+                        modern && Object.hasOwn(trimChoices, e.target.value)
+                          ? trimKey(e.target.value, composition)
+                          : e.target.value,
+                      copy: false,
+                    })
+                  }
+                >
+                  {/* Si el libro usa un tamaño de la lista, su perfil sería la misma opción repetida. */}
+                  {current &&
+                    ([size, initial.size].includes(current.id) ||
+                      !isAutomaticProfile(current.name)) &&
+                    profileOption(current)}
+                  <option value="template">
+                    Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
                   </option>
-                ))}
-                {ownProfiles.length > 0 && (
-                  <optgroup label="Mis perfiles">{ownProfiles.map(profileOption)}</optgroup>
-                )}
-                {allProfiles && automatic.length > 0 && (
-                  <optgroup label="De otros libros y plantillas">
-                    {automatic.map(profileOption)}
-                  </optgroup>
-                )}
-              </select>
-            </label>
-            {automatic.length > 0 && (
-              <button
-                type="button"
-                className="justify-self-start text-left text-xs text-accent underline"
-                aria-expanded={allProfiles}
-                onClick={() => setAllProfiles(!allProfiles)}
-              >
-                {allProfiles
-                  ? "Ocultar los tamaños de otros libros"
-                  : `Incluir los tamaños de otros libros (${automatic.length})`}
-              </button>
-            )}
+                  {Object.entries(trimLabels).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                  {ownProfiles.length > 0 && (
+                    <optgroup label="Mis perfiles">{ownProfiles.map(profileOption)}</optgroup>
+                  )}
+                  {allProfiles && automatic.length > 0 && (
+                    <optgroup label="De otros libros y plantillas">
+                      {automatic.map(profileOption)}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+              {/* En la línea del título: «Aplicar plantilla» debe seguir a la vista en un portátil. */}
+              {automatic.length > 0 && (
+                <button
+                  type="button"
+                  className="absolute right-0 top-0 whitespace-nowrap text-xs text-accent underline"
+                  aria-expanded={allProfiles}
+                  onClick={() => setAllProfiles(!allProfiles)}
+                >
+                  {allProfiles
+                    ? "Ocultar otros libros"
+                    : `Ver de otros libros (${automatic.length})`}
+                </button>
+              )}
+            </div>
           </div>
           <input type="hidden" name="trim" value={copy && source ? source.id : size} />
           {!saved && (
