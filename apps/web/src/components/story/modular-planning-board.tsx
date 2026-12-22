@@ -13,6 +13,7 @@ import {
   type FormEvent,
   type CSSProperties,
 } from "react";
+import { useStudioMode } from "@/components/app/studio-mode";
 import Link from "next/link";
 import Image from "next/image";
 import { StudioIcon } from "@/components/books/studio-icon";
@@ -554,6 +555,7 @@ export function ModularPlanningBoard({
   initialSearch?: string;
   initialTrashOpen?: boolean;
 }) {
+  const { advanced } = useStudioMode();
   const [view, setView] = useState<"structure" | "flow" | "timeline" | "advance">("structure");
   const [density, setDensity] = useState<"map" | "cards">("map");
   const compact = view === "structure" && density === "map";
@@ -1500,14 +1502,18 @@ export function ModularPlanningBoard({
               <StudioIcon name="people" />
               Personajes
             </Link>
-            <Link href={`/worlds?book=${data.book.id}`}>
-              <StudioIcon name="pin" />
-              Lugares
-            </Link>
-            <Link href={`/narrative?book=${data.book.id}`}>
-              <StudioIcon name="timeline" />
-              Laboratorio
-            </Link>
+            {advanced && (
+              <>
+                <Link href={`/worlds?book=${data.book.id}`}>
+                  <StudioIcon name="pin" />
+                  Lugares
+                </Link>
+                <Link href={`/narrative?book=${data.book.id}`}>
+                  <StudioIcon name="timeline" />
+                  Laboratorio
+                </Link>
+              </>
+            )}
             <Link href={`/planning?book=${data.book.id}&view=guides`}>
               <StudioIcon name="bulb" />
               Guías para IA

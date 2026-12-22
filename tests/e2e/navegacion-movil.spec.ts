@@ -13,7 +13,7 @@ test("la navegación móvil conserva el foco y permite llegar a todas las herram
   await trigger.click();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Panel" })).toHaveAttribute("aria-current", "page");
-  await expect(dialog.getByRole("link")).toHaveCount(11);
+  await expect(dialog.getByRole("link")).toHaveCount(8);
   expect(resume((await auditar(page)).graves, "menú móvil")).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();

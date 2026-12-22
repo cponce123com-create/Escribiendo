@@ -11,6 +11,7 @@ describe("preferencias de escritura", () => {
       fontSize: 19,
       lineHeight: 1.7,
       focusMode: true,
+      spellcheck: true,
       editorialRulesEnabled: {},
     });
     expect(DEFAULT_WRITING_PREFERENCES.editorialRulesEnabled).toEqual({});

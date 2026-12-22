@@ -8,6 +8,7 @@ const empty: DashboardProps = {
   canCreate: false,
   canEdit: false,
   continueSection: null,
+  mode: { advanced: true, team: true },
   totals: { books: 0, words: 0, chapters: 0, members: 1 },
   books: [],
   activity: [],
@@ -92,6 +93,16 @@ describe("panel editorial", () => {
     ] as const) {
       expect(statLinks.filter(([tag]) => tag.includes(`href="${href}"`))).toHaveLength(count);
     }
+  });
+  it("sin modo avanzado ni equipo deja solo los accesos esenciales", () => {
+    const html = renderToStaticMarkup(
+      createElement(Dashboard, { ...empty, mode: { advanced: false, team: false } }),
+    );
+    expect(html).toContain('href="/planning"');
+    expect(html).toContain('href="/characters"');
+    expect(html).not.toContain('href="/worlds"');
+    expect(html).not.toContain('href="/team"');
+    expect(html).not.toContain("Más herramientas");
   });
   it("ofrece accesos móviles reales y despliega las opciones avanzadas", () => {
     const html = renderToStaticMarkup(createElement(Dashboard, empty));

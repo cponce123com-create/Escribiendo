@@ -2,9 +2,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { laboratoryTools } from "@/lib/books/laboratory-navigation";
-const mocks = vi.hoisted(() => ({ book: vi.fn(), tree: vi.fn(), count: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  advanced: vi.fn(),
+  book: vi.fn(),
+  tree: vi.fn(),
+  count: vi.fn(),
+}));
 vi.mock("@/lib/books/editorial-analysis", () => ({ analyzeBookEditorially: vi.fn() }));
 vi.mock("@/lib/books/narrative-continuity", () => ({ loadNarrativeContinuity: vi.fn() }));
+vi.mock("@/lib/studio-mode/cookie", () => ({ isAdvancedMode: mocks.advanced }));
 vi.mock("@/lib/auth/session", () => ({
   requireSession: async () => ({ workspace: { id: "workspace" } }),
 }));
@@ -18,6 +24,7 @@ vi.mock("next/navigation", () => ({
 import LaboratoryPage from "./page";
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.advanced.mockResolvedValue(true);
   mocks.book.mockResolvedValue({ id: "book", title: "El río", wordCount: 120 });
   mocks.tree.mockResolvedValue([{ id: "chapter", type: "CHAPTER", title: "Uno", children: [] }]);
   mocks.count.mockResolvedValue(2);
@@ -48,4 +55,16 @@ it("rechaza un libro ajeno sin consultar personajes o secciones", async () => {
 });
 it("un manuscrito vacío no enlaza una sección inexistente", () => {
   expect(laboratoryTools("book")[0]?.href).toBe("/books/book/edit");
+});
+
+it("sin modo avanzado ofrece solo ortografía, repeticiones e inconsistencias", async () => {
+  mocks.advanced.mockResolvedValue(false);
+  const html = renderToStaticMarkup(
+    await LaboratoryPage({ params: Promise.resolve({ bookId: "book" }) }),
+  );
+  expect(html).toContain("Revisar mi libro");
+  for (const name of ["Ortografía", "Repeticiones", "Inconsistencias"])
+    expect(html).toContain(`>${name}</h2>`);
+  expect(html).not.toContain("Ritmo narrativo");
+  expect(html).toContain("/books/book/sections/chapter");
 });

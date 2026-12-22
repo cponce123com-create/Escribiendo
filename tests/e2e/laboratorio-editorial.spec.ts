@@ -1,5 +1,10 @@
+import { enableAdvancedMode } from "./support/session";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await enableAdvancedMode(page, baseURL);
+});
 
 /** Requiere PostgreSQL E2E aislado; no ejecutar el setup sobre producción. */
 test("laboratorio: navegación y análisis de un capítulo sin alterar el manuscrito", async ({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildZip, crc32 } from "./zip";
+import { buildZip, crc32, streamZip, type ZipEntry } from "./zip";
 import { zipEntries } from "./test-utils";
 
 /** Compara dos arreglos de bytes sin depender de los tipos de Node. */
@@ -142,4 +142,20 @@ it("stores already-compressed illustrations byte-for-byte while compressing text
   expect(entries[0]?.method).toBe(0);
   expect(entries[0]?.data).toEqual(image);
   expect(entries[1]?.method).toBe(8);
+});
+
+it("el ZIP entregado por trozos es idéntico al construido en memoria", async () => {
+  const date = new Date("2026-12-22T10:00:00.000Z");
+  const entries: ZipEntry[] = [
+    { name: "libro.json", data: new TextEncoder().encode('{"titulo":"El río"}') },
+    { name: "vacio.txt", data: new Uint8Array(0) },
+    { name: "imagenes/001.jpg", data: new Uint8Array([255, 216, 255, 0, 1, 2]) },
+  ];
+  async function* source() {
+    yield* entries;
+  }
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of streamZip(source(), date)) chunks.push(chunk);
+
+  expect(Buffer.concat(chunks).equals(Buffer.from(buildZip(entries, date)))).toBe(true);
 });

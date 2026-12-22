@@ -7,9 +7,20 @@ import { getBook, getSectionTree } from "@/lib/books/queries";
 import { flattenSectionTree } from "@/lib/books/section-tree";
 import { laboratoryTools } from "@/lib/books/laboratory-navigation";
 import { prisma } from "@/lib/db";
+import { SimpleReview } from "@/components/books/simple-review";
+import { isAdvancedMode } from "@/lib/studio-mode/cookie";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
 
-export const metadata = { title: "Laboratorio Editorial" };
+export const metadata = { title: "Revisar mi libro" };
+const REVIEWABLE_TYPES = [
+  "CHAPTER",
+  "SUBCHAPTER",
+  "PROLOGUE",
+  "INTRODUCTION",
+  "INTERLUDE",
+  "EPILOGUE",
+];
+
 export default async function LaboratoryPage({
   params,
   searchParams,
@@ -21,6 +32,31 @@ export default async function LaboratoryPage({
   const { bookId } = await params;
   const book = await getBook(session, bookId);
   if (!book) notFound();
+  if (!(await isAdvancedMode())) {
+    const chapters = flattenSectionTree(await getSectionTree(session, bookId))
+      .filter((node) => REVIEWABLE_TYPES.includes(node.type))
+      .map(({ id, title }) => ({ id, title }));
+    return (
+      <div className="mx-auto max-w-6xl space-y-6">
+        <header className="space-y-2">
+          <p className="eyebrow">
+            <Link className="underline" href={`/books/${bookId}`}>
+              {book.title}
+            </Link>
+          </p>
+          <h1 className="font-serif text-3xl text-ink sm:text-4xl">Revisar mi libro</h1>
+          <p className="max-w-3xl text-sm leading-relaxed text-ink-soft">
+            Tres pasadas antes de maquetar. Nada se cambia sin que tú lo decidas.
+          </p>
+        </header>
+        <BookFlowNav bookId={bookId} current="edit" />
+        <SimpleReview bookId={bookId} sections={chapters} />
+        <Link className="btn btn-primary" href={`/books/${bookId}/layout`}>
+          Siguiente: maquetación →
+        </Link>
+      </div>
+    );
+  }
   const [tree, characterCount] = await Promise.all([
     getSectionTree(session, bookId),
     prisma.storyCharacter.count({
@@ -28,11 +64,7 @@ export default async function LaboratoryPage({
     }),
   ]);
   const sections = flattenSectionTree(tree);
-  const first = sections.find((node) =>
-    ["CHAPTER", "SUBCHAPTER", "PROLOGUE", "INTRODUCTION", "INTERLUDE", "EPILOGUE"].includes(
-      node.type,
-    ),
-  );
+  const first = sections.find((node) => REVIEWABLE_TYPES.includes(node.type));
   const tools = laboratoryTools(bookId, first?.id);
   const groups = [
     { title: "Corrección y estilo", ids: ["ortografia", "estilo", "repeticiones", "legibilidad"] },

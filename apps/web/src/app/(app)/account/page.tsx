@@ -6,6 +6,8 @@ import {
   RevokeOtherSessionsForm,
 } from "@/components/account/account-forms";
 import { ShieldIcon } from "@/components/icons";
+import { ToolsModeSection } from "@/components/account/tools-mode-section";
+import { getStudioMode } from "@/lib/studio-mode/cookie";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import {
@@ -64,6 +66,7 @@ export default async function AccountPage() {
     },
   });
 
+  const mode = await getStudioMode(session);
   const now = new Date();
   const activeSessions = sessions.filter(
     (entry) => !entry.revokedAt && entry.expiresAt > now,
@@ -76,7 +79,7 @@ export default async function AccountPage() {
           Mi cuenta
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Gestiona tu perfil, contraseña y sesiones.
+          Gestiona tu perfil, tus herramientas, tu contraseña y tus sesiones.
         </p>
       </header>
 
@@ -140,6 +143,8 @@ export default async function AccountPage() {
           </div>
         </section>
       </div>
+
+      <ToolsModeSection advanced={mode.advanced} />
 
       <section className="panel p-6" aria-labelledby="sessions-title">
         <div className="flex flex-wrap items-start justify-between gap-4">

@@ -3,6 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExportPanel } from "@/components/export/export-panel";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
+import { pageGeometryFromProfile, textBlockSize } from "@escribiendo/editorial-engine";
+import { FinalReviewPanel } from "@/components/export/final-review-panel";
+import { getBookCover } from "@/lib/books/covers";
+import { prisma } from "@/lib/db";
+import { legalPageIssues, loadBookMatter } from "@/lib/editorial/book-matter";
+import { buildFinalReview } from "@/lib/export/final-review";
 import { ImageProblemsNotice } from "@/components/books/image-problems-notice";
 import { PendingDraftsNotice } from "@/components/books/pending-drafts-notice";
 import { imageProblems } from "@/lib/editorial/image-problems";
@@ -50,11 +56,24 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
     notFound();
   }
 
-  const [edition, jobs, sections] = await Promise.all([
+  const [edition, jobs, sections, cover, openComments] = await Promise.all([
     getBookEdition(session, book.id),
     listExportJobs(session, book.id),
     loadPreviewSections(session, book.id),
+    getBookCover(session, book.id),
+    prisma.editorialComment.count({
+      where: { bookId: book.id, status: "OPEN", deletedAt: null },
+    }),
   ]);
+  const problems = imageProblems(sections);
+  const review = buildFinalReview({
+    bookId: book.id,
+    sections,
+    textArea: edition?.profile ? textBlockSize(pageGeometryFromProfile(edition.profile)) : null,
+    hasCover: cover !== null,
+    legalIssues: legalPageIssues(await loadBookMatter(session, book.id, sections)),
+    openComments,
+  });
 
   const canExport = canPerform(session.workspace.role, "export:create");
 
@@ -91,12 +110,14 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
       </header>
 
       <BookFlowNav userId={session.user.id} bookId={book.id} current="export" />
-      <PendingDraftsNotice
-        userId={session.user.id}
-        bookId={book.id}
-        sections={sections.map(({ id, title }) => ({ id, title }))}
-      />
-      <ImageProblemsNotice bookId={book.id} problems={imageProblems(sections)} />
+      <FinalReviewPanel items={review} problems={problems.length}>
+        <PendingDraftsNotice
+          userId={session.user.id}
+          bookId={book.id}
+          sections={sections.map(({ id, title }) => ({ id, title }))}
+        />
+        <ImageProblemsNotice bookId={book.id} problems={problems} />
+      </FinalReviewPanel>
 
       <section className="panel p-6" aria-label="generar archivo">
         <p className="meta-label">Generar</p>
@@ -124,6 +145,22 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
           <Link className="btn btn-secondary mt-4" href={`/books/${book.id}/cubierta`}>
             Preparar la cubierta
           </Link>
+        </section>
+      ) : null}
+
+      {canExport ? (
+        <section className="panel p-6" aria-labelledby="backup-title">
+          <p className="meta-label">Seguridad</p>
+          <h2 id="backup-title" className="mt-1.5 font-serif text-2xl text-ink">
+            Copia completa del libro
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+            Un ZIP con todos los capítulos, tus notas, los personajes, el plan y las imágenes
+            originales. Guárdalo fuera de tu computadora.
+          </p>
+          <a className="btn btn-secondary mt-4" href={`/api/books/${book.id}/backup`} download>
+            Descargar copia completa
+          </a>
         </section>
       ) : null}
 
