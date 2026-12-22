@@ -55,6 +55,9 @@ export async function createShareLinkAction(
 
   const { bookId, label, days, scope } = parsed.data;
   const requested = scope === "sections" ? [...new Set(parsed.data.sectionIds)] : [];
+  // Ante una selección contradictoria se comparte de menos, nunca de más.
+  if (scope === "book" && parsed.data.sectionIds.length > 0)
+    return errorState("Confirma si compartes el libro entero o solo algunos capítulos.");
   if (scope === "sections" && requested.length === 0)
     return errorState("Elige al menos un capítulo o comparte el libro entero.");
 

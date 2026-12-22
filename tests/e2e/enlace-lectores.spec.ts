@@ -29,10 +29,16 @@ test("un lector sin cuenta lee solo lo compartido hasta que se anula el enlace",
   await page.goto(`/books/${bookId}/compartir`);
   await page.getByLabel("Para quién es").fill("Rosa");
   await page.getByLabel("Solo algunos capítulos").check();
+  // Tras un error se conserva la elección: no vuelve sola a «libro entero».
+  await page.getByRole("button", { name: "Crear enlace" }).click();
+  await expect(page.getByText(/Elige al menos un capítulo/u)).toBeVisible();
+  await expect(page.getByLabel("Solo algunos capítulos")).toBeChecked();
+  await expect(page.getByLabel("Para quién es")).toHaveValue("Rosa");
   await page.getByLabel("La salida").check();
   await page.getByRole("button", { name: "Crear enlace" }).click();
   const url = await page.getByLabel(/Copia el enlace ahora/u).inputValue();
   expect(url).toContain("/lectura/");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
 
   // La base de datos no guarda el enlace, solo su huella.
   const token = url.split("/").pop()!;

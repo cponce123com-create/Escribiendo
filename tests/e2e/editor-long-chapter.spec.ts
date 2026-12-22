@@ -17,6 +17,7 @@ test("revisión y guardado de capítulo largo", async ({ page }) => {
   // Chromium ya carga la sesión guardada por el proyecto de preparación.
   await book(page);
   const ed = page.locator(".ProseMirror").first();
+  await expect(ed).toBeEditable();
   await ed.fill(
     "Esa noche volvió a buscar la carta.\nEsa noche volvió a buscar la carta.\n" +
       "El camino cruzaba la laguna detrás de la casa. ".repeat(1500),
