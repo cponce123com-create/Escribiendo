@@ -159,7 +159,7 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
             originales. Guárdalo fuera de tu computadora.
           </p>
           <a className="btn btn-secondary mt-4" href={`/api/books/${book.id}/backup`} download>
-            Descargar copia completa
+            Guardar copia completa
           </a>
         </section>
       ) : null}

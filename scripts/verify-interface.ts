@@ -144,6 +144,8 @@ vm.runInNewContext(modularSource, {
             height,
           }),
       };
+    if (id === "@/components/app/studio-mode")
+      return { useStudioMode: () => ({ advanced: true, team: true }) };
     if (id === "@/components/books/studio-icon") return studioExports;
     if (id === "./planning-progress-table") return tableExports;
     if (id === "@/lib/story/modular/archive") return planArchive;

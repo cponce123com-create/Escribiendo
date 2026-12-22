@@ -83,7 +83,7 @@ test("la revisión final señala el capítulo vacío y la copia trae el libro en
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name: "Descargar copia completa" }).click(),
+    page.getByRole("link", { name: "Guardar copia completa" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^copia-sencillo-.*\.zip$/u);
 
