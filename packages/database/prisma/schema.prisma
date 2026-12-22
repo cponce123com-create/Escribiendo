@@ -66,6 +66,7 @@ model User {
   sectionsAssigned       BookSection[]         @relation("SectionAssignee")
   invitationsSent        WorkspaceInvitation[] @relation("InvitationAuthor")
   auditLogs              AuditLog[]            @relation("AuditActor")
+  shareLinksCreated      BookShareLink[]
   storyPlanItemsCreated  StoryPlanItem[]       @relation("StoryPlanItemCreatedBy")
   storyCharactersCreated StoryCharacter[]      @relation("StoryCharacterCreatedBy")
   storyWorldsCreated     StoryWorld[]          @relation("StoryWorldCreatedBy")
@@ -309,6 +310,7 @@ model Book {
   identifiers               BookIdentifier[]
   editorialMatters          EditorialMatter[]
   glossaryTerms             BookGlossaryTerm[]
+  shareLinks                BookShareLink[]
 
   @@index([workspaceId, deletedAt])
   @@unique([workspaceId, importRequestId])
@@ -1422,4 +1424,26 @@ model ChapterWritingBrief {
 
   @@unique([sectionId, version])
   @@map("chapter_writing_briefs")
+}
+
+/// Enlace de solo lectura para una persona sin cuenta. Solo se guarda la huella.
+model BookShareLink {
+  id           String    @id @default(uuid()) @db.Uuid
+  bookId       String    @db.Uuid
+  createdById  String?   @db.Uuid
+  label        String    @db.VarChar(120)
+  tokenHash    String    @unique @db.VarChar(64)
+  /// Vacío significa el libro entero.
+  sectionIds   String[]  @default([]) @db.Uuid
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  lastReadAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  book      Book  @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([bookId, createdAt])
+  @@index([createdById])
+  @@map("book_share_links")
 }

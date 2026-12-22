@@ -56,6 +56,7 @@ export default async function BookPage({ params }: BookPageProps) {
   const chapterCount = sections.filter((section) => section.type === "CHAPTER").length;
   const wordCount = sections.reduce((sum, section) => sum + section.wordCount, 0);
 
+  const canShare = canPerform(session.workspace.role, "export:create");
   const canEdit = canPerform(session.workspace.role, "book:update");
   const approved = isManuscriptLocked(book.status);
   const canCreateSection = canPerform(session.workspace.role, "section:create") && !approved;
@@ -219,6 +220,12 @@ export default async function BookPage({ params }: BookPageProps) {
                     `/books/${book.id}/laboratorio`,
                   ],
                   ["Comentarios y revisión", `/books/${book.id}/review`],
+                  ...(canShare
+                    ? ([["Compartir con lectores", `/books/${book.id}/compartir`]] as [
+                        string,
+                        string,
+                      ][])
+                    : []),
                   ["Buscar y reemplazar", `/books/${book.id}/search-replace`],
                   ["Glosario", `/books/${book.id}/glossary`],
                   ["Inconsistencias", `/books/${book.id}/continuity`],

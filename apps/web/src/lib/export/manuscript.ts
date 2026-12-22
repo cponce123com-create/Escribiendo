@@ -276,7 +276,7 @@ export function manuscriptHash(sections: ExportSection[], extra: string): string
  * Si no se indican versiones, se usa el contenido actual de cada sección.
  */
 export async function loadManuscript(
-  session: SessionContext,
+  session: { workspace: { id: string } },
   bookId: string,
   versions?: SectionVersion[],
 ): Promise<ExportSection[]> {

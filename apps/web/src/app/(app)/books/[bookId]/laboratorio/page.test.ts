@@ -12,7 +12,7 @@ vi.mock("@/lib/books/editorial-analysis", () => ({ analyzeBookEditorially: vi.fn
 vi.mock("@/lib/books/narrative-continuity", () => ({ loadNarrativeContinuity: vi.fn() }));
 vi.mock("@/lib/studio-mode/cookie", () => ({ isAdvancedMode: mocks.advanced }));
 vi.mock("@/lib/auth/session", () => ({
-  requireSession: async () => ({ workspace: { id: "workspace" } }),
+  requireSession: async () => ({ workspace: { id: "workspace", role: "OWNER" } }),
 }));
 vi.mock("@/lib/books/queries", () => ({ getBook: mocks.book, getSectionTree: mocks.tree }));
 vi.mock("@/lib/db", () => ({ prisma: { storyCharacter: { count: mocks.count } } }));

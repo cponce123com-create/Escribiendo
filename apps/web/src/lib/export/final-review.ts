@@ -32,7 +32,7 @@ export interface FinalReviewInput {
 /** Por debajo de este valor una ilustración impresa se ve borrosa. */
 export const MIN_PRINT_DPI = 200;
 
-const BODY_TYPES = new Set([
+export const BODY_TYPES: ReadonlySet<string> = new Set([
   "CHAPTER",
   "SUBCHAPTER",
   "PROLOGUE",

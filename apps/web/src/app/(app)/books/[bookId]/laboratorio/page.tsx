@@ -7,6 +7,7 @@ import { getBook, getSectionTree } from "@/lib/books/queries";
 import { flattenSectionTree } from "@/lib/books/section-tree";
 import { laboratoryTools } from "@/lib/books/laboratory-navigation";
 import { prisma } from "@/lib/db";
+import { canPerform } from "@/lib/books/permissions";
 import { SimpleReview } from "@/components/books/simple-review";
 import { isAdvancedMode } from "@/lib/studio-mode/cookie";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
@@ -50,7 +51,11 @@ export default async function LaboratoryPage({
           </p>
         </header>
         <BookFlowNav bookId={bookId} current="edit" />
-        <SimpleReview bookId={bookId} sections={chapters} />
+        <SimpleReview
+          bookId={bookId}
+          sections={chapters}
+          canShare={canPerform(session.workspace.role, "export:create")}
+        />
         <Link className="btn btn-primary" href={`/books/${bookId}/layout`}>
           Siguiente: maquetación →
         </Link>

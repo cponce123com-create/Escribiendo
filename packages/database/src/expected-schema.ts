@@ -21,6 +21,7 @@ export const COLUMNAS_ESPERADAS: ReadonlyArray<{ tabla: string; columna: string 
   { tabla: "story_character_suggestions", columna: "nameVerification" },
   { tabla: "laboratory_review_states", columna: "decisions" },
   { tabla: "laboratory_review_states", columna: "dictionary" },
+  { tabla: "book_share_links", columna: "tokenHash" },
   { tabla: "sessions", columna: "workspaceId" },
   { tabla: "export_jobs", columna: "idempotencyKey" },
   { tabla: "books", columna: "writingProgress" },

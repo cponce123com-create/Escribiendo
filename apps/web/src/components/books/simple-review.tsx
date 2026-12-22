@@ -7,9 +7,11 @@ import Link from "next/link";
 export function SimpleReview({
   bookId,
   sections,
+  canShare = false,
 }: {
   bookId: string;
   sections: readonly { id: string; title: string }[];
+  canShare?: boolean;
 }) {
   const book = `/books/${bookId}`;
   const [first] = sections;
@@ -78,6 +80,19 @@ export function SimpleReview({
           </Link>
         </li>
       </ol>
+      {canShare && (
+        <section className="panel flex flex-wrap items-center justify-between gap-4 p-5">
+          <div>
+            <h2 className="font-serif text-xl text-ink">Lectores de prueba</h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              Envía un enlace para que alguien lea el libro sin crear cuenta.
+            </p>
+          </div>
+          <Link className="btn btn-secondary btn-sm" href={`${book}/compartir`}>
+            Compartir con lectores
+          </Link>
+        </section>
+      )}
       <p className="text-sm text-ink-muted">
         ¿Buscas estilo, legibilidad, ritmo o diálogos? Activa el{" "}
         <Link className="underline" href="/account">

@@ -113,6 +113,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   BOOK_COVER_UPLOADED: "Portada subida",
   BOOK_COVER_CROP_UPDATED: "Encuadre de la portada actualizado",
   BOOK_COVER_DELETED: "Portada eliminada",
+  BOOK_SHARE_CREATED: "Enlace de lectura creado",
+  BOOK_SHARE_REVOKED: "Enlace de lectura anulado",
   BOOK_GLOSSARY_SYNCED: "Glosario actualizado en el manuscrito",
   BOOK_REVISION_RESTORED: "Versión anterior restaurada",
   BOOK_SEARCH_REPLACE: "Texto reemplazado en el manuscrito",
