@@ -17,6 +17,7 @@ import {
   describeValue,
   type Design,
 } from "@/lib/layout/edition-merge";
+import { groupProfiles, isAutomaticProfile, profileLabel } from "@/lib/layout/profile-names";
 import { CompositionPicker } from "./composition-picker";
 import {
   compositions,
@@ -135,6 +136,7 @@ export function EditionSelector({
   const [loading, setLoading] = useState(false);
   const [past, setPast] = useState<Choice[]>([]);
   const [future, setFuture] = useState<Choice[]>([]);
+  const [allProfiles, setAllProfiles] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [mode, setMode] = useState<"page" | "spread" | "compare">("page");
   const [other, setOther] = useState("");
@@ -292,6 +294,17 @@ export function EditionSelector({
     (size === initial.size && style === initial.style
       ? profiles.find((p) => p.id === profileId)
       : undefined);
+  const current = profiles.find((p) => p.id === profileId);
+  const { shown, automatic } = groupProfiles(profiles, [profileId, size]);
+  const ownProfiles = shown.filter((p) => p !== current);
+  const profileOption = (p: Props["profiles"][number]) => (
+    <option key={p.id} value={p.id}>
+      {p === current
+        ? `En uso${isAutomaticProfile(p.name) ? "" : ` · ${p.name}`}`
+        : profileLabel(p.name)}{" "}
+      · {mm(p.pageWidthMm)} × {mm(p.pageHeightMm)} mm
+    </option>
+  );
   const page = saved ?? trimPage(template.page, size) ?? template.page;
   const {
     pageWidthMm: w,
@@ -411,41 +424,59 @@ export function EditionSelector({
                 ))}
               </select>
             </label>
-            <label className="field-label min-w-0">
-              Tamaño de página
-              <select
-                className="field-input mt-2 min-h-11 w-full min-w-0"
-                value={paperSize}
-                onChange={(e) =>
-                  change({
-                    size:
-                      modern && Object.hasOwn(trimChoices, e.target.value)
-                        ? trimKey(e.target.value, composition)
-                        : e.target.value,
-                    copy: false,
-                  })
-                }
-              >
-                <option value="template">
-                  Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
-                </option>
-                {Object.entries(trimLabels).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
+            <div className="relative min-w-0">
+              <label className="field-label block min-w-0">
+                Tamaño de página
+                <select
+                  className="field-input mt-2 min-h-11 w-full min-w-0"
+                  value={paperSize}
+                  onChange={(e) =>
+                    change({
+                      size:
+                        modern && Object.hasOwn(trimChoices, e.target.value)
+                          ? trimKey(e.target.value, composition)
+                          : e.target.value,
+                      copy: false,
+                    })
+                  }
+                >
+                  {/* Si el libro usa un tamaño de la lista, su perfil sería la misma opción repetida. */}
+                  {current &&
+                    ([size, initial.size].includes(current.id) ||
+                      !isAutomaticProfile(current.name)) &&
+                    profileOption(current)}
+                  <option value="template">
+                    Según el estilo · {template.page.pageWidthMm} × {template.page.pageHeightMm} mm
                   </option>
-                ))}
-                {profiles.length > 0 && (
-                  <optgroup label="Perfiles guardados">
-                    {profiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.id === profileId ? "En uso · " + p.name : p.name} · {p.pageWidthMm} ×{" "}
-                        {p.pageHeightMm} mm
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </label>
+                  {Object.entries(trimLabels).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                  {ownProfiles.length > 0 && (
+                    <optgroup label="Mis perfiles">{ownProfiles.map(profileOption)}</optgroup>
+                  )}
+                  {allProfiles && automatic.length > 0 && (
+                    <optgroup label="De otros libros y plantillas">
+                      {automatic.map(profileOption)}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+              {/* En la línea del título: «Aplicar plantilla» debe seguir a la vista en un portátil. */}
+              {automatic.length > 0 && (
+                <button
+                  type="button"
+                  className="absolute right-0 top-0 whitespace-nowrap text-xs text-accent underline"
+                  aria-expanded={allProfiles}
+                  onClick={() => setAllProfiles(!allProfiles)}
+                >
+                  {allProfiles
+                    ? "Ocultar otros libros"
+                    : `Ver de otros libros (${automatic.length})`}
+                </button>
+              )}
+            </div>
           </div>
           <input type="hidden" name="trim" value={copy && source ? source.id : size} />
           {!saved && (

@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { deleteLayoutProfileAction, setDefaultLayoutProfileAction } from "@/lib/layout/actions";
 import { initialActionState } from "@/lib/action-state";
 import type { LayoutProfileSummary } from "@/lib/layout/profiles";
+import { groupProfiles, profileLabel } from "@/lib/layout/profile-names";
 import { ConfirmButton } from "@/components/forms/confirm-button";
 
 interface ProfileListProps {
@@ -31,49 +32,63 @@ export function ProfileList({ bookId, profiles, activeProfileId }: ProfileListPr
     );
   }
 
-  return (
-    <ul className="space-y-3">
-      {profiles.map((profile) => (
-        <li
-          key={profile.id}
-          className={`panel p-5 ${profile.id === activeProfileId ? "border-accent/50" : ""}`}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="font-serif text-lg text-ink">
-                {profile.name}
-                {profile.isDefault ? (
-                  <span className="ml-2 align-middle text-[0.62rem] uppercase tracking-wider text-accent">
-                    predeterminado
-                  </span>
-                ) : null}
-                {profile.id === activeProfileId ? (
-                  <span className="ml-2 align-middle text-[0.62rem] uppercase tracking-wider text-success">
-                    en uso
-                  </span>
-                ) : null}
-              </h3>
-              <p className="mt-1 text-xs text-ink-muted">
-                {profile.pageWidthMm} × {profile.pageHeightMm} mm · márgenes {profile.marginTopMm}/
-                {profile.marginBottomMm}/{profile.marginInnerMm}/{profile.marginOuterMm} mm
-                {profile.bleedMm > 0 ? ` · sangrado ${profile.bleedMm} mm` : ""}
-              </p>
-            </div>
+  const { shown, automatic } = groupProfiles(profiles, [
+    activeProfileId,
+    ...profiles.filter((profile) => profile.isDefault).map((profile) => profile.id),
+  ]);
+  const row = (profile: LayoutProfileSummary) => (
+    <li
+      key={profile.id}
+      className={`panel px-4 py-3 ${profile.id === activeProfileId ? "border-accent/50" : ""}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-serif text-base text-ink">
+            {profileLabel(profile.name)}
+            {profile.isDefault ? (
+              <span className="ml-2 align-middle text-[0.62rem] uppercase tracking-wider text-accent">
+                predeterminado
+              </span>
+            ) : null}
+            {profile.id === activeProfileId ? (
+              <span className="ml-2 align-middle text-[0.62rem] uppercase tracking-wider text-success">
+                en uso
+              </span>
+            ) : null}
+          </h3>
+          <p className="mt-1 text-xs text-ink-muted">
+            {profile.pageWidthMm} × {profile.pageHeightMm} mm · márgenes {profile.marginTopMm}/
+            {profile.marginBottomMm}/{profile.marginInnerMm}/{profile.marginOuterMm} mm
+            {profile.bleedMm > 0 ? ` · sangrado ${profile.bleedMm} mm` : ""}
+          </p>
+        </div>
 
-            <div className="flex min-w-0 flex-wrap gap-2">
-              <Link
-                className="btn btn-ghost btn-sm"
-                href={`/books/${bookId}/layout/profiles/${profile.id}`}
-              >
-                Editar
-              </Link>
-              {!profile.isDefault ? <DefaultButton profileId={profile.id} /> : null}
-              <DeleteButton profileId={profile.id} />
-            </div>
-          </div>
-        </li>
-      ))}
-    </ul>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <Link
+            className="btn btn-ghost btn-sm"
+            href={`/books/${bookId}/layout/profiles/${profile.id}`}
+          >
+            Editar
+          </Link>
+          {!profile.isDefault ? <DefaultButton profileId={profile.id} /> : null}
+          <DeleteButton profileId={profile.id} />
+        </div>
+      </div>
+    </li>
+  );
+
+  return (
+    <div className="space-y-3">
+      {shown.length > 0 ? <ul className="space-y-2">{shown.map(row)}</ul> : null}
+      {automatic.length > 0 ? (
+        <details>
+          <summary className="cursor-pointer text-sm">
+            De otros libros y plantillas ({automatic.length})
+          </summary>
+          <ul className="mt-2 space-y-2">{automatic.map(row)}</ul>
+        </details>
+      ) : null}
+    </div>
   );
 }
 
