@@ -482,6 +482,41 @@ export function* paginateSteps(
     blocks.filter((block) => block.bottomAnchor === true).map((block) => block.id),
   );
 
+  /**
+   * Centra en vertical las ilustraciones que se han quedado solas en la página.
+   *
+   * Pegadas al borde superior de una página vacía parecen un error de caja. En
+   * vertical se toma el centro de la hoja; en horizontal, el del área de texto,
+   * que ya descuenta lo que se come la encuadernación.
+   */
+  const centerIsolatedImages = (): boolean => {
+    const first = currentBlocks[0];
+    const last = currentBlocks.at(-1);
+
+    if (
+      !first ||
+      !last ||
+      currentFootnotes.length > 0 ||
+      currentMarginNotes.length > 0 ||
+      !currentBlocks.every(
+        (block) => block.image?.placement === "auto" || block.image?.placement === "page",
+      )
+    )
+      return false;
+
+    first.spaceBeforeMm = 0;
+    last.spaceAfterMm = 0;
+    const contentMm = currentBlocks.reduce(
+      (total, block) =>
+        total + block.spaceBeforeMm + (block.imageLayout?.totalHeightMm ?? 0) + block.spaceAfterMm,
+      0,
+    );
+    const pageCenter = (frame.pageHeightMm - contentMm) / 2 - frame.marginTopMm;
+    first.spaceBeforeMm = Math.min(Math.max(0, pageCenter), Math.max(0, heightMm - contentMm));
+    usedHeightMm = first.spaceBeforeMm + contentMm;
+    return true;
+  };
+
   const flushPage = (blank = false): void => {
     // La región inferior de una materia se ancla al pie del área de texto: el
     // espacio libre se suma al primer bloque anclado. Así la posición no
@@ -496,6 +531,8 @@ export function* paginateSteps(
       anchor.spaceBeforeMm += Math.max(0, heightMm - usedHeightMm);
       usedHeightMm = heightMm;
     }
+
+    const isolated = !anchor && centerIsolatedImages();
 
     pageIndex += 1;
 
@@ -520,7 +557,8 @@ export function* paginateSteps(
       usedHeightMm,
       totalHeightMm: heightMm,
       frame: { ...frame },
-      ...(currentBlocks.some((b) => unnumbered.has(b.id)) ? { hideFolio: true } : {}),
+      // Una lámina no lleva folio ni encabezado a la vista, aunque cuenta.
+      ...(isolated || currentBlocks.some((b) => unnumbered.has(b.id)) ? { hideFolio: true } : {}),
       ...(currentMaster ? { pageMaster: currentMaster } : {}),
       ...(sortedNotes.length > 0
         ? {
@@ -659,6 +697,13 @@ export function* paginateSteps(
     usedHeightMm += height;
 
     return height;
+  };
+
+  /** Aire sobre una imagen: ninguno al principio de la página ni tras un título u otra imagen. */
+  const imageSpaceBefore = (own: number, line: number): number => {
+    const previous = currentBlocks.at(-1);
+    if (!previous) return 0;
+    return isHeadingKind(previous.kind) || previous.kind === "image" ? own : Math.max(own, line);
   };
 
   let fullFrame: PageFrame | undefined;
@@ -806,10 +851,36 @@ export function* paginateSteps(
         captionFontSizePt: typography.body.fontSizePt * IMAGE_CAPTION_SCALE,
         ...(measure ? { measure } : {}),
       });
-      const height = spaceBeforeMm + imageLayout.totalHeightMm + spaceAfterMm;
+      const placement = block.image?.placement;
 
-      if (usedHeightMm + height > heightMm && usedHeightMm > 0) {
+      if (placement === "page" && currentBlocks.length > 0) flushPage();
+      if (
+        usedHeightMm +
+          (placement ? 0 : spaceBeforeMm + spaceAfterMm) +
+          imageLayout.totalHeightMm +
+          (placement ? imageSpaceBefore(spaceBeforeMm, lineHeight) : 0) >
+          heightMm &&
+        usedHeightMm > 0
+      ) {
         flushPage();
+      }
+
+      let before = spaceBeforeMm;
+      let after = spaceAfterMm;
+
+      if (placement) {
+        // Una línea en blanco antes y otra después, y el conjunto redondeado a
+        // líneas enteras: el texto que sigue conserva la retícula y las líneas
+        // de las dos caras de la hoja coinciden.
+        before = imageSpaceBefore(spaceBeforeMm, lineHeight);
+        after = Math.max(spaceAfterMm, lineHeight);
+        const total = before + imageLayout.totalHeightMm + after;
+        const slack = Math.ceil(total / lineHeight - 1e-6) * lineHeight - total;
+        if (before > 0) before += slack / 2;
+        after += before > 0 ? slack / 2 : slack;
+        const free = Math.max(0, heightMm - usedHeightMm - imageLayout.totalHeightMm);
+        before = Math.min(before, free);
+        after = Math.min(after, free - before);
       }
 
       placeBlock(
@@ -818,8 +889,8 @@ export function* paginateSteps(
           kind: block.kind,
           style,
           lines: [],
-          spaceBeforeMm,
-          spaceAfterMm,
+          spaceBeforeMm: before,
+          spaceAfterMm: after,
           sectionId: block.sectionId,
           sectionTitle: block.sectionTitle,
           startsChapter: block.startsChapter,
@@ -827,8 +898,9 @@ export function* paginateSteps(
           image: block.image,
           imageLayout,
         },
-        height,
+        before + imageLayout.totalHeightMm + after,
       );
+      if (placement === "page") flushPage();
       continue;
     }
 

@@ -1,6 +1,7 @@
 import type { TiptapNode } from "@escribiendo/book-schema";
 import {
   normalizeImageAlignment,
+  normalizeImagePlacement,
   normalizeImageWidthPercent,
   type EditorialImage,
 } from "@escribiendo/editorial-engine";
@@ -71,6 +72,7 @@ export function editorialImageFromNode(node: TiptapNode): EditorialImage {
   const caption = textAttribute(node, "caption");
   const widthPx = positiveInteger(node.attrs?.widthPx);
   const heightPx = positiveInteger(node.attrs?.heightPx);
+  const placement = normalizeImagePlacement(node.attrs?.placement);
 
   return {
     ...(src ? { src } : {}),
@@ -80,5 +82,6 @@ export function editorialImageFromNode(node: TiptapNode): EditorialImage {
     ...(heightPx ? { heightPx } : {}),
     widthPercent: normalizeImageWidthPercent(node.attrs?.widthPercent),
     alignment: normalizeImageAlignment(node.attrs?.alignment),
+    ...(placement === "auto" ? {} : { placement }),
   };
 }

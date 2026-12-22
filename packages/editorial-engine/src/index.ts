@@ -74,11 +74,13 @@ export {
   MIN_IMAGE_WIDTH_PERCENT,
   computeImageLayout,
   normalizeImageAlignment,
+  normalizeImagePlacement,
   normalizeImageWidthPercent,
   type EditorialImage,
   type ImageAlignment,
   type ImageLayout,
   type ImageLayoutInput,
+  type ImagePlacement,
 } from "./image";
 export {
   PAGE_MARGIN_BOX_POSITIONS,

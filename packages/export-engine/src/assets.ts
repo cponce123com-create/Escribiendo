@@ -34,6 +34,8 @@ export interface ExportImage {
   heightPx?: number;
   widthPercent?: number;
   alignment?: "left" | "center" | "right";
+  /** `page`: la ilustración va sola en su página. */
+  placement?: "auto" | "page" | "flow";
   /**
    * Recorte editorial de la portada. El EPUB y el DOCX lo ignoran porque
    * refluyen la imagen; el PDF lo aplica al componer la página de cubierta.

@@ -783,6 +783,16 @@ export function bookToBlocks(
 
       blocks.push({
         ...block,
+        // Portadas, créditos y dedicatorias tienen su propia composición: la
+        // colocación automática es para las ilustraciones del cuerpo.
+        ...(block.image
+          ? {
+              image: {
+                ...block.image,
+                placement: cover || hidesFolio ? undefined : (block.image.placement ?? "auto"),
+              },
+            }
+          : {}),
         ...(dropCapCharacter
           ? {
               dropCapCharacter,

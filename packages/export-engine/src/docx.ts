@@ -255,11 +255,12 @@ function imageParagraph(
   const image = block.image;
   const src = image?.src;
   const entry = src ? images.get(src) : undefined;
-  const caption = image?.caption ?? image?.alt ?? block.text;
-  const alt = image?.alt ?? caption;
+  // El texto alternativo no se imprime: solo el pie que ha escrito el autor.
+  const caption = image?.caption ?? "";
+  const alt = image?.alt ?? (caption || block.text);
 
   if (!entry) {
-    const fallback = caption.trim() || "Imagen no disponible";
+    const fallback = caption.trim() || alt.trim() || "Imagen no disponible";
     return paragraph(`[Imagen: ${fallback}]`, "Cita");
   }
 
@@ -282,7 +283,8 @@ function imageParagraph(
       : "";
 
   return (
-    `<w:p><w:pPr><w:jc w:val="${alignment}"/></w:pPr><w:r><w:drawing>` +
+    `<w:p><w:pPr>${image?.placement === "page" ? "<w:pageBreakBefore/>" : ""}` +
+    `<w:jc w:val="${alignment}"/></w:pPr><w:r><w:drawing>` +
     `<wp:inline distT="0" distB="0" distL="0" distR="0">` +
     `<wp:extent cx="${widthEmu}" cy="${heightEmu}"/>` +
     `<wp:docPr id="${docPrId}" name="Imagen ${docPrId}" descr="${escapeXml(alt)}"/>` +

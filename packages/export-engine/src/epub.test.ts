@@ -368,7 +368,8 @@ describe("formato en línea en EPUB y DOCX", () => {
     const capitulo = entryText(epub, "EPUB/text/chapter-001.xhtml") ?? "";
 
     expect(capitulo).toContain('<img src="https://ejemplo.test/plaza.jpg"');
-    expect(capitulo).toContain("<figcaption>La plaza al anochecer</figcaption>");
+    expect(capitulo).toContain('alt="La plaza al anochecer"');
+    expect(capitulo).not.toContain("<figcaption>");
     expect(paquete).toContain('properties="remote-resources"');
   });
 

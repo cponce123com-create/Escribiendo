@@ -8,6 +8,7 @@ import { useEditorState } from "@tiptap/react";
 import type { BookAssetSummary } from "@/lib/books/assets";
 import { registerBookAssetAction } from "@/lib/books/asset-actions";
 import { bookAssetThumbnailUrl } from "@/lib/books/asset-thumbnail";
+import { normalizeImagePlacement, type ImagePlacement } from "@escribiendo/editorial-engine";
 import { dataUrlToFile } from "@/lib/editor/pasted-images";
 import { brokenImages, ImageRepairNotice } from "./image-repair-notice";
 import type { EditorialImageAlignment } from "@/components/editor/editorial-image";
@@ -35,6 +36,7 @@ interface SelectedImage {
   caption: string;
   widthPercent: number;
   alignment: EditorialImageAlignment;
+  placement: ImagePlacement;
 }
 
 interface SignatureResponse {
@@ -73,6 +75,12 @@ async function readJson<T>(response: Response): Promise<T | null> {
     return null;
   }
 }
+
+const PLACEMENT_HELP: Record<ImagePlacement, string> = {
+  auto: "Sigue al texto. Si no cabe y queda sola en una página, se centra.",
+  page: "Empieza página, aunque la anterior quede a medias, y el texto sigue en la siguiente.",
+  flow: "Sigue al texto. Si queda sola en una página, se mantiene arriba.",
+};
 
 export function SectionImageControls({
   picker: insertInput,
@@ -117,6 +125,7 @@ export function SectionImageControls({
         caption: typeof attrs.caption === "string" ? attrs.caption : "",
         widthPercent: Number.isFinite(widthPercent) ? widthPercent : 100,
         alignment,
+        placement: normalizeImagePlacement(attrs.placement),
       };
     },
   });
@@ -256,6 +265,7 @@ export function SectionImageControls({
         heightPx: registered.asset.height,
         widthPercent: previous?.widthPercent ?? 100,
         alignment: previous?.alignment ?? "center",
+        placement: normalizeImagePlacement(previous?.placement),
         publicId: registered.asset.publicId,
       };
 
@@ -454,7 +464,7 @@ export function SectionImageControls({
         {retry && (
           <button
             type="button"
-            className="secondary-button min-h-10"
+            className="btn btn-secondary btn-sm min-h-10"
             onClick={() => void upload(retry, "insert")}
           >
             Reintentar aquí
@@ -480,7 +490,7 @@ export function SectionImageControls({
           />
           <button
             type="button"
-            className="secondary-button min-h-10"
+            className="btn btn-secondary btn-sm min-h-10"
             disabled={uploading}
             onClick={() => insertInput.current?.click()}
           >
@@ -488,7 +498,7 @@ export function SectionImageControls({
           </button>
           <button
             type="button"
-            className="secondary-button min-h-10"
+            className="btn btn-secondary btn-sm min-h-10"
             aria-expanded={libraryOpen}
             onClick={() => setLibraryOpen((open) => !open)}
           >
@@ -520,7 +530,7 @@ export function SectionImageControls({
             aria-label="Biblioteca de imágenes"
           >
             <input
-              className="field"
+              className="field-input"
               type="search"
               placeholder="Buscar imágenes"
               aria-label="Buscar imágenes"
@@ -589,7 +599,7 @@ export function SectionImageControls({
             <label className="block text-sm">
               Texto alternativo
               <input
-                className="field mt-1 w-full"
+                className="field-input mt-1 w-full"
                 value={selected.alt}
                 maxLength={500}
                 onChange={(event) => updateSelected({ alt: event.target.value })}
@@ -599,7 +609,7 @@ export function SectionImageControls({
             <label className="block text-sm">
               Pie de imagen
               <input
-                className="field mt-1 w-full"
+                className="field-input mt-1 w-full"
                 value={selected.caption}
                 maxLength={300}
                 onChange={(event) => updateSelected({ caption: event.target.value })}
@@ -608,8 +618,7 @@ export function SectionImageControls({
 
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-sm">
-                Tamaño
-                {selected.widthPercent} %
+                Tamaño: {selected.widthPercent} %{" "}
                 <input
                   type="range"
                   aria-label="Ancho de imagen"
@@ -636,6 +645,44 @@ export function SectionImageControls({
               </div>
             </div>
 
+            <label className="block text-sm">
+              Colocación en el libro
+              <select
+                className="field-input mt-1 w-full"
+                value={selected.placement}
+                onChange={(event) =>
+                  updateSelected({ placement: normalizeImagePlacement(event.target.value) })
+                }
+              >
+                <option value="auto">Automática (recomendada)</option>
+                <option value="page">En una página propia, centrada</option>
+                <option value="flow">Siempre junto al texto, sin centrar</option>
+              </select>
+              <span className="mt-1 block text-xs text-ink/70">
+                {PLACEMENT_HELP[selected.placement]}
+              </span>
+            </label>
+
+            <details className="text-xs text-ink/80">
+              <summary className="cursor-pointer font-medium">
+                Normas para las ilustraciones
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-4">
+                <li>Una ilustración sola en la página va centrada, sin número ni encabezado.</li>
+                <li>Junto al texto lleva una línea en blanco antes y otra después.</li>
+                <li>
+                  Las que cumplen la misma función, como los cierres, comparten ancho y proporción.
+                </li>
+                <li>
+                  Para imprimir hacen falta 300 ppp: unos 1300 px de ancho en una novela de 15 × 21
+                  cm. La vista previa avisa si no llega.
+                </li>
+                <li>
+                  El pie es opcional. El texto alternativo describe la imagen y no se imprime.
+                </li>
+              </ul>
+            </details>
+
             <div className="flex flex-wrap gap-2">
               <input
                 ref={replaceInput}
@@ -653,7 +700,7 @@ export function SectionImageControls({
               />
               <button
                 type="button"
-                className="secondary-button min-h-10"
+                className="btn btn-secondary btn-sm min-h-10"
                 disabled={uploading}
                 onClick={() => replaceInput.current?.click()}
               >
@@ -661,7 +708,7 @@ export function SectionImageControls({
               </button>
               <button
                 type="button"
-                className="secondary-button min-h-10"
+                className="btn btn-secondary btn-sm min-h-10"
                 onClick={() => editor?.chain().focus().deleteNode("image").run()}
               >
                 Quitar imagen

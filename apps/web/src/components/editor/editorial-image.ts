@@ -1,4 +1,5 @@
 import { Node, mergeAttributes } from "@tiptap/core";
+import { normalizeImagePlacement, type ImagePlacement } from "@escribiendo/editorial-engine";
 
 export type EditorialImageAlignment = "left" | "center" | "right";
 
@@ -10,6 +11,8 @@ export interface EditorialImageAttrs {
   heightPx?: number | null;
   widthPercent?: number;
   alignment?: EditorialImageAlignment;
+  /** Colocación en la página del libro; ver `ImagePlacement` en el motor. */
+  placement?: ImagePlacement;
   publicId?: string | null;
 }
 
@@ -94,6 +97,13 @@ export const EditorialImage = Node.create({
           "data-alignment": attributes.alignment ?? "center",
         }),
       },
+      placement: {
+        default: "auto",
+        parseHTML: (element) => normalizeImagePlacement(element.getAttribute("data-placement")),
+        renderHTML: (attributes) => ({
+          "data-placement": normalizeImagePlacement(attributes.placement),
+        }),
+      },
       publicId: {
         default: null,
         parseHTML: (element) => element.getAttribute("data-public-id"),
@@ -127,6 +137,7 @@ export const EditorialImage = Node.create({
             heightPx: numberOrNull(element.getAttribute("data-height-px")),
             widthPercent: Number(element.getAttribute("data-width-percent")) || 100,
             alignment: element.getAttribute("data-alignment") ?? "center",
+            placement: normalizeImagePlacement(element.getAttribute("data-placement")),
             publicId: element.getAttribute("data-public-id"),
           };
         },
@@ -151,6 +162,7 @@ export const EditorialImage = Node.create({
       mergeAttributes(this.options.HTMLAttributes, {
         "data-editorial-image": "true",
         "data-alignment": alignment,
+        "data-placement": normalizeImagePlacement(HTMLAttributes.placement),
         "data-width-percent": String(widthPercent),
         "data-caption": caption ?? undefined,
         "data-public-id": stringOrNull(HTMLAttributes.publicId) ?? undefined,
