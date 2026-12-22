@@ -5,6 +5,7 @@
  * comprueba antes de que Next la guarde en memoria. Ver `body-guard.ts`.
  */
 import { createServer } from "node:http";
+import path from "node:path";
 import next from "next";
 import { guardBody } from "./src/lib/security/body-guard.ts";
 
@@ -18,7 +19,8 @@ if (process.platform === "linux" && !process.env.MALLOC_ARENA_MAX && process.exe
   try {
     process.execve(
       process.execPath,
-      [process.execPath, ...process.execArgv, ...process.argv.slice(1)],
+      // La misma línea de comando que usa `pnpm start`, para reconocer el proceso.
+      ["node", ...process.execArgv, path.relative(process.cwd(), import.meta.filename)],
       { ...process.env, MALLOC_ARENA_MAX: "2" },
     );
   } catch {
