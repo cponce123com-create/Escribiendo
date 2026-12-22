@@ -100,7 +100,7 @@ export function DedicationSettings({
               <span className="text-sm font-medium">Plantilla</span>
               <select
                 name="template"
-                className="input"
+                className="field-input"
                 value={template}
                 onChange={(event) => setTemplate(event.target.value as DedicationTemplate)}
               >
@@ -116,7 +116,7 @@ export function DedicationSettings({
                 <span className="text-sm font-medium">Alineación</span>
                 <select
                   name="alignment"
-                  className="input"
+                  className="field-input"
                   value={alignment}
                   onChange={(event) =>
                     setAlignment(event.target.value as DedicationSettings["alignment"])
@@ -131,7 +131,7 @@ export function DedicationSettings({
                 <span className="text-sm font-medium">Posición vertical</span>
                 <select
                   name="verticalPosition"
-                  className="input"
+                  className="field-input"
                   value={verticalPosition}
                   onChange={(event) =>
                     setVerticalPosition(
@@ -149,7 +149,7 @@ export function DedicationSettings({
               <span className="text-sm font-medium">Firma (opcional)</span>
               <input
                 name="signature"
-                className="input"
+                className="field-input"
                 maxLength={DEDICATION_MAX_CHARS}
                 value={signature}
                 onChange={(event) => setSignature(event.target.value)}

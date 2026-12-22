@@ -8,7 +8,10 @@ import { PaginatedPreview } from "@/components/layout/paginated-preview";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
 import { getBookHeading } from "@/lib/books/queries";
-import { buildPreview } from "@/lib/layout/preview";
+import { ImageProblemsNotice } from "@/components/books/image-problems-notice";
+import { PendingDraftsNotice } from "@/components/books/pending-drafts-notice";
+import { imageProblems } from "@/lib/editorial/image-problems";
+import { buildPreview, loadPreviewSections } from "@/lib/layout/preview";
 import { preloadGaramond } from "@/lib/layout/preload-fonts";
 import { formatNumber } from "@/lib/ui/format";
 
@@ -51,6 +54,8 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
   }
 
   const { pages, diagnostics, profile, template } = preview;
+  // Ya están leídas para componer: la consulta se comparte dentro del render.
+  const sections = await loadPreviewSections(session, book.id);
   // Las hojas que no están a la vista no piden su fuente: sin precargarla, al
   // bajar se veían un momento con otra letra y otros cortes de línea.
   if (template?.config.serifFace === "garamond") preloadGaramond();
@@ -115,6 +120,12 @@ export default async function BookPreviewPage({ params, searchParams }: BookPrev
       </header>
 
       <BookFlowNav userId={session.user.id} bookId={book.id} current="preview" />
+      <PendingDraftsNotice
+        userId={session.user.id}
+        bookId={book.id}
+        sections={sections.map(({ id, title }) => ({ id, title }))}
+      />
+      <ImageProblemsNotice bookId={book.id} problems={imageProblems(sections)} />
 
       <div className="grid gap-3 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
         <div className="panel flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2 text-sm lg:flex-col lg:items-stretch lg:gap-4 lg:break-words">

@@ -57,6 +57,8 @@ for (const width of [320, 390, 768, 1366]) {
             .tap();
         }
         const nav = page.getByRole("complementary", { name: "Navegación del manuscrito" });
+        // En tableta el índice arranca plegado: se despliega para reordenar.
+        if (width === 768) await nav.getByTitle("Mostrar capítulos").click();
         await nav.getByLabel("Opciones de Continuación").click();
         await nav.getByRole("button", { name: "Subir Continuación" }).click();
         await expect(nav.locator('a[href*="/sections/"]').first()).toContainText("Continuación");

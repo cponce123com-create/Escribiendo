@@ -863,4 +863,92 @@
       grid-template-columns: 1fr;
     }
   }
+
+  /* Avance del libro y aviso de capítulos sin tarjeta */
+  .plan-sync-notice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0.5rem 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--accent);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    font-size: 0.85rem;
+  }
+  .plan-advance {
+    min-width: 0;
+  }
+  .plan-advance-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    align-items: center;
+    min-height: 3rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .plan-advance-tools label,
+  .plan-advance-bulk {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .plan-advance-tools .field-input {
+    width: auto;
+    min-height: 2.25rem;
+    padding-block: 0.25rem;
+    font-size: 0.8rem;
+  }
+  .plan-advance-scroll {
+    position: relative;
+    overflow-x: auto;
+  }
+  .plan-advance table {
+    width: 100%;
+    min-width: 42rem;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  .plan-advance :is(th, td) {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: middle;
+  }
+  .plan-advance thead th {
+    color: var(--ink-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .plan-advance tbody th button {
+    text-align: left;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .plan-advance tbody th button:hover {
+    text-decoration: underline;
+  }
+  .plan-advance tbody th button span,
+  .plan-advance-muted {
+    color: var(--ink-muted);
+    font-weight: 400;
+  }
+  .plan-advance td select {
+    min-height: 2rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.5rem;
+  }
+  .plan-advance td progress {
+    display: block;
+    width: 7rem;
+    height: 0.3rem;
+    margin-top: 0.25rem;
+  }
+  .plan-advance td a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }

@@ -84,7 +84,15 @@ export async function loadModularPlan(session: SessionContext, bookId: string, t
     prisma.bookSection.findMany({
       where: { bookId, deletedAt: null },
       take: 1001,
-      select: { id: true, parentId: true, title: true, type: true, sortOrder: true, version: true },
+      select: {
+        id: true,
+        parentId: true,
+        title: true,
+        type: true,
+        sortOrder: true,
+        version: true,
+        wordCount: true,
+      },
     }),
     listBookAssets(session, bookId),
     canManage

@@ -10,6 +10,7 @@ import { initialActionState } from "@/lib/action-state";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { MatterSheet } from "./matter-sheet";
+import { TemplateOptions } from "./template-options";
 export function TocTemplateGallery({
   bookId,
   cards,
@@ -93,103 +94,100 @@ export function TocTemplateGallery({
       <form action={action} className="space-y-5">
         <input type="hidden" name="bookId" value={bookId} />
         <input type="hidden" name="parameters" value={JSON.stringify(parameters)} />
-        <fieldset disabled={!canManage}>
-          <legend className="sr-only">Diseño de índice</legend>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {TOC_TEMPLATE_CATALOG.map((item) => (
-              <label
-                key={item.slug}
-                className="panel cursor-pointer space-y-3 p-4 focus-within:ring-2 focus-within:ring-brand"
-              >
-                <span className="flex gap-2">
-                  <input
-                    type="radio"
-                    name="toc-gallery"
-                    checked={parameters.tocTemplate === item.slug}
-                    value={item.slug}
-                    onChange={() => setParameters(item.parameters)}
-                  />
-                  <strong>{item.name}</strong>
-                </span>
-                <MatterSheet
-                  mini
-                  preview={cards.find((card) => card.slug === item.slug)?.preview ?? null}
-                />
-                <p className="text-sm text-ink-soft">{item.description}</p>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          <fieldset disabled={!canManage} className="panel space-y-4 p-5">
-            <legend className="font-semibold">Ajustes del índice</legend>
-            <label className="block text-sm">
-              Título
-              <select
-                className="field-input"
-                value={parameters.tocTitle}
-                onChange={(event) =>
-                  update("tocTitle", event.target.value as TocParameters["tocTitle"])
-                }
-              >
-                {["Índice", "Contenido", "Tabla de contenidos"].map((title) => (
-                  <option key={title}>{title}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              Alineación
-              <select
-                className="field-input"
-                value={parameters.tocAlignment}
-                onChange={(event) =>
-                  update("tocAlignment", event.target.value as TocParameters["tocAlignment"])
-                }
-              >
-                <option value="left">Izquierda</option>
-                <option value="center">Centrada</option>
-                <option value="right">Derecha</option>
-              </select>
-            </label>
-            <label className="block text-sm">
-              Profundidad
-              <select
-                className="field-input"
-                value={parameters.tocDepth}
-                onChange={(event) =>
-                  update("tocDepth", event.target.value as TocParameters["tocDepth"])
-                }
-              >
-                <option value="parts-chapters">Partes y capítulos</option>
-                <option value="chapters-h1">Capítulos y encabezados de nivel 1</option>
-                <option value="chapters-h1-h2">Hasta encabezados de nivel 2</option>
-                <option value="chapters-h1-h2-h3">Hasta encabezados de nivel 3</option>
-              </select>
-            </label>
-            {(
-              [
-                ["tocPageNumbers", "Mostrar números de página"],
-                ["tocLeaders", "Puntos guía"],
-                ["tocIncludeFrontMatter", "Incluir preliminares"],
-                ["tocIncludeBackMatter", "Incluir páginas finales"],
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key} className="flex gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={parameters[key]}
-                  onChange={(event) => update(key, event.target.checked)}
-                />
-                {label}
-              </label>
-            ))}
-            <p className="text-xs text-ink-muted">
-              EPUB usa navegación semántica sin folios. El diseño compacto reduce el cuerpo; un
-              índice extenso continúa en otra página para no perder entradas.
-            </p>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="min-w-0 space-y-4">
+            <TemplateOptions
+              legend="Diseño de índice"
+              name="toc-gallery"
+              options={TOC_TEMPLATE_CATALOG}
+              value={parameters.tocTemplate}
+              disabled={!canManage}
+              onChange={(slug) => {
+                const item = TOC_TEMPLATE_CATALOG.find((entry) => entry.slug === slug);
+                if (item) setParameters(item.parameters);
+              }}
+            />
+            <details className="rounded-lg border border-line px-3 py-2">
+              <summary className="cursor-pointer text-sm font-semibold">Ajustes del índice</summary>
+              <fieldset disabled={!canManage} className="mt-3 space-y-3">
+                <legend className="sr-only">Ajustes del índice</legend>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="block text-sm">
+                    Título
+                    <select
+                      className="field-input"
+                      value={parameters.tocTitle}
+                      onChange={(event) =>
+                        update("tocTitle", event.target.value as TocParameters["tocTitle"])
+                      }
+                    >
+                      {["Índice", "Contenido", "Tabla de contenidos"].map((title) => (
+                        <option key={title}>{title}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-sm">
+                    Alineación
+                    <select
+                      className="field-input"
+                      value={parameters.tocAlignment}
+                      onChange={(event) =>
+                        update("tocAlignment", event.target.value as TocParameters["tocAlignment"])
+                      }
+                    >
+                      <option value="left">Izquierda</option>
+                      <option value="center">Centrada</option>
+                      <option value="right">Derecha</option>
+                    </select>
+                  </label>
+                  <label className="block text-sm">
+                    Profundidad
+                    <select
+                      className="field-input"
+                      value={parameters.tocDepth}
+                      onChange={(event) =>
+                        update("tocDepth", event.target.value as TocParameters["tocDepth"])
+                      }
+                    >
+                      <option value="parts-chapters">Partes y capítulos</option>
+                      <option value="chapters-h1">Capítulos y encabezados de nivel 1</option>
+                      <option value="chapters-h1-h2">Hasta encabezados de nivel 2</option>
+                      <option value="chapters-h1-h2-h3">Hasta encabezados de nivel 3</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      ["tocPageNumbers", "Mostrar números de página"],
+                      ["tocLeaders", "Puntos guía"],
+                      ["tocIncludeFrontMatter", "Incluir preliminares"],
+                      ["tocIncludeBackMatter", "Incluir páginas finales"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} className="flex gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={parameters[key]}
+                        onChange={(event) => update(key, event.target.checked)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-ink-muted">
+                  EPUB usa navegación semántica sin folios. El diseño compacto reduce el cuerpo; un
+                  índice extenso continúa en otra página para no perder entradas.
+                </p>
+              </fieldset>
+            </details>
             <FormMessage state={state} />
             <div className="flex flex-wrap items-center gap-3">
-              <SubmitButton label="Usar esta plantilla" pendingLabel="Guardando…" disabled={busy} />
+              <SubmitButton
+                label="Usar esta plantilla"
+                pendingLabel="Guardando…"
+                disabled={busy || !canManage}
+              />
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -199,7 +197,7 @@ export function TocTemplateGallery({
                 Restaurar valores del preset
               </button>
             </div>
-          </fieldset>
+          </div>
           <div className="space-y-3">
             {busy ? <p role="status">Recalculando páginas…</p> : null}
             {error ? (
@@ -207,7 +205,7 @@ export function TocTemplateGallery({
                 {error}
               </p>
             ) : null}
-            <MatterSheet preview={preview} />
+            <MatterSheet preview={preview} limit={1} />
           </div>
         </div>
       </form>

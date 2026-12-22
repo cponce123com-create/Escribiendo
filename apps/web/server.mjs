@@ -5,10 +5,28 @@
  * comprueba antes de que Next la guarde en memoria. Ver `body-guard.ts`.
  */
 import { createServer } from "node:http";
+import path from "node:path";
 import next from "next";
 import { guardBody } from "./src/lib/security/body-guard.ts";
 
 process.env.NODE_ENV ??= "production";
+
+// En Linux, glibc reserva un bloque de memoria por hilo y casi no lo devuelve:
+// tras exportar un libro ilustrado el proceso se quedaba con el doble de lo que
+// usaba y superaba los 512 MB de la instancia. Este ajuste solo se lee al
+// arrancar, así que el proceso se sustituye a sí mismo una vez.
+if (process.platform === "linux" && !process.env.MALLOC_ARENA_MAX && process.execve) {
+  try {
+    process.execve(
+      process.execPath,
+      // La misma línea de comando que usa `pnpm start`, para reconocer el proceso.
+      ["node", ...process.execArgv, path.relative(process.cwd(), import.meta.filename)],
+      { ...process.env, MALLOC_ARENA_MAX: "2" },
+    );
+  } catch {
+    // Sin este ajuste el servidor funciona igual; solo gasta más memoria.
+  }
+}
 
 const port = Number(process.env.PORT ?? 3000);
 const hostname = "0.0.0.0";

@@ -773,55 +773,31 @@ export function EditionSelector({
             <summary className="cursor-pointer py-3 text-sm font-semibold">
               Comparar plantillas
             </summary>
-            <div className="grid max-h-96 grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2 overflow-y-auto pb-3">
+            <div className="grid max-h-80 grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-1.5 overflow-y-auto pb-3">
               {templates.map((t) => (
                 <button
                   type="button"
                   key={t.id}
                   aria-pressed={t.id === template.id}
+                  title={t.description ?? undefined}
                   onClick={() => chooseStyle(t.id)}
-                  className={`min-w-0 rounded-lg border p-3 transition-colors motion-reduce:transition-none ${t.id === template.id ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
+                  className={`flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg border px-2 py-1 text-left transition-colors motion-reduce:transition-none ${t.id === template.id ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
                 >
                   {ready && (
                     <span
                       aria-hidden="true"
-                      className="mx-auto mb-2 block max-w-28 h-36 overflow-hidden rounded-sm bg-white p-2 text-black shadow-sm"
+                      className="grid size-9 shrink-0 place-items-center rounded-sm bg-white text-lg text-black shadow-sm"
+                      style={{
+                        fontFamily: t.garamond ? "Cormorant Garamond" : t.heading.fontFamily,
+                        fontWeight: t.serifStrokeEm ? 700 : 400,
+                      }}
                     >
-                      <span
-                        className="block"
-                        style={{
-                          fontFamily: t.garamond ? "Cormorant Garamond" : t.heading.fontFamily,
-                          textAlign: t.heading.alignment,
-                          fontSize: t.heading.fontSizePt * 0.7,
-                          fontWeight: t.serifStrokeEm
-                            ? 700
-                            : t.heading.fontFamily === "sans-serif"
-                              ? 600
-                              : 400,
-                        }}
-                      >
-                        {sample?.title ?? "Capítulo I"}
-                      </span>
-                      <span
-                        className="mt-1 block"
-                        style={{
-                          fontFamily: t.garamond ? "Cormorant Garamond" : t.body.fontFamily,
-                          lineHeight: t.body.lineHeight,
-                          textAlign: t.body.alignment,
-                          fontSize: t.body.fontSizePt * 0.87,
-                          WebkitTextStrokeWidth: t.serifStrokeEm
-                            ? t.serifStrokeEm + "em"
-                            : undefined,
-                        }}
-                      >
-                        {sample?.text.slice(0, 175) ??
-                          "La tarde caía sobre el valle. Las luces del pueblo se encendían."}
-                      </span>
+                      Aa
                     </span>
                   )}
-                  <span className="text-sm">{t.name}</span>
-                  <span aria-hidden="true" className="mt-1 block text-xs text-ink-muted">
-                    {t.body.fontSizePt} pt · {t.body.lineHeight}
+                  <span className="min-w-0 flex-1 truncate text-sm">{t.name}</span>
+                  <span aria-hidden="true" className="shrink-0 text-xs text-ink-muted">
+                    {t.body.fontSizePt} pt · {t.page.pageWidthMm} × {t.page.pageHeightMm}
                   </span>
                 </button>
               ))}

@@ -6,6 +6,7 @@ vi.mock("@/lib/db", () => ({ prisma: { exportJob: { findFirst: mocks.find } } })
 vi.mock("@/lib/export/generate", () => ({ generateFile: vi.fn() }));
 vi.mock("@/lib/export/reproduce", () => ({ resolveExportJobInput: vi.fn() }));
 vi.mock("@/lib/export/signature", () => ({ verifyDownload: vi.fn(() => true) }));
+vi.mock("@/lib/export/file-cache", () => ({ abrirArchivoTemporal: vi.fn(async () => null) }));
 vi.mock("@/lib/export/slot", () => ({
   reservarHuecoDeExportacion: vi.fn(),
   liberarHuecoDeExportacion: vi.fn(),

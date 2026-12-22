@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/db";
+import { abrirArchivoTemporal } from "@/lib/export/file-cache";
 import { generateFile } from "@/lib/export/generate";
 import { resolveExportJobInput } from "@/lib/export/reproduce";
 import { verifyDownload } from "@/lib/export/signature";
@@ -50,6 +51,35 @@ function contentDisposition(fileName: string): string {
   );
 
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+/** Huella guardada con el trabajo; los antiguos no la tienen. */
+function readSha256(metadata: unknown): string | null {
+  const value =
+    metadata && typeof metadata === "object" && !Array.isArray(metadata) && "sha256" in metadata
+      ? metadata.sha256
+      : null;
+
+  return typeof value === "string" && /^[a-f0-9]{64}$/u.test(value) ? value : null;
+}
+
+function fileResponse(
+  body: BodyInit,
+  bytes: number,
+  mimeType: string,
+  fileName: string,
+): NextResponse {
+  return new NextResponse(body, {
+    status: 200,
+    headers: {
+      "Content-Type": mimeType,
+      "Content-Length": String(bytes),
+      "Content-Disposition": contentDisposition(fileName),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Download-Options": "noopen",
+    },
+  });
 }
 
 export async function GET(request: Request, context: RouteContext): Promise<NextResponse> {
@@ -128,6 +158,20 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     );
   }
 
+  // Lo normal es descargar justo después de generar: se entrega ese mismo
+  // archivo, sin volver a componer el libro ni a bajar sus imágenes.
+  const stored = await abrirArchivoTemporal(job.id, readSha256(job.resultMetadata));
+  const storedOptions = (job.options ?? {}) as { fileName?: string; mimeType?: string };
+
+  if (stored && storedOptions.fileName && storedOptions.mimeType) {
+    return fileResponse(
+      stored.stream,
+      stored.bytes,
+      storedOptions.mimeType,
+      safeFileName(storedOptions.fileName, "libro"),
+    );
+  }
+
   // La descarga vuelve a generar el archivo: también necesita el hueco, para
   // que dos descargas de libros grandes no se queden sin memoria a la vez.
   const reserva = reservarHuecoDeExportacion();
@@ -144,13 +188,9 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     const input = await resolveExportJobInput(session, job);
     const file = await generateFile(input);
 
-    const metadata = job.resultMetadata;
-    const expected =
-      metadata && typeof metadata === "object" && !Array.isArray(metadata) && "sha256" in metadata
-        ? metadata.sha256
-        : null;
+    const expected = readSha256(job.resultMetadata);
     const actual = createHash("sha256").update(file.bytes).digest("hex");
-    if (typeof expected !== "string" || !/^[a-f0-9]{64}$/u.test(expected)) {
+    if (!expected) {
       return NextResponse.json(
         {
           error:
@@ -172,17 +212,12 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     const options = (job.options ?? {}) as { fileName?: string };
     const fileName = safeFileName(options.fileName ?? file.fileName, file.fileName);
 
-    return new NextResponse(file.bytes as unknown as BodyInit, {
-      status: 200,
-      headers: {
-        "Content-Type": file.mimeType,
-        "Content-Length": String(file.bytes.length),
-        "Content-Disposition": contentDisposition(fileName),
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "X-Download-Options": "noopen",
-      },
-    });
+    return fileResponse(
+      file.bytes as unknown as BodyInit,
+      file.bytes.length,
+      file.mimeType,
+      fileName,
+    );
   } catch (error) {
     logger.error("export.download_error", {
       errorName: error instanceof Error ? error.name : "UnknownError",

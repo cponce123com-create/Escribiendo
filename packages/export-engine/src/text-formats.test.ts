@@ -99,8 +99,67 @@ describe("buildMarkdown", () => {
       }),
     );
 
-    expect(escaped).toContain("Un \*dato\*");
-    expect(escaped).toContain("\[enlace\]");
+    expect(escaped).toContain("Un \\*dato\\* y un \\[enlace\\]");
+  });
+
+  it("deja los espacios fuera de la negrita y protege los guiones de diálogo", () => {
+    const text = decode(
+      buildMarkdown({
+        ...DOCUMENTO,
+        chapters: [
+          {
+            id: "x",
+            title: "Diálogo",
+            blocks: [
+              {
+                kind: "body",
+                text: "Marta cerró",
+                runs: [{ text: "Marta ", bold: true }, { text: "cerró" }],
+              },
+              { kind: "body", text: "- ¿Vienes?" },
+              { kind: "quote", text: "Lucía,\nte escribo" },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(text).toContain("**Marta** cerró");
+    expect(text).toContain("\\- ¿Vienes?");
+    expect(text).toContain("> Lucía,  \n> te escribo");
+  });
+
+  it("conserva el pie, las tablas y no vuelca imágenes incrustadas", () => {
+    const text = decode(
+      buildMarkdown({
+        ...DOCUMENTO,
+        chapters: [
+          {
+            id: "x",
+            title: "Figuras",
+            blocks: [
+              {
+                kind: "image",
+                text: "",
+                image: { src: "data:image/jpeg;base64,/9j/AAAA", alt: "Sello", caption: "Lima" },
+              },
+              {
+                kind: "body",
+                text: "",
+                tableRows: [
+                  ["Año", "Lugar"],
+                  ["2026", "San Ramón | Perú"],
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(text).not.toContain("base64");
+    expect(text).toContain("[Imagen: Sello]\n\n*Lima*");
+    expect(text).toContain("| Año | Lugar |\n| --- | --- |\n| 2026 | San Ramón \\| Perú |");
   });
 
   it("termina con un salto de línea y no duplica líneas vacías", () => {

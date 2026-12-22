@@ -46,6 +46,24 @@ export function isImportedJpeg(value: unknown): value is string {
     /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/u.test(value)
   );
 }
+
+/** Motivo por el que una imagen del manuscrito no se puede mostrar ni exportar. */
+export type ImageSourceProblem = "vacia" | "incrustada" | "externa";
+
+/**
+ * Comprueba el origen de una imagen del manuscrito.
+ *
+ * Solo se componen las imágenes de la biblioteca (Cloudinary) y los JPEG
+ * pequeños que incrusta el importador. Una imagen pegada desde otra web o como
+ * `data:` se ve en el editor, pero no llega ni a la vista previa ni al archivo.
+ */
+export function imageSourceProblem(value: unknown): ImageSourceProblem | null {
+  if (typeof value !== "string" || value.trim().length === 0) return "vacia";
+  if (isImportedJpeg(value)) return null;
+  if (/^data:/iu.test(value)) return "incrustada";
+  return /^https:\/\/res\.cloudinary\.com\//iu.test(value) ? null : "externa";
+}
+
 /** Convierte los atributos del nodo `image` en el modelo editorial común. */
 export function editorialImageFromNode(node: TiptapNode): EditorialImage {
   const src = isImportedJpeg(node.attrs?.src) ? node.attrs.src : safeImageSource(node.attrs?.src);

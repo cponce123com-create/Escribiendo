@@ -52,3 +52,75 @@ export function planTone(value: unknown, index: number) {
     ? PLAN_TONES[((index % PLAN_TONES.length) + PLAN_TONES.length) % PLAN_TONES.length]!
     : tone;
 }
+
+/** Tipos de sección que el tablero representa con una tarjeta. */
+const PLAN_SECTION_TYPES = new Set(["PART", "CHAPTER", "PROLOGUE", "EPILOGUE"]);
+
+export interface PlanChapterProgress {
+  id: string;
+  /** Palabras del manuscrito, con sus apartados; `null` si no está vinculado. */
+  written: number | null;
+  target: number | null;
+  /** Campos de la ficha que siguen vacíos. */
+  missing: string[];
+}
+
+/**
+ * Cruza el plan con lo que ya está escrito.
+ *
+ * El tablero solo conocía el estado que se marcaba a mano: con el libro
+ * terminado seguía diciendo «0 %» y no avisaba de los capítulos nuevos.
+ */
+export function planWriting(
+  nodes: readonly (Pick<PlanNode, "id" | "kind"> & {
+    sectionId: string | null;
+    targetWords: number | null;
+    summary: string | null;
+    goal: string | null;
+    outcome: string | null;
+  })[],
+  sections: readonly {
+    id: string;
+    parentId: string | null;
+    type: string;
+    wordCount: number;
+  }[],
+) {
+  const children = new Map<string | null, (typeof sections)[number][]>();
+  for (const section of sections)
+    children.set(section.parentId, [...(children.get(section.parentId) ?? []), section]);
+
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  const words = (section: (typeof sections)[number]): number =>
+    section.wordCount +
+    (children.get(section.id) ?? [])
+      .filter((child) => !PLAN_SECTION_TYPES.has(child.type))
+      .reduce((total, child) => total + words(child), 0);
+
+  const chapters = nodes
+    .filter((node) => node.kind === "CHAPTER")
+    .map((node): PlanChapterProgress => {
+      const section = node.sectionId ? byId.get(node.sectionId) : undefined;
+      return {
+        id: node.id,
+        written: section ? words(section) : null,
+        target: node.targetWords,
+        missing: [
+          node.summary ? "" : "resumen",
+          node.goal ? "" : "objetivo",
+          node.outcome ? "" : "cierre",
+        ].filter(Boolean),
+      };
+    });
+  const linked = new Set(nodes.flatMap((node) => (node.sectionId ? [node.sectionId] : [])));
+
+  return {
+    chapters,
+    written: chapters.reduce((total, chapter) => total + (chapter.written ?? 0), 0),
+    target: chapters.reduce((total, chapter) => total + (chapter.target ?? 0), 0),
+    /** Partes y capítulos del manuscrito que todavía no tienen tarjeta. */
+    unlinked: sections.filter(
+      (section) => PLAN_SECTION_TYPES.has(section.type) && !linked.has(section.id),
+    ).length,
+  };
+}

@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExportPanel } from "@/components/export/export-panel";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
+import { ImageProblemsNotice } from "@/components/books/image-problems-notice";
+import { PendingDraftsNotice } from "@/components/books/pending-drafts-notice";
+import { imageProblems } from "@/lib/editorial/image-problems";
+import { loadPreviewSections } from "@/lib/layout/preview";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
 import { getBookHeading } from "@/lib/books/queries";
@@ -46,9 +50,10 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
     notFound();
   }
 
-  const [edition, jobs] = await Promise.all([
+  const [edition, jobs, sections] = await Promise.all([
     getBookEdition(session, book.id),
     listExportJobs(session, book.id),
+    loadPreviewSections(session, book.id),
   ]);
 
   const canExport = canPerform(session.workspace.role, "export:create");
@@ -86,6 +91,12 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
       </header>
 
       <BookFlowNav userId={session.user.id} bookId={book.id} current="export" />
+      <PendingDraftsNotice
+        userId={session.user.id}
+        bookId={book.id}
+        sections={sections.map(({ id, title }) => ({ id, title }))}
+      />
+      <ImageProblemsNotice bookId={book.id} problems={imageProblems(sections)} />
 
       <section className="panel p-6" aria-label="generar archivo">
         <p className="meta-label">Generar</p>

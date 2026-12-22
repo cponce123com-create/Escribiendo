@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { ChapterOrnament } from "./ornament";
+import { PreviewImage } from "./preview-image";
 import type { LayoutProfileSummary } from "@/lib/layout/profiles";
 import type { PreviewCover, PreviewPage } from "@/lib/layout/preview";
 import {
@@ -509,10 +510,7 @@ function PreviewBlock({
              * el PDF. El optimizador de imágenes de Next redimensionaría y
              * recortaría, que aquí no es lo que se quiere.
              */
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              loading="lazy"
-              decoding="async"
+            <PreviewImage
               src={block.image.src}
               alt={block.image.alt ?? ""}
               style={{

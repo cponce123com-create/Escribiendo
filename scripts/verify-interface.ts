@@ -97,6 +97,32 @@ const modularSource = ts.transpileModule(
     },
   },
 ).outputText;
+const tableSource = ts.transpileModule(
+  await readFile(path.resolve("apps/web/src/components/story/planning-progress-table.tsx"), "utf8"),
+  {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022,
+    },
+  },
+).outputText;
+const tableExports: Record<string, unknown> = {};
+vm.runInNewContext(tableSource, {
+  exports: tableExports,
+  require: (id: string) => {
+    if (id === "react") return React;
+    if (id === "react/jsx-runtime") return webRequire(id);
+    if (id === "next/link")
+      return {
+        default: ({ children, ...props }: Record<string, unknown>) =>
+          React.createElement("a", props, children as ReactModule.ReactNode),
+      };
+    if (id === "@/lib/story/labels") return storyLabels;
+    if (id === "@/lib/ui/format") return uiFormat;
+    throw new Error(`Dependencia sin fixture en planning-progress-table: ${id}`);
+  },
+});
 const modularExports: Record<string, ReactModule.ComponentType<Record<string, unknown>>> = {};
 vm.runInNewContext(modularSource, {
   exports: modularExports,
@@ -119,6 +145,7 @@ vm.runInNewContext(modularSource, {
           }),
       };
     if (id === "@/components/books/studio-icon") return studioExports;
+    if (id === "./planning-progress-table") return tableExports;
     if (id === "@/lib/story/modular/archive") return planArchive;
     if (id === "@/lib/story/modular/presentation") return planPresentation;
     if (id === "@/lib/story/modular/chapter-prompt") return { buildPlannedChapterPrompt: () => "" };

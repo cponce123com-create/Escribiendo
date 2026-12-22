@@ -32,7 +32,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const rateLimit = consumeRateLimit({
     scope: "cloudinary-signature",
     identifier: session.user.id,
-    limit: 30,
+    limit: 120,
     windowMs: 60 * 60 * 1_000,
   });
 

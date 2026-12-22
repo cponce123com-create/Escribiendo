@@ -1,5 +1,6 @@
 "use client";
-import { plural } from "@/lib/ui/format";
+import { formatNumber, plural } from "@/lib/ui/format";
+import { PlanningProgressTable } from "./planning-progress-table";
 import {
   useState,
   useTransition,
@@ -15,7 +16,7 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { StudioIcon } from "@/components/books/studio-icon";
-import { planVisual, planProgress, planTone } from "@/lib/story/modular/presentation";
+import { planVisual, planProgress, planTone, planWriting } from "@/lib/story/modular/presentation";
 import { Dialog } from "@/components/forms/dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import type { ActionState } from "@/lib/action-state";
@@ -553,7 +554,7 @@ export function ModularPlanningBoard({
   initialSearch?: string;
   initialTrashOpen?: boolean;
 }) {
-  const [view, setView] = useState<"structure" | "flow" | "timeline">("structure");
+  const [view, setView] = useState<"structure" | "flow" | "timeline" | "advance">("structure");
   const [density, setDensity] = useState<"map" | "cards">("map");
   const compact = view === "structure" && density === "map";
   const [expanded, setExpanded] = useState(false);
@@ -729,6 +730,14 @@ export function ModularPlanningBoard({
     () => new Map(data.items.filter((n) => n.kind === "CHAPTER").map((n, i) => [n.id, i + 1])),
     [data.items],
   );
+  const writing = useMemo(
+    () => planWriting(data.items, data.sections),
+    [data.items, data.sections],
+  );
+  const writtenById = useMemo(
+    () => new Map(writing.chapters.map((chapter) => [chapter.id, chapter.written])),
+    [writing.chapters],
+  );
   const sectionById = useMemo(
     () => new Map(data.sections.map((section) => [section.id, section])),
     [data.sections],
@@ -818,6 +827,7 @@ export function ModularPlanningBoard({
     if (compact) return compactCard(item);
     const scenes = children(item.id);
     const section = item.sectionId ? sectionById.get(item.sectionId) : undefined;
+    const written = writtenById.get(item.id);
     return (
       <article
         className={`plan-card ${nested ? "plan-card-scene" : ""} ${dragId === item.id ? "is-dragging" : ""}`}
@@ -879,6 +889,9 @@ export function ModularPlanningBoard({
               : item.kind === "CHAPTER"
                 ? `${scenes.length} escenas`
                 : ""}
+            {written !== null && written !== undefined
+              ? ` · ${formatNumber(written)} escritas`
+              : ""}
           </span>
           {canManage ? (
             <button
@@ -1021,6 +1034,14 @@ export function ModularPlanningBoard({
             <StudioIcon name="timeline" width={16} height={16} />
             Línea de tiempo
           </button>
+          <button
+            type="button"
+            aria-pressed={view === "advance"}
+            onClick={() => setView("advance")}
+          >
+            <StudioIcon name="check" width={16} height={16} />
+            Avance
+          </button>
         </div>
         <div className="plan-progress-summary" aria-label="Progreso del libro">
           <div>
@@ -1030,6 +1051,12 @@ export function ModularPlanningBoard({
             </span>
           </div>
           <progress max={100} value={progress.percent} aria-label="Capítulos terminados" />
+          {writing.written > 0 || writing.target > 0 ? (
+            <span>
+              {formatNumber(writing.written)}
+              {writing.target > 0 ? ` de ${formatNumber(writing.target)}` : ""} palabras escritas
+            </span>
+          ) : null}
         </div>
       </header>
       <div className="plan-toolbar">
@@ -1095,7 +1122,11 @@ export function ModularPlanningBoard({
           </div>
         ) : null}
       </div>
-      <details className="plan-options" key={`${view}-${density}`} open={!compact}>
+      <details
+        className="plan-options"
+        key={`${view}-${density}`}
+        open={!compact && view !== "advance"}
+      >
         <summary>
           Buscar y revisar el plan
           {notes.length ? ` · ${plural(notes.length, "aviso", "avisos")}` : ""}
@@ -1148,6 +1179,26 @@ export function ModularPlanningBoard({
         </p>
       </details>
       {modal === null ? <FormMessage state={message} /> : null}
+      {canManage && writing.unlinked > 0 ? (
+        <div className="plan-sync-notice" role="status">
+          <p>
+            <strong>
+              {data.items.length === 0
+                ? `Tu manuscrito ya tiene ${plural(writing.unlinked, "parte o capítulo", "partes y capítulos")}.`
+                : `${plural(writing.unlinked, "capítulo o parte del manuscrito no está", "capítulos o partes del manuscrito no están")} en el plan.`}
+            </strong>{" "}
+            Tráelos para ver su avance. El texto no cambia.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy}
+            onClick={() => run({ operation: "import" }, null)}
+          >
+            {data.items.length === 0 ? "Crear el plan desde mi manuscrito" : "Añadirlos al plan"}
+          </button>
+        </div>
+      ) : null}
       <div
         className="plan-board-scroll"
         role="region"
@@ -1156,12 +1207,28 @@ export function ModularPlanningBoard({
             ? "Partes y capítulos"
             : view === "timeline"
               ? "Recorrido del libro"
-              : "Estados de escritura"
+              : view === "advance"
+                ? "Avance por capítulo"
+                : "Estados de escritura"
         }
         tabIndex={0}
       >
-        <div className="plan-board-columns">
-          {view === "timeline" ? (
+        {view === "advance" ? (
+          <PlanningProgressTable
+            bookId={data.book.id}
+            chapters={chapters}
+            progress={writing.chapters}
+            visible={matches}
+            busy={busy}
+            canManage={canManage}
+            edit={(item) => open(canManage ? "edit" : "inspect", item)}
+            setStatus={(ids, status) =>
+              run({ operation: "bulkStatus", ids: ids.join(","), status }, null)
+            }
+          />
+        ) : null}
+        <div className="plan-board-columns" hidden={view === "advance"}>
+          {view === "advance" ? null : view === "timeline" ? (
             <div className="plan-timeline">
               <p>Secuencia del libro por orden de lectura. No asigna fechas a la historia.</p>
               <ol>
