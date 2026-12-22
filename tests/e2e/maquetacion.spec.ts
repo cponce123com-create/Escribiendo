@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { prisma } from "../../packages/database/src/client";
 import { auditar, resume } from "./support/axe";
 
 /**
@@ -36,7 +37,7 @@ async function openAdvancedProfiles(page: Page): Promise<void> {
     .filter({ has: page.getByRole("heading", { name: "Perfiles de página" }) });
 
   if ((await details.getAttribute("open")) === null) {
-    await details.locator("summary").click();
+    await details.locator("> summary").click();
   }
 
   await expect(page.getByRole("link", { name: "Nuevo perfil" })).toBeVisible();
@@ -449,6 +450,30 @@ test.describe("Maquetación", () => {
     await expect(page.getByText("Plantilla aplicada al libro.")).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Tamaño de página")).toHaveValue(value);
+  });
+
+  test("los tamaños de otros libros solo aparecen si se piden", async ({ page }) => {
+    const { id: workspaceId } = await prisma.workspace.findFirstOrThrow({ select: { id: true } });
+    const profile = await prisma.layoutProfile.findFirstOrThrow({ where: { workspaceId } });
+    const { id: _id, typographyConfig, advancedConfig: _config, ...data } = profile;
+    const other = await prisma.layoutProfile.create({
+      data: {
+        ...data,
+        typographyConfig: typographyConfig ?? {},
+        isDefault: false,
+        name: "Maqueta · Otro libro · e8b7b7b5",
+      },
+    });
+
+    try {
+      await openLayout(page);
+      const option = page.getByLabel("Tamaño de página").locator(`option[value="${other.id}"]`);
+      await expect(option).toHaveCount(0);
+      await page.getByRole("button", { name: /Incluir los tamaños de otros libros/ }).click();
+      await expect(option).toHaveText(/^Otro libro · /);
+    } finally {
+      await prisma.layoutProfile.delete({ where: { id: other.id } });
+    }
   });
 
   test("Novela moderna conserva el trazo negro al recargar la vista previa", async ({ page }) => {
