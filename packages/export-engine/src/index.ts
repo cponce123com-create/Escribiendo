@@ -22,7 +22,12 @@ export {
   type ExportImageCrop,
   type ExportImageMap,
 } from "./assets";
-export { prepareImageAsset, prepareTitleLogo, type ImageTarget } from "./image-processing";
+export {
+  prepareImageAsset,
+  prepareTitleLogo,
+  type ImageBox,
+  type ImageTarget,
+} from "./image-processing";
 export {
   buildEpub,
   type ExportBlock,

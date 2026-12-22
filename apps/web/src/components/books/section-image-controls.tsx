@@ -8,6 +8,8 @@ import { useEditorState } from "@tiptap/react";
 import type { BookAssetSummary } from "@/lib/books/assets";
 import { registerBookAssetAction } from "@/lib/books/asset-actions";
 import { bookAssetThumbnailUrl } from "@/lib/books/asset-thumbnail";
+import { dataUrlToFile } from "@/lib/editor/pasted-images";
+import { brokenImages, ImageRepairNotice } from "./image-repair-notice";
 import type { EditorialImageAlignment } from "@/components/editor/editorial-image";
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -22,6 +24,8 @@ interface SectionImageControlsProps {
   bookId: string;
   assets: readonly BookAssetSummary[];
   onAssetRegistered: (asset: BookAssetSummary) => void;
+  /** Recibe las imágenes que venían dentro de un texto pegado. */
+  pastedRef: RefObject<((files: readonly File[], rejected: number) => void) | null>;
 }
 
 interface SelectedImage {
@@ -79,6 +83,7 @@ export function SectionImageControls({
   bookId,
   assets,
   onAssetRegistered,
+  pastedRef,
 }: SectionImageControlsProps) {
   const busy = useRef<AbortController | null>(null);
   const [search, setSearch] = useState("");
@@ -124,11 +129,11 @@ export function SectionImageControls({
     file: File,
     mode: "insert" | "replace",
     position?: number,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     show();
     if (busy.current) {
       setError("Espera a que termine la subida actual.");
-      return;
+      return false;
     }
     setMessage(null);
     setRetry(null);
@@ -136,23 +141,23 @@ export function SectionImageControls({
 
     if (validation) {
       setError(validation);
-      return;
+      return false;
     }
 
     if (!editor) {
       setError("El editor todavía no está listo.");
-      return;
+      return false;
     }
 
     if (!editor.isEditable) {
       setError("Espera a que se habilite la edición.");
-      return;
+      return false;
     }
     let at = position ?? editor.state.selection.from;
     const target = mode === "replace" ? editor.state.doc.nodeAt(at) : null;
     if (mode === "replace" && target?.type.name !== "image") {
       setError("Selecciona la imagen para reemplazarla.");
-      return;
+      return false;
     }
     let lost = false;
     const follow = ({ transaction }: { transaction: Transaction }) => {
@@ -178,7 +183,7 @@ export function SectionImageControls({
           bitmap.close();
           if (large) {
             setError("Reduce la imagen a 12 000 píxeles por lado como máximo.");
-            return;
+            return false;
           }
         }
       }
@@ -193,7 +198,7 @@ export function SectionImageControls({
       if (!signatureResponse.ok || !signature) {
         if (mode === "insert") setRetry(file);
         setError(signature?.error ?? "No se ha podido preparar la subida de la imagen.");
-        return;
+        return false;
       }
 
       const form = new FormData();
@@ -219,10 +224,12 @@ export function SectionImageControls({
       if (!uploadResponse.ok || !uploaded?.secure_url) {
         if (mode === "insert") setRetry(file);
         setError(uploaded?.error?.message ?? "Cloudinary no ha aceptado la imagen.");
-        return;
+        return false;
       }
 
-      const alt = (mode === "replace" && selected?.alt) || file.name.replace(/\.[^.]+$/u, "");
+      const previous = target?.attrs;
+      const alt =
+        (typeof previous?.alt === "string" && previous.alt) || file.name.replace(/\.[^.]+$/u, "");
       setStage("Guardando en la biblioteca…");
       const registered = await registerBookAssetAction({
         bookId,
@@ -239,7 +246,7 @@ export function SectionImageControls({
       if (!registered.ok) {
         if (mode === "insert") setRetry(file);
         setError(registered.message);
-        return;
+        return false;
       }
 
       const attrs = {
@@ -247,16 +254,16 @@ export function SectionImageControls({
         alt,
         widthPx: registered.asset.width,
         heightPx: registered.asset.height,
-        widthPercent: mode === "replace" ? (selected?.widthPercent ?? 100) : 100,
-        alignment: mode === "replace" ? (selected?.alignment ?? "center") : "center",
+        widthPercent: previous?.widthPercent ?? 100,
+        alignment: previous?.alignment ?? "center",
         publicId: registered.asset.publicId,
       };
 
-      if (signal.aborted || editor.isDestroyed) return;
+      if (signal.aborted || editor.isDestroyed) return false;
       onAssetRegistered(registered.asset);
       if (lost || !editor.isEditable || (target && editor.state.doc.nodeAt(at) !== target)) {
         setError("El destino cambió. La imagen está disponible en Biblioteca.");
-        return;
+        return false;
       }
       const ok = target
         ? editor
@@ -269,9 +276,10 @@ export function SectionImageControls({
         : editor.commands.insertContentAt(at, { type: "image", attrs }, { updateSelection: false });
       if (!ok) {
         setError("No se pudo insertar aquí. Elige otro párrafo y usa Biblioteca.");
-        return;
+        return false;
       }
       setMessage(target ? "Imagen reemplazada." : "Imagen insertada.");
+      return true;
     } catch {
       if (mode === "insert") setRetry(file);
       setError(
@@ -279,6 +287,7 @@ export function SectionImageControls({
           ? "Se agotó el tiempo de subida."
           : "No se pudo subir la imagen. Comprueba tu conexión.",
       );
+      return false;
     } finally {
       clearTimeout(timer);
       editor.off("transaction", follow);
@@ -293,6 +302,59 @@ export function SectionImageControls({
         replaceInput.current.value = "";
       }
     }
+  };
+
+  /** Sube a la biblioteca las imágenes que llegaron dentro del texto pegado. */
+  const insertPasted = async (files: readonly File[], rejected: number): Promise<void> => {
+    show();
+    let done = 0;
+    for (const file of files) {
+      if (!(await upload(file, "insert"))) break;
+      done += 1;
+    }
+    const notes = [
+      done < files.length
+        ? `Quedaron sin subir ${files.length - done} de ${files.length} imágenes pegadas. Insértalas desde tu equipo.`
+        : "",
+      rejected > 0
+        ? rejected === 1
+          ? "Una imagen de otra web no se pegó. Descárgala e insértala desde tu equipo."
+          : `${rejected} imágenes de otra web no se pegaron. Descárgalas e insértalas desde tu equipo.`
+        : "",
+    ].filter(Boolean);
+    if (notes.length > 0) setError(notes.join(" "));
+  };
+  useEffect(() => {
+    pastedRef.current = (files, rejected) => void insertPasted(files, rejected);
+    return () => {
+      pastedRef.current = null;
+    };
+  });
+
+  /** Sustituye cada imagen incrustada por su copia en la biblioteca. */
+  const repairEmbedded = async (): Promise<void> => {
+    if (!editor) return;
+    const total = brokenImages(editor).embedded.length;
+    let skipped = 0;
+
+    for (let done = 0; done < total; done += 1) {
+      // Las posiciones cambian con cada sustitución: se busca la siguiente cada vez.
+      const next = brokenImages(editor).embedded[skipped];
+      if (!next) break;
+      const file = dataUrlToFile(next.src, next.alt.trim().slice(0, 80) || undefined);
+
+      if (!file) {
+        skipped += 1;
+        continue;
+      }
+      if (!(await upload(file, "replace", next.pos))) return;
+    }
+
+    if (skipped > 0)
+      setError(
+        `${skipped === 1 ? "Una imagen tiene" : `${skipped} imágenes tienen`} un formato que no se admite. Reemplázalas por un JPG o PNG.`,
+      );
+    else setMessage("Imágenes subidas a la biblioteca. El capítulo ya se puede guardar.");
   };
 
   useEffect(() => {
@@ -370,244 +432,255 @@ export function SectionImageControls({
         .filter((a) => !chapterOnly || used.has(a.url))
     : [];
   return (
-    <div
-      hidden={!open && !uploading && !error}
-      className="space-y-3 rounded-lg border border-ink/15 p-3"
-    >
-      {uploading && (
-        <div role="status">
-          <progress aria-label="Subida de imagen" /> {stage}
-        </div>
-      )}
-      {retry && (
-        <button
-          type="button"
-          className="secondary-button min-h-10"
-          onClick={() => void upload(retry, "insert")}
-        >
-          Reintentar aquí
-        </button>
-      )}
-      <p className="text-xs">
-        Arrastra o pega una imagen · JPG, PNG, WebP o AVIF · Hasta 15 MB y 12 000 px por lado
-      </p>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Imágenes">
-        <input
-          ref={insertInput}
-          type="file"
-          accept={ACCEPTED_TYPES.join(",")}
-          className="sr-only"
-          aria-label="Elegir una imagen de la biblioteca para insertarla"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-
-            if (file) {
-              void upload(file, "insert");
-            }
-          }}
-        />
-        <button
-          type="button"
-          className="secondary-button min-h-10"
-          disabled={uploading}
-          onClick={() => insertInput.current?.click()}
-        >
-          {uploading ? "Subiendo…" : "Insertar imagen"}
-        </button>
-        <button
-          type="button"
-          className="secondary-button min-h-10"
-          aria-expanded={libraryOpen}
-          onClick={() => setLibraryOpen((open) => !open)}
-        >
-          Biblioteca ({assets.length})
-        </button>
-        {!uploading && (
+    <>
+      <ImageRepairNotice
+        editor={editor}
+        busy={uploading}
+        upload={() => void repairEmbedded()}
+        select={(pos) => {
+          editor?.chain().focus().setNodeSelection(pos).scrollIntoView().run();
+          show();
+        }}
+      />
+      <div
+        hidden={!open && !uploading && !error}
+        className="space-y-3 rounded-lg border border-ink/15 p-3"
+      >
+        {uploading && (
+          <div role="status">
+            <progress aria-label="Subida de imagen" /> {stage}
+          </div>
+        )}
+        {retry && (
           <button
             type="button"
-            className="ml-auto text-sm underline"
-            onClick={() => {
-              setMessage(null);
-              setError(null);
-              setRetry(null);
-              setLibraryOpen(false);
-              editor?.commands.blur();
-              if (selected && editor) editor.commands.setTextSelection(editor.state.selection.to);
-              close();
-            }}
+            className="secondary-button min-h-10"
+            onClick={() => void upload(retry, "insert")}
           >
-            Cerrar
+            Reintentar aquí
           </button>
         )}
-      </div>
-
-      {libraryOpen ? (
-        <div
-          className="rounded border border-ink/15 bg-paper/60 p-3"
-          role="region"
-          aria-label="Biblioteca de imágenes"
-        >
+        <p className="text-xs">
+          Arrastra o pega una imagen · JPG, PNG, WebP o AVIF · Hasta 15 MB y 12 000 px por lado
+        </p>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Imágenes">
           <input
-            className="field"
-            type="search"
-            placeholder="Buscar imágenes"
-            aria-label="Buscar imágenes"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            ref={insertInput}
+            type="file"
+            accept={ACCEPTED_TYPES.join(",")}
+            className="sr-only"
+            aria-label="Elegir una imagen de la biblioteca para insertarla"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+
+              if (file) {
+                void upload(file, "insert");
+              }
+            }}
           />
-          <label>
-            <input
-              type="checkbox"
-              checked={chapterOnly}
-              onChange={(e) => setChapterOnly(e.target.checked)}
-            />{" "}
-            Solo de esta sección · {filtered.length}
-          </label>
-          {assets.length > 0 && !filtered.length && <p>Sin coincidencias.</p>}
-          {assets.length === 0 ? (
-            <p className="text-sm text-ink/70">Todavía no hay imágenes en este libro.</p>
-          ) : (
-            <ul className="grid max-h-72 grid-cols-2 gap-3 overflow-auto sm:grid-cols-3">
-              {filtered.map((asset) => (
-                <li key={asset.id}>
-                  <button
-                    type="button"
-                    className="block w-full rounded border border-ink/15 p-2 text-left hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                    onClick={() => insertFromLibrary(asset)}
-                  >
-                    {/* Cloudinary entrega la miniatura recortada al vuelo; la
-                        URL original del documento no se toca para que la
-                        exportación incruste la imagen completa. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={bookAssetThumbnailUrl(asset.url)}
-                      alt={asset.caption ?? asset.originalFilename ?? "Imagen del libro"}
-                      className="h-20 w-full rounded object-cover"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <span className="mt-1 block truncate text-xs text-ink/70">
-                      {asset.caption ?? asset.originalFilename ?? asset.format}
-                      {asset.width && asset.height ? (
-                        <small className="block">
-                          {asset.width} × {asset.height} px{" "}
-                          {asset.bytes ? Math.ceil(asset.bytes / 1024) + " KB" : ""}
-                        </small>
-                      ) : null}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <button
+            type="button"
+            className="secondary-button min-h-10"
+            disabled={uploading}
+            onClick={() => insertInput.current?.click()}
+          >
+            {uploading ? "Subiendo…" : "Insertar imagen"}
+          </button>
+          <button
+            type="button"
+            className="secondary-button min-h-10"
+            aria-expanded={libraryOpen}
+            onClick={() => setLibraryOpen((open) => !open)}
+          >
+            Biblioteca ({assets.length})
+          </button>
+          {!uploading && (
+            <button
+              type="button"
+              className="ml-auto text-sm underline"
+              onClick={() => {
+                setMessage(null);
+                setError(null);
+                setRetry(null);
+                setLibraryOpen(false);
+                editor?.commands.blur();
+                if (selected && editor) editor.commands.setTextSelection(editor.state.selection.to);
+                close();
+              }}
+            >
+              Cerrar
+            </button>
           )}
         </div>
-      ) : null}
 
-      {selected ? (
-        <fieldset className="space-y-3 rounded border border-ink/15 p-3">
-          <legend className="px-1 text-sm font-medium">Imagen seleccionada</legend>
-
-          <IllustrationTools
-            key={selected.pos + selected.src}
-            widthPercent={selected.widthPercent}
-            src={selected.src}
-            disabled={uploading}
-            apply={(file) => void upload(file, "replace")}
-          />
-          <label className="block text-sm">
-            Texto alternativo
+        {libraryOpen ? (
+          <div
+            className="rounded border border-ink/15 bg-paper/60 p-3"
+            role="region"
+            aria-label="Biblioteca de imágenes"
+          >
             <input
-              className="field mt-1 w-full"
-              value={selected.alt}
-              maxLength={500}
-              onChange={(event) => updateSelected({ alt: event.target.value })}
+              className="field"
+              type="search"
+              placeholder="Buscar imágenes"
+              aria-label="Buscar imágenes"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
-          </label>
-
-          <label className="block text-sm">
-            Pie de imagen
-            <input
-              className="field mt-1 w-full"
-              value={selected.caption}
-              maxLength={300}
-              onChange={(event) => updateSelected({ caption: event.target.value })}
-            />
-          </label>
-
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="text-sm">
-              Tamaño
-              {selected.widthPercent} %
+            <label>
               <input
-                type="range"
-                aria-label="Ancho de imagen"
-                min="10"
-                max="100"
-                value={selected.widthPercent}
-                onChange={(e) => updateSelected({ widthPercent: Number(e.target.value) })}
+                type="checkbox"
+                checked={chapterOnly}
+                onChange={(e) => setChapterOnly(e.target.checked)}
+              />{" "}
+              Solo de esta sección · {filtered.length}
+            </label>
+            {assets.length > 0 && !filtered.length && <p>Sin coincidencias.</p>}
+            {assets.length === 0 ? (
+              <p className="text-sm text-ink/70">Todavía no hay imágenes en este libro.</p>
+            ) : (
+              <ul className="grid max-h-72 grid-cols-2 gap-3 overflow-auto sm:grid-cols-3">
+                {filtered.map((asset) => (
+                  <li key={asset.id}>
+                    <button
+                      type="button"
+                      className="block w-full rounded border border-ink/15 p-2 text-left hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      onClick={() => insertFromLibrary(asset)}
+                    >
+                      {/* Cloudinary entrega la miniatura recortada al vuelo; la
+                        URL original del documento no se toca para que la
+                        exportación incruste la imagen completa. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={bookAssetThumbnailUrl(asset.url)}
+                        alt={asset.caption ?? asset.originalFilename ?? "Imagen del libro"}
+                        className="h-20 w-full rounded object-cover"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <span className="mt-1 block truncate text-xs text-ink/70">
+                        {asset.caption ?? asset.originalFilename ?? asset.format}
+                        {asset.width && asset.height ? (
+                          <small className="block">
+                            {asset.width} × {asset.height} px{" "}
+                            {asset.bytes ? Math.ceil(asset.bytes / 1024) + " KB" : ""}
+                          </small>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
+
+        {selected ? (
+          <fieldset className="space-y-3 rounded border border-ink/15 p-3">
+            <legend className="px-1 text-sm font-medium">Imagen seleccionada</legend>
+
+            <IllustrationTools
+              key={selected.pos + selected.src}
+              widthPercent={selected.widthPercent}
+              src={selected.src}
+              disabled={uploading}
+              apply={(file) => void upload(file, "replace")}
+            />
+            <label className="block text-sm">
+              Texto alternativo
+              <input
+                className="field mt-1 w-full"
+                value={selected.alt}
+                maxLength={500}
+                onChange={(event) => updateSelected({ alt: event.target.value })}
               />
             </label>
 
-            <div className="flex gap-1" role="group" aria-label="Alineación de la imagen">
-              {(["left", "center", "right"] as const).map((alignment) => (
-                <button
-                  key={alignment}
-                  type="button"
-                  className={`icon-button ${selected.alignment === alignment ? "border-accent text-accent" : ""}`}
-                  aria-label={`Alinear a la ${alignment === "left" ? "izquierda" : alignment === "right" ? "derecha" : "centro"}`}
-                  aria-pressed={selected.alignment === alignment}
-                  onClick={() => updateSelected({ alignment })}
-                >
-                  {alignment === "left" ? "⇤" : alignment === "right" ? "⇥" : "↔"}
-                </button>
-              ))}
+            <label className="block text-sm">
+              Pie de imagen
+              <input
+                className="field mt-1 w-full"
+                value={selected.caption}
+                maxLength={300}
+                onChange={(event) => updateSelected({ caption: event.target.value })}
+              />
+            </label>
+
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-sm">
+                Tamaño
+                {selected.widthPercent} %
+                <input
+                  type="range"
+                  aria-label="Ancho de imagen"
+                  min="10"
+                  max="100"
+                  value={selected.widthPercent}
+                  onChange={(e) => updateSelected({ widthPercent: Number(e.target.value) })}
+                />
+              </label>
+
+              <div className="flex gap-1" role="group" aria-label="Alineación de la imagen">
+                {(["left", "center", "right"] as const).map((alignment) => (
+                  <button
+                    key={alignment}
+                    type="button"
+                    className={`icon-button ${selected.alignment === alignment ? "border-accent text-accent" : ""}`}
+                    aria-label={`Alinear a la ${alignment === "left" ? "izquierda" : alignment === "right" ? "derecha" : "centro"}`}
+                    aria-pressed={selected.alignment === alignment}
+                    onClick={() => updateSelected({ alignment })}
+                  >
+                    {alignment === "left" ? "⇤" : alignment === "right" ? "⇥" : "↔"}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-            <input
-              ref={replaceInput}
-              type="file"
-              accept={ACCEPTED_TYPES.join(",")}
-              className="sr-only"
-              aria-label="Elegir una imagen para sustituir la actual"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={replaceInput}
+                type="file"
+                accept={ACCEPTED_TYPES.join(",")}
+                className="sr-only"
+                aria-label="Elegir una imagen para sustituir la actual"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
 
-                if (file) {
-                  void upload(file, "replace");
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="secondary-button min-h-10"
-              disabled={uploading}
-              onClick={() => replaceInput.current?.click()}
-            >
-              Reemplazar
-            </button>
-            <button
-              type="button"
-              className="secondary-button min-h-10"
-              onClick={() => editor?.chain().focus().deleteNode("image").run()}
-            >
-              Quitar imagen
-            </button>
-          </div>
-        </fieldset>
-      ) : null}
+                  if (file) {
+                    void upload(file, "replace");
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="secondary-button min-h-10"
+                disabled={uploading}
+                onClick={() => replaceInput.current?.click()}
+              >
+                Reemplazar
+              </button>
+              <button
+                type="button"
+                className="secondary-button min-h-10"
+                onClick={() => editor?.chain().focus().deleteNode("image").run()}
+              >
+                Quitar imagen
+              </button>
+            </div>
+          </fieldset>
+        ) : null}
 
-      {error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-      {message ? (
-        <p role="status" className="text-sm text-ink/70">
-          {message}
-        </p>
-      ) : null}
-    </div>
+        {error ? (
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
+        {message ? (
+          <p role="status" className="text-sm text-ink/70">
+            {message}
+          </p>
+        ) : null}
+      </div>
+    </>
   );
 }

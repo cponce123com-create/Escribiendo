@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useState, useActionState } from "react";
+import { ImageProblemsNotice } from "@/components/books/image-problems-notice";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { FormMessage } from "@/components/forms/form-message";
 import { requestExportAction, type ExportActionState } from "@/lib/export/actions";
 import { initialActionState } from "@/lib/action-state";
+import { formatDateTime } from "@/lib/ui/format";
 import type { ExportFormat } from "@escribiendo/database";
 
 interface ExportPanelProps {
@@ -182,6 +184,12 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
       {!pending && state.status === "success" && state.format === format && state.downloadUrl ? (
         <section className="panel p-5" aria-label="descarga">
           <h3 className="font-serif text-lg text-ink">Archivo listo</h3>
+          {state.requestedAt ? (
+            <p className="mt-1 text-sm text-ink-soft">
+              Contiene lo guardado hasta el {formatDateTime(new Date(state.requestedAt))}. Si sigues
+              escribiendo, vuelve a generarlo.
+            </p>
+          ) : null}
 
           {state.metadata ? (
             <dl className="mt-3 grid gap-1 text-sm text-ink-soft sm:grid-cols-2">
@@ -242,7 +250,10 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
                 )
                   return;
                 e.preventDefault();
-                void download(state.downloadUrl, state.metadata.fileName);
+                void download(
+                  state.downloadUrl,
+                  datedFileName(state.metadata.fileName, state.requestedAt),
+                );
               }}
             >
               {downloading ? "Descargando…" : "Descargar"}
@@ -274,8 +285,16 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
             <p className="alert alert-error mt-4" role="alert">
               {state.format === "TXT"
                 ? "El texto plano representa las imágenes mediante marcadores de texto."
-                : `${state.metadata.imagenesOmitidas === 1 ? "Una imagen no se ha podido incorporar" : `${state.metadata.imagenesOmitidas} imágenes no se han podido incorporar`}. El archivo deja un marcador visible en su lugar. Comprueba que las imágenes sigan disponibles en Cloudinary y vuelve a exportar.`}
+                : `${state.metadata.imagenesOmitidas === 1 ? "Una imagen no se ha podido incorporar" : `${state.metadata.imagenesOmitidas} imágenes no se han podido incorporar`}. El archivo deja un marcador visible en su lugar. Corrígelo y vuelve a pulsar «Generar».`}
             </p>
+          ) : null}
+          {state.format !== "TXT" ? (
+            <div className="mt-3">
+              <ImageProblemsNotice
+                bookId={bookId}
+                problems={state.metadata?.imagenesConProblema ?? []}
+              />
+            </div>
           ) : null}
 
           {state.metadata && state.metadata.caracteresPerdidos.length > 0 ? (
@@ -342,6 +361,20 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
       </ul>
     </div>
   );
+}
+
+/**
+ * Añade la fecha al nombre. Con el mismo nombre siempre, el navegador guardaba
+ * «libro (3).md» y era fácil abrir una exportación antigua.
+ */
+function datedFileName(fileName: string, requestedAt: string | undefined): string {
+  if (!requestedAt) return fileName;
+  const date = new Date(requestedAt);
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  const stamp =
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `_${pad(date.getHours())}-${pad(date.getMinutes())}`;
+  return fileName.replace(/(\.[a-z0-9]+)$/iu, `_${stamp}$1`);
 }
 
 function formatBytes(bytes: number): string {

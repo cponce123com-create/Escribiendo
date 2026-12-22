@@ -44,6 +44,7 @@ import type { SessionContext } from "@/lib/auth/session";
 import type { ExportSection } from "./manuscript";
 import { editorialSections } from "../editorial/title-page";
 import { sectionToBlocks } from "./manuscript";
+import { imageProblems, type ImageProblem } from "@/lib/editorial/image-problems";
 import { loadExportImages } from "./images";
 import { isImportedJpeg } from "../layout/image";
 import { loadPdfFonts } from "./fonts";
@@ -88,6 +89,8 @@ export interface ExportMetadata {
   imagenesIncrustadas: number;
   /** Imágenes que no se han podido resolver y quedan marcadas o como texto. */
   imagenesOmitidas: number;
+  /** Imágenes que faltan, con su sección y el motivo. */
+  imagenesConProblema?: ImageProblem[];
   /** Fuentes TrueType incrustadas en el PDF. */
   fuentesIncrustadas: number;
   /** Fuentes que no se han podido interpretar y han caído a Times. */
@@ -144,6 +147,12 @@ const FORMAT_INFO: Record<ExportFormat, { extension: string; mimeType: string }>
   HTML: { extension: "html", mimeType: "text/html; charset=utf-8" },
   TXT: { extension: "txt", mimeType: "text/plain; charset=utf-8" },
 };
+
+/** A partir de este lado se pide a Cloudinary una copia reducida. */
+const LARGE_IMAGE_PX = 2_400;
+const pixelsAt300 = (mm: number): number => Math.ceil((mm / 25.4) * 300);
+/** El aviso enumera las imágenes que faltan sin inflar la fila del trabajo. */
+const MAX_REPORTED_IMAGES = 50;
 
 /** Sangrado mínimo cuando se piden marcas de corte. */
 const PRINT_BLEED_MM = 3;
@@ -236,11 +245,37 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
       if (asset) provided.set(src, asset);
     }
   }
+  const large = new Set(
+    sectionBlocks.flatMap((blocks) =>
+      blocks.flatMap(({ image }) =>
+        image?.src && Math.max(image.widthPx ?? 0, image.heightPx ?? 0) > LARGE_IMAGE_PX
+          ? [image.src]
+          : [],
+      ),
+    ),
+  );
+  if (input.cover?.src) large.add(input.cover.src);
   const loadedImages = await loadExportImages({
     sources: isTextFormat ? [] : sources,
     target,
     provided,
+    large,
+    ...(input.cover?.src ? { fullSize: input.cover.src } : {}),
+    // Más de 300 ppp a página completa no se aprecia en papel y duplica la
+    // memoria que necesita el servidor para componer el PDF.
+    ...(target === "pdf" && input.profile
+      ? {
+          box: {
+            width: pixelsAt300(input.profile.pageWidthMm),
+            height: pixelsAt300(input.profile.pageHeightMm),
+          },
+        }
+      : {}),
   });
+  const imagenesConProblema = imageProblems(input.sections, loadedImages.failures)
+    // Markdown y HTML guardan la dirección: una imagen de otra web sí se conserva.
+    .filter((problem) => !isTextFormat || problem.reason !== "externa")
+    .slice(0, MAX_REPORTED_IMAGES);
   const logoAsset = legalLogoUrl ? loadedImages.assets.get(legalLogoUrl) : undefined;
   if (legalLogoUrl && !isTextFormat && !logoAsset) {
     throw new AppError(
@@ -598,6 +633,7 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
       caracteresPerdidos,
       imagenesIncrustadas,
       imagenesOmitidas,
+      ...(imagenesConProblema.length > 0 ? { imagenesConProblema } : {}),
       fuentesIncrustadas,
       fuentesOmitidas,
     },

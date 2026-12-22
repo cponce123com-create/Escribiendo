@@ -171,7 +171,7 @@ export function DropCapSettingsForm({
                         {chapter.title}
                       </span>
                       <select
-                        className="input w-auto"
+                        className="field-input w-auto"
                         aria-label={`Inicial de ${chapter.title}`}
                         value={modeOf(chapter.id)}
                         onChange={(event) => {
@@ -188,7 +188,7 @@ export function DropCapSettingsForm({
                       </select>
                       {overrides[chapter.id] ? (
                         <select
-                          className="input w-auto"
+                          className="field-input w-auto"
                           aria-label={`Líneas de la inicial de ${chapter.title}`}
                           value={overrides[chapter.id]?.lines ?? 3}
                           onChange={(event) =>
@@ -233,7 +233,7 @@ export function DropCapSettingsForm({
             </p>
           ) : null}
           {previewSectionId ? (
-            <MatterSheet preview={preview} />
+            <MatterSheet preview={preview} limit={1} />
           ) : (
             <p className="text-sm text-ink-soft">
               Añade un capítulo con título para ver la inicial en su página.

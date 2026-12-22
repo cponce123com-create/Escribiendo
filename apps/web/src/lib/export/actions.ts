@@ -12,6 +12,7 @@ import { toSafeErrorMessage } from "@/lib/errors";
 import type { ActionState } from "@/lib/action-state";
 import { assertCanPerform } from "@/lib/books/permissions";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
+import type { ImageProblem } from "@/lib/editorial/image-problems";
 import { requestExport } from "@/lib/export/jobs";
 import { downloadExpiry, signDownload } from "@/lib/export/signature";
 
@@ -41,6 +42,8 @@ export interface ExportActionState extends ActionState {
   downloadUrl?: string;
   /** Identificador del trabajo, para mostrar su estado. */
   jobId?: string;
+  /** Momento de la petición, en ISO: el archivo lleva lo guardado hasta entonces. */
+  requestedAt?: string;
   /** Metadatos del archivo generado. */
   metadata?: {
     bytes: number;
@@ -54,6 +57,8 @@ export interface ExportActionState extends ActionState {
     imagenesIncrustadas: number;
     /** Imágenes que no se han podido resolver. */
     imagenesOmitidas: number;
+    /** Qué imágenes faltan y dónde están. */
+    imagenesConProblema: ImageProblem[];
     /** Caras tipográficas incrustadas en el PDF. */
     fuentesIncrustadas: number;
     /** Caras que no se han podido incrustar y han caído a Times. */
@@ -114,6 +119,7 @@ export async function requestExportAction(
   }
 
   let job;
+  const requestedAt = new Date().toISOString();
 
   try {
     job = await requestExport(
@@ -163,6 +169,7 @@ export async function requestExportAction(
     message: "Archivo generado. La descarga caduca en unos minutos.",
     downloadUrl: `/api/exports/${job.id}/download?expires=${expiresAt}&signature=${encodeURIComponent(signature)}`,
     jobId: job.id,
+    requestedAt,
     format: format.data,
     metadata: job.metadata
       ? {
@@ -174,6 +181,7 @@ export async function requestExportAction(
           caracteresPerdidos: job.metadata.caracteresPerdidos ?? [],
           imagenesIncrustadas: job.metadata.imagenesIncrustadas ?? 0,
           imagenesOmitidas: job.metadata.imagenesOmitidas ?? 0,
+          imagenesConProblema: job.metadata.imagenesConProblema ?? [],
           fuentesIncrustadas: job.metadata.fuentesIncrustadas ?? 0,
           fuentesOmitidas: job.metadata.fuentesOmitidas ?? 0,
           estimatedPagination: job.metadata.estimatedPagination ?? false,

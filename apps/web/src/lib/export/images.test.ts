@@ -127,3 +127,39 @@ it("sigue una redirección relativa dentro de la cuenta", async () => {
     expect.objectContaining({ redirect: "manual" }),
   );
 });
+
+describe("descargas que fallan un momento", () => {
+  it("reintenta los cortes de red y los errores del servidor", async () => {
+    const fetcher = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(new Response(new Uint8Array([7])));
+    vi.stubGlobal("fetch", fetcher);
+
+    expect(await fetchImageBytes(src)).toEqual(new Uint8Array([7]));
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("no insiste cuando la imagen ya no existe y dice el motivo", async () => {
+    const fetcher = vi.fn(async () => new Response("", { status: 404 }));
+    vi.stubGlobal("fetch", fetcher);
+
+    const result = await loadExportImages({ sources: [src], target: "pdf" });
+
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(result.failures.get(src)).toBe("descarga");
+  });
+
+  it("pide reducidas las imágenes grandes y vuelve al original si no se admite", async () => {
+    const fetcher = vi.fn(async (_url: string) => new Response("", { status: 400 }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await loadExportImages({ sources: [src], target: "pdf", large: new Set([src]) });
+
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      src.replace("/upload/", "/upload/c_limit,w_2400,h_2400,q_92/"),
+      src,
+    ]);
+  });
+});

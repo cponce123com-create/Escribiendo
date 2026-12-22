@@ -63,6 +63,7 @@ import {
   rememberSearchHighlight,
 } from "@/components/editor/search-highlight-state";
 import { SESSION_REQUIRED_MESSAGE } from "@/lib/security/body-guard";
+import { takeForeignImages } from "@/lib/editor/pasted-images";
 import { StudioIcon } from "./studio-icon";
 
 import { readingMinutes, textMatches } from "@/lib/books/studio";
@@ -249,6 +250,7 @@ function MountedSectionEditor({
   const [assets, setAssets] = useState<BookAssetSummary[]>(() => bookAssets);
 
   const picker = useRef<HTMLInputElement>(null);
+  const pastedImages = useRef<((files: readonly File[], rejected: number) => void) | null>(null);
   const [imageToolsOpen, setImageToolsOpen] = useState(false);
   const preferences = useWritingPreferences();
   const [focusOverride, setFocused] = useState<boolean | null>(null);
@@ -349,6 +351,10 @@ function MountedSectionEditor({
           }
           el.removeAttribute("class");
         }
+        const { files, rejected } = takeForeignImages(doc);
+        // Se suben cuando el texto pegado ya está en su sitio.
+        if (files.length + rejected > 0)
+          window.setTimeout(() => pastedImages.current?.(files, rejected), 0);
         return doc.body.innerHTML;
       },
       handleDOMEvents: {
@@ -1582,6 +1588,7 @@ function MountedSectionEditor({
       {canEdit ? (
         <SectionImageControls
           picker={picker}
+          pastedRef={pastedImages}
           close={() => setImageToolsOpen(false)}
           open={imageToolsOpen || !!liveStats?.imageSelected}
           show={() => setImageToolsOpen(true)}

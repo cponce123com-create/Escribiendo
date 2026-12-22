@@ -20,6 +20,7 @@ import {
   bookMetadataSchema,
   countWordsInDocument,
   parseTiptapDocument,
+  TiptapValidationError,
   type TiptapDocument,
 } from "@escribiendo/book-schema";
 import type { Prisma, RevisionReason } from "@escribiendo/database";
@@ -786,6 +787,15 @@ export async function saveSectionAction(
   try {
     document = parseTiptapDocument(JSON.parse(formValue(formData, "content")));
   } catch (error) {
+    if (
+      error instanceof TiptapValidationError &&
+      error.message.includes("tamaño máximo") &&
+      formValue(formData, "content").includes('"src":"data:image/')
+    )
+      return errorState(
+        "Sin guardar: las imágenes pegadas dentro del texto pesan demasiado. Súbelas a la biblioteca con el botón del aviso y vuelve a guardar.",
+      );
+
     return errorState(
       error instanceof Error ? error.message : "El contenido del manuscrito no es válido.",
     );

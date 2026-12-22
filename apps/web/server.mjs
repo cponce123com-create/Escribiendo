@@ -10,6 +10,22 @@ import { guardBody } from "./src/lib/security/body-guard.ts";
 
 process.env.NODE_ENV ??= "production";
 
+// En Linux, glibc reserva un bloque de memoria por hilo y casi no lo devuelve:
+// tras exportar un libro ilustrado el proceso se quedaba con el doble de lo que
+// usaba y superaba los 512 MB de la instancia. Este ajuste solo se lee al
+// arrancar, así que el proceso se sustituye a sí mismo una vez.
+if (process.platform === "linux" && !process.env.MALLOC_ARENA_MAX && process.execve) {
+  try {
+    process.execve(
+      process.execPath,
+      [process.execPath, ...process.execArgv, ...process.argv.slice(1)],
+      { ...process.env, MALLOC_ARENA_MAX: "2" },
+    );
+  } catch {
+    // Sin este ajuste el servidor funciona igual; solo gasta más memoria.
+  }
+}
+
 const port = Number(process.env.PORT ?? 3000);
 const hostname = "0.0.0.0";
 const app = next({ dev: false, dir: import.meta.dirname, hostname, port });

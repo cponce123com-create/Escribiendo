@@ -54,7 +54,46 @@ function escapeHtml(text: string): string {
 
 /** Escapa solo lo que Markdown interpretaría como estructura. */
 function escapeMarkdown(text: string): string {
-  return normalizeNewlines(text).replace(/([\\`*_[\]<>])/gu, "\$1");
+  return normalizeNewlines(text).replace(/([\\`*_[\]<>])/gu, "\\$1");
+}
+
+/**
+ * Prepara un párrafo ya escapado.
+ *
+ * Un diálogo que empieza con guion o una almohadilla se leerían como lista o
+ * título, y un salto dentro del párrafo desaparecería sin los dos espacios.
+ */
+function markdownParagraph(text: string): string {
+  return text
+    .split(NEWLINE)
+    .map((line) => line.trimEnd().replace(/^(\s*)([-+#])(?=[\s#]|$)/u, "$1\\$2"))
+    .join(`  ${NEWLINE}`);
+}
+
+function markdownTable(rows: readonly (readonly string[])[]): string {
+  const width = Math.max(...rows.map((row) => row.length));
+  const line = (cells: readonly string[]): string =>
+    `| ${Array.from({ length: width }, (_, index) =>
+      escapeMarkdown(cells[index] ?? "")
+        .replace(/\|/gu, "\\|")
+        .replace(/\s+/gu, " ")
+        .trim(),
+    ).join(" | ")} |`;
+  const [header = [], ...body] = rows;
+
+  return [line(header), `|${" --- |".repeat(width)}`, ...body.map(line)].join(NEWLINE);
+}
+
+/** Una imagen incrustada llenaría el archivo de miles de caracteres ilegibles. */
+function markdownImage(image: ExportBlock["image"]): string {
+  const alt = escapeMarkdown(image?.alt ?? "");
+  const figure =
+    image?.src && !/^data:/iu.test(image.src)
+      ? `![${alt}](${image.src.replace(/\)/gu, "%29")})`
+      : `[Imagen: ${alt || "sin texto alternativo"}]`;
+  const caption = image?.caption?.trim();
+
+  return caption ? `${figure}${NEWLINE}${NEWLINE}*${escapeMarkdown(caption)}*` : figure;
 }
 
 function markdownInline(run: ExportInlineRun): string {
@@ -67,6 +106,13 @@ function markdownInline(run: ExportInlineRun): string {
   if (run.subscript) text = `<sub>${text}</sub>`;
   else if (run.superscript) text = `<sup>${text}</sup>`;
 
+  // Markdown no reconoce una marca pegada a un espacio: «**Marta **» saldría
+  // con los asteriscos a la vista. Los espacios quedan fuera.
+  const [, before = "", core = "", after = ""] = /^(\s*)([\s\S]*?)(\s*)$/u.exec(text) ?? [];
+
+  if (!core) return text;
+  text = core;
+
   if (run.strike) text = `~~${text}~~`;
   if (run.underline) text = `<u>${text}</u>`;
   if (run.italic) text = `*${text}*`;
@@ -75,7 +121,7 @@ function markdownInline(run: ExportInlineRun): string {
     text = `[${text}](${run.link.replace(/\)/gu, "%29")})`;
   }
 
-  return text;
+  return `${before}${text}${after}`;
 }
 
 function markdownBlock(block: ExportBlock): string {
@@ -90,7 +136,7 @@ function markdownBlock(block: ExportBlock): string {
     case "heading":
       return `${"#".repeat(Math.min(6, Math.max(2, (block.level ?? 2) + 1)))} ${text}`;
     case "quote":
-      return text
+      return markdownParagraph(text)
         .split(NEWLINE)
         .map((line) => `> ${line}`)
         .join(NEWLINE);
@@ -99,11 +145,9 @@ function markdownBlock(block: ExportBlock): string {
     case "pageBreak":
       return "";
     case "image":
-      return block.image?.src
-        ? `![${escapeMarkdown(block.image.alt ?? "")}](${block.image.src})`
-        : `[Imagen: ${escapeMarkdown(block.image?.alt ?? "sin texto alternativo")}]`;
+      return markdownImage(block.image);
     default:
-      return text;
+      return block.tableRows?.length ? markdownTable(block.tableRows) : markdownParagraph(text);
   }
 }
 
@@ -228,11 +272,17 @@ function htmlBlock(block: ExportBlock, titles: ReadonlyMap<string, string>): str
       return block.image?.src
         ? `<figure class="image"><img src="${escapeHtml(block.image.src)}" ` +
             `alt="${escapeHtml(block.image.alt ?? "")}" loading="lazy" />` +
-            (block.image.alt ? `<figcaption>${escapeHtml(block.image.alt)}</figcaption>` : "") +
+            (block.image.caption?.trim()
+              ? `<figcaption>${escapeHtml(block.image.caption)}</figcaption>`
+              : "") +
             "</figure>"
         : `<p class="image-alt">${escapeHtml(block.image?.alt ?? "Imagen sin texto alternativo")}</p>`;
     default:
-      return `<p>${inner}</p>`;
+      return block.tableRows?.length
+        ? `<table>${block.tableRows
+            .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
+            .join("")}</table>`
+        : `<p>${inner}</p>`;
   }
 }
 
@@ -245,6 +295,8 @@ hr.scene::after { content: "* * *"; letter-spacing: 0.4em; }
 figure.image { margin: 1.5em auto; text-align: center; }
 figure.image img { max-width: 100%; height: auto; }
 figcaption, .image-alt { font-size: 0.9em; font-style: italic; color: #555; }
+table { border-collapse: collapse; width: 100%; }
+td { border: 1px solid #999; padding: 0.3em 0.5em; }
 nav.toc ol { list-style: none; padding-left: 1rem; }
 section.footnotes { margin-top: 3em; font-size: 0.85em; border-top: 1px solid #999; padding-top: 1em; }
 a.footnote-ref { text-decoration: none; }
@@ -346,7 +398,10 @@ export function buildPlainText(document: ExportDocumentModel): Uint8Array {
       }
 
       if (block.kind === "image") {
-        blocks.push(`[Imagen: ${block.image?.alt ?? "sin texto alternativo"}]`);
+        const caption = block.image?.caption?.trim();
+        blocks.push(
+          `[Imagen: ${block.image?.alt ?? "sin texto alternativo"}]${caption ? `${NEWLINE}${caption}` : ""}`,
+        );
         continue;
       }
 

@@ -18,6 +18,7 @@ import { Dialog } from "@/components/forms/dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { MatterSheet } from "./matter-sheet";
+import { TemplateOptions } from "./template-options";
 import { LegalClausesField } from "./legal-clauses-field";
 
 type PreviewData = {
@@ -72,7 +73,8 @@ export function LegalTemplateGallery({
     if (state.status === "success") router.refresh();
   }, [state, router]);
   useEffect(() => {
-    if (!open) return;
+    // La plantilla guardada ya viene compuesta del servidor.
+    if (!open && slug === selected) return;
     let active = true;
     const timer = setTimeout(
       () =>
@@ -96,18 +98,13 @@ export function LegalTemplateGallery({
       active = false;
       clearTimeout(timer);
     };
-  }, [bookId, slug, clauses, license, open, fields]);
+  }, [bookId, slug, selected, clauses, license, open, fields]);
   const recommended =
     country === "PE" || country.toLocaleLowerCase("es") === "perú"
       ? publisher
         ? "copyright-peru-publisher"
         : "copyright-peru-author"
       : "copyright-international";
-  function choose(value: string) {
-    setSlug(value);
-    setCurrent(cards.find((card) => card.slug === value) ?? null);
-    setOpen(true);
-  }
   return (
     <section className="space-y-5" aria-labelledby="legal-title">
       <h2 id="legal-title" className="scroll-mt-28 font-serif text-2xl">
@@ -122,83 +119,65 @@ export function LegalTemplateGallery({
           Ver el libro completo
         </Link>
       </p>
-      <fieldset disabled={!canManage}>
-        <legend className="sr-only">Plantilla de página legal</legend>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {LEGAL_TEMPLATE_CATALOG.map((item) => (
-            <label
-              key={item.slug}
-              className="panel cursor-pointer space-y-3 p-4 focus-within:ring-2 focus-within:ring-brand"
-            >
-              <div className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="legal-gallery"
-                  value={item.slug}
-                  checked={slug === item.slug}
-                  onChange={() => {
-                    setSlug(item.slug);
-                    setCurrent(cards.find((card) => card.slug === item.slug) ?? null);
-                  }}
-                />
-                <strong>{item.name}</strong>
-              </div>
-              {recommended === item.slug ? (
-                <span className="text-xs text-brand">Recomendada</span>
-              ) : null}
-              <MatterSheet
-                mini
-                preview={cards.find((card) => card.slug === item.slug)?.preview ?? null}
-              />
-              <p className="text-sm text-ink-soft">{item.description}</p>
-              <p className="text-xs text-ink-muted">
-                {item.audience} · {item.country} · Español
-              </p>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => choose(item.slug)}
-              >
-                Ver plantilla
-              </button>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <form action={action} className="panel space-y-3 p-4">
-        <input type="hidden" name="bookId" value={bookId} />
-        <input type="hidden" name="template" value={slug} />
-        <label className="block text-sm">
-          Contenido de la página legal
-          <select defaultValue={mode} name="mode" className="field-input" disabled={!canManage}>
-            <option value="TEMPLATE">Usar plantilla</option>
-            <option value="DISABLED">Sin página legal</option>
-            <option value="MANUAL">Página legal propia</option>
-          </select>
-        </label>
-        <label className="block text-sm">
-          Sección de texto libre para página propia (crea una sección «Personalizada» en el
-          manuscrito)
-          <select
-            defaultValue={sectionId}
-            name="sectionId"
-            className="field-input"
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="min-w-0 space-y-4">
+          <TemplateOptions
+            legend="Plantilla de página legal"
+            name="legal-gallery"
+            options={LEGAL_TEMPLATE_CATALOG.map((item) => ({
+              ...item,
+              ...(recommended === item.slug ? { tag: "Recomendada" } : {}),
+            }))}
+            value={slug}
             disabled={!canManage}
-          >
-            <option value="">Elige una sección</option>
-            {sections.map((section) => (
-              <option key={section.id} value={section.id}>
-                {section.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <input type="hidden" name="customClauses" value={clauses} />
-        <input type="hidden" name="license" value={license} />
-        <input type="hidden" name="legalFields" value={JSON.stringify(fields)} />
-        <FormMessage state={state} />
-        <SubmitButton label="Guardar modo" pendingLabel="Guardando…" disabled={!canManage} />
-      </form>
+            onChange={(value) => {
+              setSlug(value);
+              setCurrent(cards.find((card) => card.slug === value) ?? null);
+            }}
+          />
+          <button type="button" className="btn btn-secondary" onClick={() => setOpen(true)}>
+            Ver y completar «{LEGAL_TEMPLATE_CATALOG.find((item) => item.slug === slug)?.name}»
+          </button>
+          <form action={action} className="space-y-3 rounded-lg border border-line p-3">
+            <input type="hidden" name="bookId" value={bookId} />
+            <input type="hidden" name="template" value={slug} />
+            <label className="block text-sm">
+              Contenido de la página legal
+              <select defaultValue={mode} name="mode" className="field-input" disabled={!canManage}>
+                <option value="TEMPLATE">Usar plantilla</option>
+                <option value="DISABLED">Sin página legal</option>
+                <option value="MANUAL">Página legal propia</option>
+              </select>
+            </label>
+            <label className="block text-sm">
+              Sección de texto libre para página propia (crea una sección «Personalizada» en el
+              manuscrito)
+              <select
+                defaultValue={sectionId}
+                name="sectionId"
+                className="field-input"
+                disabled={!canManage}
+              >
+                <option value="">Elige una sección</option>
+                {sections.map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <input type="hidden" name="customClauses" value={clauses} />
+            <input type="hidden" name="license" value={license} />
+            <input type="hidden" name="legalFields" value={JSON.stringify(fields)} />
+            <FormMessage state={state} />
+            <SubmitButton label="Guardar modo" pendingLabel="Guardando…" disabled={!canManage} />
+          </form>
+        </div>
+        <div className="space-y-2" aria-live="polite">
+          {busy && !open ? <p role="status">Actualizando hoja…</p> : null}
+          <MatterSheet preview={current?.preview ?? null} limit={1} />
+        </div>
+      </div>
       <Dialog
         abierto={open}
         titulo={LEGAL_TEMPLATE_CATALOG.find((item) => item.slug === slug)?.name ?? "Página legal"}

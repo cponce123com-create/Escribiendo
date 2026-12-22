@@ -35,6 +35,7 @@ const schema = z.object({
     "save",
     "move",
     "status",
+    "bulkStatus",
     "delete",
     "clear",
     "restore",
@@ -48,6 +49,12 @@ const schema = z.object({
   version: z.coerce.number().int().min(0).max(2147483646),
   sourceKey: z.string().regex(/^[a-f0-9]{64}$/u),
   id: optionalId,
+  ids: z
+    .string()
+    .max(MAX_PLAN_ITEMS * 37)
+    .default("")
+    .transform((value) => value.split(",").filter(Boolean))
+    .pipe(z.array(z.uuid()).max(MAX_PLAN_ITEMS)),
   parentId: optionalId,
   beforeId: optionalId,
   sectionId: optionalId,
@@ -177,6 +184,18 @@ export async function modularPlanAction(_: ActionState, form: FormData): Promise
           });
           return "Estado del trabajo actualizado.";
         }
+        if (v.operation === "bulkStatus") {
+          const known = new Set(nodes.map((n) => n.id));
+          if (!v.ids.length || v.ids.some((id) => !known.has(id)))
+            throw new PlanError("Selecciona al menos una tarjeta de este libro.");
+          await tx.storyPlanItem.updateMany({
+            where: { ...scope, id: { in: v.ids } },
+            data: { status: v.status, version: { increment: 1 } },
+          });
+          return v.ids.length === 1
+            ? "Estado actualizado en una tarjeta."
+            : `Estado actualizado en ${v.ids.length} tarjetas.`;
+        }
         if (v.operation === "delete" || v.operation === "clear") {
           if (v.operation === "clear" && v.confirmation !== "ELIMINAR")
             throw new PlanError("Escribe ELIMINAR para vaciar el plan.");
@@ -266,6 +285,7 @@ export async function modularPlanAction(_: ActionState, form: FormData): Promise
             parentId: true,
             sortOrder: true,
             version: true,
+            wordCount: true,
           },
         });
         if (manuscriptKey(sections) !== v.sourceKey)
@@ -379,17 +399,29 @@ export async function modularPlanAction(_: ActionState, form: FormData): Promise
           let count = 0;
           for (const section of relevant) {
             if (map.has(section.id)) continue;
-            if (
-              nodes.some(
-                (n) =>
-                  !n.sectionId &&
-                  n.kind === (section.type === "PART" ? "ACT" : "CHAPTER") &&
-                  n.title === section.title,
-              )
-            )
+            const homonyms = nodes.filter(
+              (n) =>
+                !n.sectionId &&
+                n.kind === (section.type === "PART" ? "ACT" : "CHAPTER") &&
+                n.title === section.title,
+            );
+            if (homonyms.length > 1)
               throw new PlanError(
-                `Ya hay una tarjeta llamada «${section.title}». Vincúlala desde Editar para evitar duplicarla.`,
+                `Hay varias tarjetas llamadas «${section.title}». Vincula la correcta desde Editar para evitar duplicarla.`,
               );
+            // Una sola tarjeta con ese título es el mismo capítulo planificado
+            // antes de escribirlo: se vincula y conserva su ficha.
+            const planned = homonyms[0];
+            if (planned) {
+              await tx.storyPlanItem.updateMany({
+                where: { ...scope, id: planned.id },
+                data: { sectionId: section.id, version: { increment: 1 } },
+              });
+              planned.sectionId = section.id;
+              map.set(section.id, planned.id);
+              count++;
+              continue;
+            }
             const kind = section.type === "PART" ? "ACT" : "CHAPTER";
             let ancestor = sections.find((s) => s.id === section.parentId);
             while (ancestor && ancestor.type !== "PART") {
@@ -419,7 +451,8 @@ export async function modularPlanAction(_: ActionState, form: FormData): Promise
                 sectionId: section.id,
                 title: section.title,
                 kind,
-                status: "IDEA",
+                // Lo que ya tiene texto no es una idea por decidir.
+                status: section.wordCount > 0 ? "WRITING" : "PLANNED",
                 parentId,
                 sortOrder,
               },
@@ -493,6 +526,7 @@ export async function modularPlanAction(_: ActionState, form: FormData): Promise
               parentId,
               sortOrder,
               version: 1,
+              wordCount: 0,
             });
           } else {
             await tx.bookSection.updateMany({

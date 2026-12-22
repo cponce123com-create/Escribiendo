@@ -417,3 +417,45 @@ it.each(["delete", "clear", "restore"])(
     expect(m.raw).not.toHaveBeenCalled();
   },
 );
+it("traer del manuscrito vincula la tarjeta planificada con el mismo título", async () => {
+  const section = {
+    id: sectionId,
+    title: "Capítulo uno",
+    type: "CHAPTER",
+    parentId: null,
+    sortOrder: 0,
+    version: 1,
+    wordCount: 800,
+  };
+  m.sections.mockResolvedValue([section]);
+  m.rows.mockResolvedValue([card(chapterId, "CHAPTER")]);
+  expect(
+    (
+      await modularPlanAction(
+        { status: "idle" },
+        form("import", { sourceKey: manuscriptKey([section]) }),
+      )
+    ).status,
+  ).toBe("success");
+  expect(m.create).not.toHaveBeenCalled();
+  expect(m.update).toHaveBeenCalledWith(
+    expect.objectContaining({ data: expect.objectContaining({ sectionId }) }),
+  );
+});
+it("cambia el estado de varias tarjetas y rechaza las de otro libro", async () => {
+  m.rows.mockResolvedValue([card(), card(chapterId, "CHAPTER", partId)]);
+  const change = (ids: string) =>
+    modularPlanAction({ status: "idle" }, form("bulkStatus", { ids, status: "DONE" }));
+
+  expect((await change(chapterId)).status).toBe("success");
+  expect(m.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({ id: { in: [chapterId] } }),
+      data: expect.objectContaining({ status: "DONE" }),
+    }),
+  );
+  m.update.mockClear();
+  expect((await change(`${chapterId},${sectionId}`)).status).toBe("error");
+  expect((await change("")).status).toBe("error");
+  expect(m.update).not.toHaveBeenCalled();
+});

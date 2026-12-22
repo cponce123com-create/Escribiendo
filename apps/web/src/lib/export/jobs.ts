@@ -17,6 +17,7 @@ import {
   reservarHuecoDeExportacion,
 } from "./slot";
 import { AppError } from "@/lib/errors";
+import { guardarArchivoTemporal } from "./file-cache";
 import { getBookCover } from "@/lib/books/covers";
 
 /**
@@ -129,6 +130,11 @@ export async function getExportJob(
   return job ? toSummary(job) : null;
 }
 
+/** El texto plano sustituye siempre las imágenes por su descripción: ahí no falta nada. */
+function faltanImagenes(row: JobRow): boolean {
+  return row.format !== "TXT" && (toSummary(row).metadata?.imagenesOmitidas ?? 0) > 0;
+}
+
 /** Se enseña tal cual: antes llegaba como «no se ha podido generar el archivo». */
 function exportacionOcupada(): AppError {
   return new AppError(
@@ -188,16 +194,23 @@ export async function requestExport(
   // La huella incluye el formato y la maqueta: cambian el archivo, de modo
   // que tienen que dar lugar a trabajos distintos.
   const hash = manuscriptHash(manuscript, `${format}:${JSON.stringify(layoutSnapshot)}`);
-  const idempotencyKey = forceNew ? `${format}:${hash}:${randomUUID()}` : `${format}:${hash}`;
+  const reusable = forceNew
+    ? null
+    : await prisma.exportJob.findFirst({
+        where: { idempotencyKey: `${format}:${hash}`, bookId },
+        select: JOB_SELECT,
+      });
 
-  const existing = await prisma.exportJob.findFirst({
-    where: { idempotencyKey, bookId },
-    select: JOB_SELECT,
-  });
-
-  if (existing && existing.status === "COMPLETED") {
-    return toSummary(existing);
+  // Un archivo al que le faltaban imágenes no se reutiliza: devolverlo otra vez
+  // repetía el aviso para siempre, aunque la imagen ya estuviera disponible.
+  const incomplete = reusable?.status === "COMPLETED" && faltanImagenes(reusable);
+  if (reusable?.status === "COMPLETED" && !incomplete) {
+    return toSummary(reusable);
   }
+
+  const existing = incomplete ? null : reusable;
+  const idempotencyKey =
+    forceNew || incomplete ? `${format}:${hash}:${randomUUID()}` : `${format}:${hash}`;
 
   // Un trabajo que se quedó en «procesando» (un despliegue que se cayó a
   // medias, por ejemplo) no se puede volver a pedir: se marca como fallido
@@ -293,6 +306,7 @@ async function generarExportJob(session: SessionContext, jobId: string): Promise
   try {
     const input = await resolveExportJobInput(session, job);
     const file = await generateFile(input);
+    await guardarArchivoTemporal(job.id, file.metadata.sha256, file.bytes);
 
     const updated = await prisma.exportJob.update({
       where: { id: job.id },
