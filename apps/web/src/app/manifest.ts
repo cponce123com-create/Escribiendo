@@ -12,8 +12,13 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "es",
     icons: [
       {
-        src: "/icon.png",
-        sizes: "128x128",
+        src: "/images/escribiendo-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        src: "/icon.png?v=2",
+        sizes: "512x512",
         type: "image/png",
       },
     ],

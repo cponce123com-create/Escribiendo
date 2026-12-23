@@ -15,10 +15,10 @@ export function Logo({ href = "/", inverse = false, className = "" }: LogoProps)
       aria-label="ESCRIBIENDO, ir al inicio"
     >
       <span className="brand-mark" aria-hidden="true">
-        <Image src="/icon.png" alt="" width={128} height={128} priority />
+        <Image src="/icon.png?v=2" alt="" width={128} height={128} priority />
       </span>
       <span>
-        <span className="brand-name">ESCRIBIENDO</span>
+        <span className="brand-name">Escribiendo</span>
         <span className="brand-sub">EDITORIAL NO PARA TODOS</span>
       </span>
     </Link>

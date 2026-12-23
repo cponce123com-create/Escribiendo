@@ -9,7 +9,7 @@ export function StudioRail() {
   return (
     <div className="studio-rail">
       <Link href="/dashboard" className="studio-rail-logo" aria-label="Escribiendo · Panel">
-        <Image src="/icon.png" alt="" width={38} height={38} priority />
+        <Image src="/icon.png?v=2" alt="" width={38} height={38} priority />
       </Link>
       <nav aria-label="Herramientas del estudio">
         <Link href={pathname} aria-current="page">
