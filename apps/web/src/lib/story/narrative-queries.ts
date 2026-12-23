@@ -110,7 +110,12 @@ export async function getNarrativeDashboard(
       select: { id: true, name: true, role: true, notes: true },
     }),
     prisma.storyCharacterRelation.findMany({
-      where: { bookId, workspaceId: session.workspace.id },
+      where: {
+        bookId,
+        workspaceId: session.workspace.id,
+        source: { deletedAt: null },
+        target: { deletedAt: null },
+      },
       include: {
         source: { select: { id: true, name: true } },
         target: { select: { id: true, name: true } },
@@ -118,7 +123,7 @@ export async function getNarrativeDashboard(
       orderBy: { createdAt: "asc" },
     }),
     prisma.storyCharacterEvent.findMany({
-      where: { bookId, workspaceId: session.workspace.id },
+      where: { bookId, workspaceId: session.workspace.id, character: { deletedAt: null } },
       include: {
         character: { select: { name: true } },
       },

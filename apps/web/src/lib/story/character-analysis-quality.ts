@@ -11,6 +11,14 @@ export function normalizeCharacterName(value: string): string {
     .toLocaleLowerCase("es")
     .trim();
 }
+/** «Andres» y «Andrés» son la misma ficha escrita con prisa; «Pena» y «Peña», no. */
+function looseIdentity(value: string): string {
+  return personalIdentity(value)
+    .replace(/ñ/gu, "\u0001")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\u0001/gu, "ñ");
+}
 const LIKELY_PLACES = new Set([
   "lima",
   "cusco",
@@ -233,6 +241,7 @@ export function filterCharacterCandidates(
 ): CharacterCandidate[] {
   const title = normalizeCharacterName(input.bookTitle);
   const known = new Set(input.existingCharacterNames.map(personalIdentity));
+  const knownLoose = new Set(input.existingCharacterNames.map(looseIdentity));
   const minimum = input.minimumConfidence ?? 0.55;
   return candidates.filter((candidate) => {
     const name = normalizeCharacterName(candidate.name);
@@ -241,7 +250,8 @@ export function filterCharacterCandidates(
         candidate.mentions >= 2 &&
         candidate.nameVerification.reverseMentions >= 2 &&
         candidate.confidence >= Math.max(minimum, 0.72) &&
-        !known.has(personalIdentity(candidate.name))
+        !known.has(personalIdentity(candidate.name)) &&
+        !knownLoose.has(looseIdentity(candidate.name))
       );
     const evidenceAcrossSections =
       new Set(candidate.evidence.map((evidence) => evidence.section)).size > 1;

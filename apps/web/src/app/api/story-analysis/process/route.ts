@@ -142,6 +142,7 @@ export async function POST(request: Request) {
       task.id,
       attempt,
       now,
+      candidates.length <= 100,
     );
     return NextResponse.json({ status: "COMPLETED", suggestions: created });
   } catch (error) {

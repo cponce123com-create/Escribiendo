@@ -69,7 +69,12 @@ export async function exportStoryBibleMarkdown(bookId: string): Promise<BibleExp
       orderBy: { name: "asc" },
     }),
     prisma.storyCharacterRelation.findMany({
-      where: { workspaceId, bookId },
+      where: {
+        workspaceId,
+        bookId,
+        source: { deletedAt: null },
+        target: { deletedAt: null },
+      },
       select: {
         kind: true,
         description: true,

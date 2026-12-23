@@ -11,6 +11,7 @@ import {
   revalidateStoryPaths,
   storyBookExists,
 } from "./action-helpers";
+import { personalIdentity } from "./personal-name";
 import { characterFormSchema, storyIdSchema, storyVersionSchema } from "./validation";
 
 /** Fichas de personaje de la biblia de la historia. */
@@ -195,7 +196,7 @@ export async function deleteCharacterAction(
       workspaceId: session.workspace.id,
       deletedAt: null,
     },
-    select: { id: true, bookId: true, name: true },
+    select: { id: true, bookId: true, name: true, aliases: true },
   });
 
   if (!existing) {
@@ -214,6 +215,22 @@ export async function deleteCharacterAction(
     });
     if (changed.count !== 1)
       return errorState("Esta ficha cambió en otra sesión. Recarga antes de eliminarla.");
+
+    // Las propuestas pendientes con ese nombre se van con la ficha.
+    if (existing.bookId) {
+      const names = new Set([existing.name, ...existing.aliases].map(personalIdentity));
+      const pending = await prisma.storyCharacterSuggestion.findMany({
+        where: { workspaceId: session.workspace.id, bookId: existing.bookId, status: "PENDING" },
+        select: { id: true, suggestedName: true },
+      });
+      const ids = pending
+        .filter((item) => names.has(personalIdentity(item.suggestedName)))
+        .map((item) => item.id);
+      if (ids.length)
+        await prisma.storyCharacterSuggestion.deleteMany({
+          where: { id: { in: ids }, workspaceId: session.workspace.id, status: "PENDING" },
+        });
+    }
 
     await writeAuditLog(
       {
@@ -234,4 +251,55 @@ export async function deleteCharacterAction(
   revalidateStoryPaths("/characters", [existing.bookId]);
 
   return successState("Personaje eliminado.");
+}
+
+/** Devuelve una ficha eliminada, con sus relaciones y acontecimientos intactos. */
+export async function restoreCharacterAction(
+  _previousState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const start = await beginStoryAction();
+  if (!start.ok) return start.state;
+  const { session, context } = start;
+  const id = storyIdSchema.safeParse(formValue(formData, "characterId"));
+  if (!id.success) return errorState("El personaje no es válido.");
+
+  const removed = await prisma.storyCharacter.findFirst({
+    where: { id: id.data, workspaceId: session.workspace.id, deletedAt: { not: null } },
+    select: { id: true, bookId: true, name: true },
+  });
+  if (!removed || !(await storyBookExists(session, removed.bookId)))
+    return errorState("Esa ficha ya no se puede recuperar.");
+
+  const twins = await prisma.storyCharacter.findMany({
+    where: { workspaceId: session.workspace.id, bookId: removed.bookId, deletedAt: null },
+    select: { name: true },
+  });
+  if (twins.some((item) => personalIdentity(item.name) === personalIdentity(removed.name)))
+    return errorState("Ya hay otra ficha con ese nombre en el libro.");
+
+  try {
+    const changed = await prisma.storyCharacter.updateMany({
+      where: { id: removed.id, workspaceId: session.workspace.id, deletedAt: { not: null } },
+      data: { deletedAt: null, version: { increment: 1 } },
+    });
+    if (changed.count !== 1) return errorState("La ficha ya se había recuperado.");
+    await writeAuditLog(
+      {
+        action: "STORY_CHARACTER_RESTORED",
+        entityType: "StoryCharacter",
+        entityId: removed.id,
+        workspaceId: session.workspace.id,
+        actorId: session.user.id,
+        metadata: { name: removed.name },
+      },
+      context,
+    );
+  } catch (error) {
+    logStoryError("story.character_restore_error", context, error);
+    return errorState("No se ha podido recuperar el personaje. Inténtalo de nuevo.");
+  }
+
+  revalidateStoryPaths("/characters", [removed.bookId]);
+  return successState(`«${removed.name}» vuelve a estar en el libro.`);
 }

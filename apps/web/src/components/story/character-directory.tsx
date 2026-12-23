@@ -70,114 +70,7 @@ export function CharacterDirectory({
       <FormMessage state={updateState} />
       <FormMessage state={deleteState} />
       {canManage && defaultBookId ? (
-        <CharacterAnalyzer bookId={defaultBookId} characters={characters} />
-      ) : null}
-
-      {canManage && defaultBookId ? <BookMentionsPanel bookId={defaultBookId} /> : null}
-
-      {canManage ? (
-        <section className="panel p-5" aria-labelledby="new-character-title">
-          <details open={characters.length === 0 && !isFiltered}>
-            <summary className="cursor-pointer font-serif text-xl text-ink">
-              <span id="new-character-title">Añadir un personaje</span>
-            </summary>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-              Una ficha para saber quién es, qué quiere y qué se lo impide. Puedes completarla poco
-              a poco.
-            </p>
-
-            <form action={createAction} className="mt-5 grid gap-4 sm:grid-cols-2">
-              <SelectField
-                name="bookId"
-                required={false}
-                label="Libro"
-                options={bookOptions}
-                defaultValue={defaultBookId}
-                idPrefix="new-character"
-              />
-              <TextField
-                name="name"
-                label="Nombre"
-                placeholder="Elena Varela"
-                error={createState.fieldErrors?.name}
-                idPrefix="new-character"
-              />
-              <TextField
-                name="aliases"
-                label="Alias"
-                placeholder="La Varela, doña Elena"
-                hint="Separados por comas. Se usan para detectar el personaje en el manuscrito."
-                required={false}
-                error={createState.fieldErrors?.aliases}
-                idPrefix="new-character"
-              />
-              <SelectField
-                name="role"
-                label="Papel"
-                options={CHARACTER_ROLE_OPTIONS}
-                defaultValue="SECONDARY"
-                idPrefix="new-character"
-              />
-              <TextField
-                name="age"
-                label="Edad"
-                placeholder="34"
-                required={false}
-                error={createState.fieldErrors?.age}
-                idPrefix="new-character"
-              />
-              <TextField
-                name="occupation"
-                label="Oficio o profesión"
-                placeholder="Restauradora de libros"
-                required={false}
-                error={createState.fieldErrors?.occupation}
-                idPrefix="new-character"
-              />
-              <TextField
-                name="summary"
-                label="En una línea"
-                placeholder="La persona que recuerda lo que todos quieren olvidar."
-                required={false}
-                error={createState.fieldErrors?.summary}
-                idPrefix="new-character"
-              />
-              <div className="sm:col-span-2">
-                <TextareaField
-                  name="description"
-                  label="Descripción"
-                  placeholder="Apariencia, voz, manera de estar."
-                  rows={3}
-                  idPrefix="new-character"
-                />
-              </div>
-              <TextareaField
-                name="personality"
-                label="Personalidad"
-                rows={3}
-                idPrefix="new-character"
-              />
-              <TextareaField
-                name="motivation"
-                label="Motivación"
-                rows={3}
-                idPrefix="new-character"
-              />
-              <TextareaField name="conflict" label="Conflicto" rows={3} idPrefix="new-character" />
-              <TextareaField name="arc" label="Arco" rows={3} idPrefix="new-character" />
-              <div className="sm:col-span-2">
-                <TextareaField name="notes" label="Notas" rows={3} idPrefix="new-character" />
-              </div>
-              <div className="sm:col-span-2">
-                <SubmitButton
-                  label="Crear personaje"
-                  pendingLabel="Guardando…"
-                  className="btn btn-primary"
-                />
-              </div>
-            </form>
-          </details>
-        </section>
+        <CharacterAnalyzer key={defaultBookId} bookId={defaultBookId} characters={characters} />
       ) : null}
 
       {characters.length === 0 ? (
@@ -190,7 +83,9 @@ export function CharacterDirectory({
             {isFiltered
               ? "Prueba con otro término o quita los filtros."
               : canManage
-                ? "Crea la primera ficha para empezar a construir el reparto."
+                ? defaultBookId
+                  ? "Analiza el libro para que proponga a sus personajes, o añade tú el primero."
+                  : "Crea la primera ficha para empezar a construir el reparto."
                 : "La creación de personajes corresponde a los roles de escritura."}
           </p>
         </section>
@@ -391,6 +286,115 @@ export function CharacterDirectory({
           ))}
         </div>
       )}
+
+      {canManage ? (
+        <section className="panel p-5" aria-labelledby="new-character-title">
+          <details open={characters.length === 0 && !isFiltered && !defaultBookId}>
+            <summary className="cursor-pointer font-serif text-xl text-ink">
+              <span id="new-character-title">Añadir un personaje</span>
+            </summary>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+              Una ficha para saber quién es, qué quiere y qué se lo impide. Puedes completarla poco
+              a poco.
+            </p>
+
+            <form action={createAction} className="mt-5 grid gap-4 sm:grid-cols-2">
+              <SelectField
+                name="bookId"
+                required={false}
+                label="Libro"
+                options={bookOptions}
+                defaultValue={defaultBookId}
+                idPrefix="new-character"
+              />
+              <TextField
+                name="name"
+                label="Nombre"
+                placeholder="Elena Varela"
+                error={createState.fieldErrors?.name}
+                idPrefix="new-character"
+              />
+              <TextField
+                name="aliases"
+                label="Alias"
+                placeholder="La Varela, doña Elena"
+                hint="Separados por comas. Se usan para detectar el personaje en el manuscrito."
+                required={false}
+                error={createState.fieldErrors?.aliases}
+                idPrefix="new-character"
+              />
+              <SelectField
+                name="role"
+                label="Papel"
+                options={CHARACTER_ROLE_OPTIONS}
+                defaultValue="SECONDARY"
+                idPrefix="new-character"
+              />
+              <TextField
+                name="age"
+                label="Edad"
+                placeholder="34"
+                required={false}
+                error={createState.fieldErrors?.age}
+                idPrefix="new-character"
+              />
+              <TextField
+                name="occupation"
+                label="Oficio o profesión"
+                placeholder="Restauradora de libros"
+                required={false}
+                error={createState.fieldErrors?.occupation}
+                idPrefix="new-character"
+              />
+              <TextField
+                name="summary"
+                label="En una línea"
+                placeholder="La persona que recuerda lo que todos quieren olvidar."
+                required={false}
+                error={createState.fieldErrors?.summary}
+                idPrefix="new-character"
+              />
+              <div className="sm:col-span-2">
+                <TextareaField
+                  name="description"
+                  label="Descripción"
+                  placeholder="Apariencia, voz, manera de estar."
+                  rows={3}
+                  idPrefix="new-character"
+                />
+              </div>
+              <TextareaField
+                name="personality"
+                label="Personalidad"
+                rows={3}
+                idPrefix="new-character"
+              />
+              <TextareaField
+                name="motivation"
+                label="Motivación"
+                rows={3}
+                idPrefix="new-character"
+              />
+              <TextareaField name="conflict" label="Conflicto" rows={3} idPrefix="new-character" />
+              <TextareaField name="arc" label="Arco" rows={3} idPrefix="new-character" />
+              <div className="sm:col-span-2">
+                <TextareaField name="notes" label="Notas" rows={3} idPrefix="new-character" />
+              </div>
+              <div className="sm:col-span-2">
+                <SubmitButton
+                  label="Crear personaje"
+                  pendingLabel="Guardando…"
+                  className="btn btn-primary"
+                />
+              </div>
+            </form>
+          </details>
+        </section>
+      ) : null}
+
+      {canManage && defaultBookId ? (
+        <BookMentionsPanel key={`m-${defaultBookId}`} bookId={defaultBookId} />
+      ) : null}
     </div>
   );
 }

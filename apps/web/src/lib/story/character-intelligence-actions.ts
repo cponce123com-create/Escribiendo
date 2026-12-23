@@ -1,5 +1,7 @@
 "use server";
 import { editorialOrder } from "@/lib/books/reading-order";
+import { flexibleTerm } from "./entity-mentions";
+import { MAX_ALIASES, storyIdSchema } from "./validation";
 import { MAX_ANALYSIS_ATTEMPTS } from "./analysis-task-policy";
 import { personalIdentity, readNameVerification } from "./personal-name";
 import { characterContentHash, matchesCharacterContent } from "./character-content";
@@ -7,43 +9,20 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { beginStoryAction, logStoryError, storyBookExists } from "./action-helpers";
-import { storyIdSchema } from "./validation";
 import { formValue, errorState, successState } from "@/lib/form-helpers";
 import type { ActionState } from "@/lib/action-state";
 import { writeAuditLog } from "@/lib/auth/audit";
 import { characterAnalysisError } from "./character-analysis-errors";
 import { buildAppearanceTimeline, detectAppearanceAlerts } from "./appearance-timeline";
-// El aplanado vive en un módulo compartido; se conserva el nombre local para
-// no tocar las llamadas repartidas por este archivo.
-import { tipTapToPlainText as plain } from "./tiptap-text";
+import { extractPlainText } from "./engine/text";
+// Conserva los párrafos: sin ellos la raya de diálogo no se distingue de un inciso.
+const plain = (content: unknown) => extractPlainText(JSON.stringify(content));
 const norm = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("es");
-function flexibleTerm(name: string): string {
-  const groups: Record<string, string> = {
-    a: "aáàâäã",
-    e: "eéèêë",
-    i: "iíìîï",
-    o: "oóòôöõ",
-    u: "uúùûü",
-    n: "nñ",
-  };
-  return [...name]
-    .map((char) => {
-      if (/\s/u.test(char)) return "\\s+";
-      const base = char
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLocaleLowerCase("es");
-      const choices = groups[base];
-      return choices
-        ? `[${choices}${choices.toUpperCase()}]`
-        : char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    })
-    .join("");
-}
+const DIALOGUE = /[«“"]([^»”"\n]{4,260})[»”"]|(?:^|\n)\s*[—–―]\s*([^\n]{2,400})/gu;
 export async function getCharacterIntelligence(bookId: string, characterId: string) {
   const session = await getSession();
   if (!session) return { ok: false as const, error: "Inicia sesión para continuar." };
@@ -51,7 +30,7 @@ export async function getCharacterIntelligence(bookId: string, characterId: stri
     return { ok: false as const, error: "Libro no disponible." };
   const character = await prisma.storyCharacter.findFirst({
     where: { id: characterId, bookId, workspaceId: session.workspace.id, deletedAt: null },
-    select: { id: true, name: true, age: true },
+    select: { id: true, name: true, aliases: true, age: true },
   });
   if (!character) return { ok: false as const, error: "Personaje no encontrado en este libro." };
   const rows = await prisma.bookSection.findMany({
@@ -68,7 +47,14 @@ export async function getCharacterIntelligence(bookId: string, characterId: stri
   // Las alertas comparan posiciones («reaparece tras morir»): sin el orden de
   // lectura real, dos partes con capítulos se mezclarían y darían falsas alarmas.
   const sections = editorialOrder(rows, false);
-  const needle = norm(character.name);
+  // El nombre completo se escribe una vez y el resto del libro dice «Lucía»:
+  // sin los alias, la ficha creía que el personaje casi no aparecía.
+  const forms = [...new Set([character.name, ...character.aliases])]
+    .filter((form) => form.trim().length >= 2)
+    .sort((a, b) => b.length - a.length);
+  const pattern = forms.map(flexibleTerm).join("|");
+  const mentions = new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "giu");
+  const names = (value: string) => value.search(mentions) >= 0;
   const appearances = [] as {
     sectionId: string;
     title: string;
@@ -83,13 +69,9 @@ export async function getCharacterIntelligence(bookId: string, characterId: stri
   const events = [] as { sectionId: string; section: string; title: string; excerpt: string }[];
   for (const section of sections) {
     const text = plain(section.content);
-    const searchPattern = new RegExp(
-      `(?<![\\p{L}])${flexibleTerm(character.name)}(?![\\p{L}])`,
-      "giu",
-    );
     let count = 0;
     const excerpts: string[] = [];
-    for (const match of text.matchAll(searchPattern)) {
+    for (const match of text.matchAll(mentions)) {
       const index = match.index ?? 0;
       const matchLength = match[0].length;
       const excerpt = text
@@ -100,16 +82,12 @@ export async function getCharacterIntelligence(bookId: string, characterId: stri
       count++;
     }
     if (count) {
-      const dialogues = [...text.matchAll(/[«“"]([^»”"]{4,260})[»”"]/g)]
-        .map((m) => m[1] ?? "")
-        .filter((q) =>
-          norm(
-            text.slice(
-              Math.max(0, (text.indexOf(q) || 0) - 100),
-              (text.indexOf(q) || 0) + q.length + 100,
-            ),
-          ).includes(needle),
+      // Comillas o raya española; vale si el nombre está en el parlamento o en su acotación.
+      const dialogues = [...text.matchAll(DIALOGUE)]
+        .filter((m) =>
+          names(text.slice(Math.max(0, m.index - (m[2] ? 0 : 100)), m.index + m[0].length + 100)),
         )
+        .map((m) => (m[1] ?? m[2] ?? "").trim())
         .slice(0, 5);
       appearances.push({
         sectionId: section.id,
@@ -118,7 +96,7 @@ export async function getCharacterIntelligence(bookId: string, characterId: stri
         count,
         dialogues,
       });
-      for (const sentence of text.split(/(?<=[.!?])\s+/).filter((s) => norm(s).includes(needle))) {
+      for (const sentence of text.split(/(?<=[.!?])\s+/).filter(names)) {
         const ageRe = /(?:a sus|tenía|de)\s+(\d{1,3})\s+años/gi;
         let m: RegExpExecArray | null;
         while ((m = ageRe.exec(sentence))) {
@@ -196,6 +174,8 @@ export async function getCharacterIntelligence(bookId: string, characterId: stri
         workspaceId: session.workspace.id,
         bookId,
         OR: [{ sourceCharacterId: characterId }, { targetCharacterId: characterId }],
+        source: { deletedAt: null },
+        target: { deletedAt: null },
       },
       include: {
         source: { select: { id: true, name: true } },
@@ -413,7 +393,7 @@ export async function getCharacterSuggestions(bookId: string) {
           status: "PENDING",
         },
         include: { section: { select: { title: true } } },
-        orderBy: [{ stale: "asc" }, { confidence: "desc" }, { createdAt: "desc" }],
+        orderBy: [{ stale: "asc" }, { mentions: "desc" }, { createdAt: "desc" }],
         take: 100,
       }),
       prisma.characterAnalysisTask.groupBy({
@@ -495,6 +475,71 @@ export async function queueBookCharacterAnalysis(bookId: string) {
   }
 }
 
+/** Añade las formas nuevas con las que el libro nombra al personaje, sin repetir. */
+function mergeAliases(name: string, current: string[], added: string[]): string[] {
+  const seen = new Set([name, ...current].map(norm)),
+    aliases = [...current];
+  for (const alias of added) {
+    if (aliases.length >= MAX_ALIASES) break;
+    if (seen.has(norm(alias))) continue;
+    seen.add(norm(alias));
+    aliases.push(alias);
+  }
+  return aliases;
+}
+
+const MAX_BULK_REVIEW = 60;
+
+/** Revisa varias propuestas a la vez con las mismas comprobaciones que una sola. */
+export async function reviewCharacterSuggestions(
+  ids: string[],
+  decision: "accept" | "discard",
+): Promise<ActionState> {
+  if (!Array.isArray(ids) || !ids.length || !["accept", "discard"].includes(decision))
+    return errorState("Elige al menos una sugerencia.");
+  let done = 0;
+  const failed: string[] = [];
+  for (const id of [...new Set(ids)].slice(0, MAX_BULK_REVIEW)) {
+    const fd = new FormData();
+    fd.set("suggestionId", String(id));
+    fd.set("decision", decision);
+    const result = await reviewCharacterSuggestion({ status: "idle" }, fd);
+    if (result.status === "success") done++;
+    else failed.push(result.message ?? "No se pudo revisar una sugerencia.");
+  }
+  const summary =
+    decision === "accept"
+      ? `${done} ${done === 1 ? "personaje añadido" : "personajes añadidos"}.`
+      : `${done} ${done === 1 ? "sugerencia descartada" : "sugerencias descartadas"}.`;
+  if (!failed.length) return successState(summary);
+  const detail = `${summary} ${failed.length} sin revisar: ${[...new Set(failed)].join(" ")}`;
+  return done ? successState(detail) : errorState(detail);
+}
+
+/** Vuelve a poner sobre la mesa una sugerencia descartada. */
+export async function restoreCharacterSuggestion(
+  _previous: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const start = await beginStoryAction();
+  if (!start.ok) return start.state;
+  const id = storyIdSchema.safeParse(formValue(fd, "suggestionId"));
+  if (!id.success) return errorState("La sugerencia no es válida.");
+  // Queda pendiente de contrastar: el libro pudo cambiar desde que se descartó.
+  const changed = await prisma.storyCharacterSuggestion.updateMany({
+    where: {
+      id: id.data,
+      workspaceId: start.session.workspace.id,
+      status: "DISCARDED",
+      book: { deletedAt: null },
+    },
+    data: { status: "PENDING" },
+  });
+  if (!changed.count) return errorState("Esa sugerencia ya no se puede recuperar.");
+  revalidatePath("/characters");
+  return successState("La sugerencia vuelve a la lista.");
+}
+
 export async function reviewCharacterSuggestion(
   _previous: ActionState,
   fd: FormData,
@@ -528,7 +573,8 @@ export async function reviewCharacterSuggestion(
     revalidatePath("/characters");
     return successState("Sugerencia descartada; la ficha del personaje no se modificó.");
   }
-  if (suggestion.stale || !readNameVerification(suggestion.nameVerification))
+  const verification = readNameVerification(suggestion.nameVerification);
+  if (suggestion.stale || !verification)
     return errorState("Vuelve a analizar la sugerencia antes de aceptarla o fusionarla.");
   if (!(await storyBookExists(start.session, suggestion.bookId)))
     return errorState("Libro no disponible.");
@@ -548,7 +594,8 @@ export async function reviewCharacterSuggestion(
     id: string;
     age: string | null;
     description: string | null;
-    notes: string | null;
+    name: string;
+    aliases: string[];
   } | null;
   if (decision === "merge") {
     const parsedTarget = storyIdSchema.safeParse(characterId);
@@ -560,7 +607,7 @@ export async function reviewCharacterSuggestion(
         bookId: suggestion.bookId,
         deletedAt: null,
       },
-      select: { id: true, age: true, description: true, notes: true },
+      select: { id: true, age: true, description: true, name: true, aliases: true },
     });
     if (!target) return errorState("La ficha elegida no pertenece a este libro.");
   } else {
@@ -577,9 +624,7 @@ export async function reviewCharacterSuggestion(
         (item) => personalIdentity(item.name) === personalIdentity(suggestion.suggestedName),
       )
     )
-      return errorState(
-        "Ya existe una ficha con ese nombre. Elige Fusionar para unirla explícitamente.",
-      );
+      return errorState("Ya existe una ficha con ese nombre. Elige «Unir» para añadirlo a ella.");
   }
   const resolved = await prisma
     .$transaction(async (tx) => {
@@ -595,7 +640,8 @@ export async function reviewCharacterSuggestion(
             bookId: suggestion.bookId,
             createdById: start.session.user.id,
             name: suggestion.suggestedName,
-            role: "OTHER",
+            role: verification.suggestedRole ?? "OTHER",
+            aliases: mergeAliases(suggestion.suggestedName, [], verification.variants ?? []),
             age: suggestion.suggestedAge,
             description: suggestion.suggestedDescription,
           },
@@ -624,6 +670,16 @@ export async function reviewCharacterSuggestion(
               description: null,
             },
             data: { description: suggestion.suggestedDescription, version: { increment: 1 } },
+          });
+        }
+        const aliases = mergeAliases(target.name, target.aliases, [
+          suggestion.suggestedName,
+          ...(verification.variants ?? []),
+        ]);
+        if (aliases.length > target.aliases.length) {
+          await tx.storyCharacter.updateMany({
+            where: { id: target.id, workspaceId: start.session.workspace.id, deletedAt: null },
+            data: { aliases, version: { increment: 1 } },
           });
         }
         characterId = target.id;
@@ -662,7 +718,7 @@ export async function reviewCharacterSuggestion(
   return successState(
     resolved
       ? decision === "merge" || target
-        ? "Sugerencia fusionada sin reemplazar datos existentes."
+        ? "Sugerencia unida a la ficha: sus formas de nombrarlo quedan como alias."
         : "Personaje añadido desde la sugerencia."
       : "Sugerencia procesada.",
   );

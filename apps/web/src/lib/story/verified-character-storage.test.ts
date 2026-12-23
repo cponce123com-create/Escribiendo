@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   upsert: vi.fn(),
   tasks: vi.fn(),
   active: vi.fn(),
+  prune: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({
@@ -15,7 +16,11 @@ vi.mock("@/lib/db", () => ({
     $transaction: async (fn: (tx: unknown) => unknown) =>
       fn({
         bookSection: { findMany: mocks.versions },
-        storyCharacterSuggestion: { updateMany: mocks.stale, upsert: mocks.upsert },
+        storyCharacterSuggestion: {
+          updateMany: mocks.stale,
+          upsert: mocks.upsert,
+          deleteMany: mocks.prune,
+        },
         characterAnalysisTask: { updateMany: mocks.tasks, findFirst: mocks.active },
       }),
   },
@@ -47,7 +52,7 @@ it("mantiene separadas identidades con tildes y ñ en la clave persistida", asyn
   expect(new Set(keys).size).toBe(2);
   expect(
     mocks.upsert.mock.calls.every(
-      ([data]) => data.create.nameVerification.algorithm === "personal-names-2.1",
+      ([data]) => data.create.nameVerification.algorithm === "personal-names-3.0",
     ),
   ).toBe(true);
 });
@@ -95,4 +100,23 @@ it("una reclamación nueva invalida al procesador del intento anterior", async (
     }),
   );
   expect(mocks.upsert).not.toHaveBeenCalled();
+});
+
+it("retira lo pendiente que ya no se sostiene solo si leyó el libro completo", async () => {
+  await persistVerifiedCharacters(session, "book", sources, candidates());
+  expect(mocks.prune).not.toHaveBeenCalled();
+  await persistVerifiedCharacters(
+    session,
+    "book",
+    sources,
+    candidates(),
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+  // Nunca alcanza a lo que el autor ya aceptó, unió o descartó.
+  expect(mocks.prune).toHaveBeenCalledWith({
+    where: { bookId: "book", workspaceId: "workspace", status: "PENDING", stale: true },
+  });
 });
