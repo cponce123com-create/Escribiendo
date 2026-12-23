@@ -26,11 +26,6 @@
     background: color-mix(in srgb, var(--accent) 9%, var(--surface));
     color: var(--accent);
   }
-  .brand-mark {
-    border-radius: 0.65rem;
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-card);
-  }
   .auth-form-wrap .btn {
     min-height: 3rem;
   }

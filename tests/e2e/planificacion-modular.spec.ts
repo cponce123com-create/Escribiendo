@@ -38,7 +38,9 @@ test("esqueleto modular: partes, escenas, movimiento, aplicación sin pérdida y
   await expect(
     page.getByRole("heading", { name: "El esqueleto de tu libro", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Lista", exact: true }).click();
+  const listView = page.getByRole("button", { name: "Lista", exact: true });
+  await listView.click();
+  await expect(listView).toHaveCSS("background-color", "rgb(7, 107, 99)");
   await page.getByRole("button", { name: "+ Parte", exact: true }).click();
   await saveCard(page, "La partida", "El mundo anterior empieza a cambiar.");
   await page.getByRole("button", { name: "+ Parte", exact: true }).click();

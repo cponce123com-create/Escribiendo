@@ -43,8 +43,10 @@
   --ink-muted: #586c75;
   --line: rgba(30, 60, 71, 0.12);
   --line-strong: rgba(30, 60, 71, 0.23);
-  --accent: #076b63;
-  --accent-strong: #04514b;
+  --petroleum: #076b63;
+  --petroleum-strong: #04514b;
+  --accent: var(--petroleum);
+  --accent-strong: var(--petroleum-strong);
   --accent-contrast: #ffffff;
   --success: #2f6a50;
   --danger: #a62d21;
