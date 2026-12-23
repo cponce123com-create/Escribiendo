@@ -14,6 +14,8 @@ import { coverObjectPosition, type BookCoverSummary } from "@/lib/books/cover-sh
 import type { DashboardWritingActivity, DashboardYearProgress } from "@/lib/ui/dashboard";
 
 export interface DashboardProps {
+  /** Herramientas que se enseñan en este navegador. */
+  mode: { advanced: boolean; team: boolean };
   name: string;
   canCreate: boolean;
   canEdit: boolean;
@@ -43,6 +45,7 @@ export function Dashboard({
   canEdit,
   continueSection,
   totals,
+  mode,
   books,
   activity,
   week,
@@ -84,13 +87,17 @@ export function Dashboard({
       icon: LayoutIcon,
       href: "/books",
     },
-    {
-      label: "Equipo",
-      value: totals.members,
-      detail: "Ver equipo",
-      icon: UsersIcon,
-      href: "/team",
-    },
+    ...(mode.team
+      ? [
+          {
+            label: "Equipo",
+            value: totals.members,
+            detail: "Ver equipo",
+            icon: UsersIcon,
+            href: "/team",
+          },
+        ]
+      : []),
   ];
   return (
     <div className="dashboard-grid">
@@ -270,17 +277,23 @@ export function Dashboard({
               <ChartIcon /> Estadísticas
             </Link>
           </div>
-          <details className="dashboard-more">
-            <summary>Más herramientas</summary>
-            <div className="dashboard-actions">
-              <Link href="/worlds">
-                <BookIcon /> Mundos
-              </Link>
-              <Link href="/team">
-                <UsersIcon /> Equipo
-              </Link>
-            </div>
-          </details>
+          {(mode.advanced || mode.team) && (
+            <details className="dashboard-more">
+              <summary>Más herramientas</summary>
+              <div className="dashboard-actions">
+                {mode.advanced && (
+                  <Link href="/worlds">
+                    <BookIcon /> Mundos
+                  </Link>
+                )}
+                {mode.team && (
+                  <Link href="/team">
+                    <UsersIcon /> Equipo
+                  </Link>
+                )}
+              </div>
+            </details>
+          )}
         </section>
         <section className="dashboard-stats" aria-label="Resumen del estudio">
           {stats.map(({ label, value, detail, icon: Icon, href }) => (
@@ -402,10 +415,12 @@ export function Dashboard({
               <UsersIcon />
               Personajes
             </Link>
-            <Link href="/worlds">
-              <BookIcon />
-              Mundos
-            </Link>
+            {mode.advanced && (
+              <Link href="/worlds">
+                <BookIcon />
+                Mundos
+              </Link>
+            )}
             {canCreate && (
               <Link href="/books/new">
                 <BookIcon />
@@ -420,10 +435,12 @@ export function Dashboard({
               <ChartIcon />
               Ver estadísticas
             </Link>
-            <Link href="/team">
-              <UsersIcon />
-              Ver equipo
-            </Link>
+            {mode.team && (
+              <Link href="/team">
+                <UsersIcon />
+                Ver equipo
+              </Link>
+            )}
           </div>
         </section>
         <section className="panel p-5" aria-labelledby="recent-activity">

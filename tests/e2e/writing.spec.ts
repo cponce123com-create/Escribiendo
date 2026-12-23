@@ -119,7 +119,7 @@ test.describe("Escritura asistida", () => {
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     const editing = page.locator("details").filter({ hasText: "Editar y revisar" });
     await editing.locator("summary").click();
-    await editing.getByRole("link", { name: /^Revisión/ }).click();
+    await editing.getByRole("link", { name: /^Comentarios y revisión/ }).click();
 
     await expect(page.getByRole("heading", { name: "Revisión editorial" })).toBeVisible();
 
@@ -137,7 +137,7 @@ test.describe("Escritura asistida", () => {
     await page.getByRole("link", { name: BOOK_TITLE }).click();
     const editing = page.locator("details").filter({ hasText: "Editar y revisar" });
     await editing.locator("summary").click();
-    await editing.getByRole("link", { name: /^Revisión/ }).click();
+    await editing.getByRole("link", { name: /^Comentarios y revisión/ }).click();
 
     await page.getByRole("button", { name: "Resolver" }).first().click();
 
@@ -156,7 +156,7 @@ test.describe("Escritura asistida", () => {
 
     const editing = page.locator("details").filter({ hasText: "Editar y revisar" });
     await editing.locator("summary").click();
-    await editing.getByRole("link", { name: /^Revisión/ }).click();
+    await editing.getByRole("link", { name: /^Comentarios y revisión/ }).click();
 
     await page.getByRole("button", { name: "Enviar a revisión" }).click();
     await expect(page.getByText("Libro enviado a revisión.")).toBeVisible();

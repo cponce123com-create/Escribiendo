@@ -10,6 +10,7 @@ import { complete, move, norm, reviewStyle, scenes } from "@/lib/editor/author";
 import { parseTiptapDocument } from "@escribiendo/book-schema";
 import { authorNames, chapterIndex } from "@/lib/editor/author-actions";
 import { formats, type Format } from "./narrative";
+import { useStudioMode } from "@/components/app/studio-mode";
 
 const tabs = [
   "Comandos",
@@ -24,6 +25,8 @@ const tabs = [
   "Atajos",
 ] as const;
 type Tab = (typeof tabs)[number];
+/** Pestañas de análisis: solo en modo avanzado. */
+const advancedTabs: readonly Tab[] = ["Escenas", "Cronología", "Hilos", "Estilo"];
 const initial = {
   macros: "",
   terms: "De pronto\nPor alguna razón\nSin embargo\nComo si\nEn ese momento\nDe alguna manera",
@@ -137,6 +140,8 @@ export function AuthorDesk({
     }
   }
   const [warning, warn] = useState("");
+  const { advanced } = useStudioMode();
+  const visibleTabs = tabs.filter((t) => advanced || !advancedTabs.includes(t));
   function persist<T>(id: string, v: T, set: (v: T) => void) {
     set(v);
     try {
@@ -347,7 +352,7 @@ export function AuthorDesk({
     ["Cambios", () => open("Cambios")],
     ["Comentarios", () => open("Comentarios")],
     ["Banco de ideas", () => open("Banco")],
-    ["Pendiente", () => open("Hilos")],
+    ...(advanced ? [["Pendiente", () => open("Hilos")] as [string, () => void]] : []),
     ["Personajes y lugares", () => open("Atajos")],
     ...Object.entries(formats).map(([id, labels]): [string, () => void] => [
       labels[0],
@@ -440,7 +445,7 @@ export function AuthorDesk({
                 </button>
               </header>
               <nav>
-                {tabs.map((t) => (
+                {visibleTabs.map((t) => (
                   <button type="button" key={t} aria-pressed={t === tab} onClick={() => open(t)}>
                     {t}
                   </button>

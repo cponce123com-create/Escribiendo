@@ -1,6 +1,7 @@
 "use client";
 
 import { sectionNavigationHref, manuscriptLabel } from "@/lib/editorial/navigation";
+import { useStudioMode } from "@/components/app/studio-mode";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
@@ -67,6 +68,7 @@ export function ManuscriptSidebar({
   onToggle,
 }: ManuscriptSidebarProps) {
   const router = useRouter();
+  const reviewLabel = useStudioMode().advanced ? "Laboratorio editorial" : "Revisar mi libro";
   const [pending, startTransition] = useTransition();
   const [deletePending, startDelete] = useTransition();
   const [message, setMessage] = useState<ActionState>(initialActionState);
@@ -589,12 +591,12 @@ export function ManuscriptSidebar({
               <StudioIcon name="people" /> Personajes del libro
             </Link>
             <Link
-              title="Laboratorio editorial"
-              aria-label="Laboratorio editorial"
+              title={reviewLabel}
+              aria-label={reviewLabel}
               href={`/books/${bookId}/laboratorio`}
               prefetch={false}
             >
-              <StudioIcon name="search" /> Laboratorio editorial
+              <StudioIcon name="search" /> {reviewLabel}
             </Link>
             {canMove && (
               <button

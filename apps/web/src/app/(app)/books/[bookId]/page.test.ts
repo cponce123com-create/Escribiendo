@@ -44,6 +44,7 @@ const fixture = vi.hoisted(() => ({
     },
   ],
 }));
+vi.mock("@/lib/studio-mode/cookie", () => ({ isAdvancedMode: async () => false }));
 vi.mock("@/components/books/approved-notice", () => ({ ApprovedNotice: () => null }));
 vi.mock("@/lib/auth/session", () => ({
   requireSession: vi.fn().mockResolvedValue({ workspace: { id: "w", role: "OWNER" } }),
@@ -75,7 +76,7 @@ it("renders one metadata action, a cover placeholder, a writing action and actua
   expect(html).toContain('href="/books/book/sections/chapter"');
   expect(html).toContain('aria-label="Etapas del libro"');
   expect(html).toContain('href="/books/book/export"');
-  expect(html).toContain("Siguiente: editar y revisar");
+  expect(html).toContain("Siguiente: revisar mi libro");
   expect(html).toContain("<summary");
   expect(html).toContain("Buscar y reemplazar");
   expect(html).not.toContain(">9,000<");

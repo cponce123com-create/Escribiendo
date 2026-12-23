@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useStudioMode } from "@/components/app/studio-mode";
 import {
   ChartIcon,
   DashboardIcon,
@@ -22,10 +23,11 @@ const NAV_ITEMS = [
 
 export function NavLinks() {
   const pathname = usePathname();
+  const { team } = useStudioMode();
 
   return (
     <nav aria-label="Navegación principal" className="space-y-1">
-      {NAV_ITEMS.map((item) => {
+      {NAV_ITEMS.filter((item) => team || item.href !== "/team").map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         const Icon = item.icon;
 

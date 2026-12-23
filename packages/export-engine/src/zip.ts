@@ -147,64 +147,57 @@ interface CentralEntry {
   offset: number;
 }
 
-/**
- * Construye un archivo ZIP con las entradas indicadas.
- *
- * Las entradas marcadas con `first` se colocan al principio, en el orden en
- * que aparecen, y sin comprimir. Las demás van comprimidas con Deflate.
- */
-export function buildZip(entries: ZipEntry[], modifiedAt: Date): Uint8Array {
-  const salida = new ByteWriter();
-  const central: CentralEntry[] = [];
-  const stamp = dosDateTime(modifiedAt);
+interface PreparedEntry extends CentralEntry {
+  stored: Uint8Array;
+}
 
-  const ordered = [
-    ...entries.filter((entry) => entry.first),
-    ...entries.filter((entry) => !entry.first),
-  ];
+function prepareEntry(entry: ZipEntry, offset: number): PreparedEntry {
+  // JPEG/PNG/WebP are already compressed. Storing them avoids CPU work and
+  // a temporary copy for each illustration without losing image quality.
+  const alreadyCompressed = /\.(?:jpe?g|png|webp|gif|avif)$/iu.test(entry.name);
+  const comprimido =
+    entry.first || alreadyCompressed ? null : deflateRawSync(entry.data, { level: 9 });
+  const stored = comprimido ?? entry.data;
 
-  for (const entry of ordered) {
-    const nameBytes = new TextEncoder().encode(entry.name);
-    const checksum = crc32(entry.data);
-    const offset = salida.size;
-    // JPEG/PNG/WebP are already compressed. Storing them avoids CPU work and
-    // a temporary copy for each illustration without losing image quality.
-    const alreadyCompressed = /\.(?:jpe?g|png|webp|gif|avif)$/iu.test(entry.name);
-    const comprimido =
-      entry.first || alreadyCompressed ? null : deflateRawSync(entry.data, { level: 9 });
-    const guardada = comprimido ?? entry.data;
-    const method = comprimido ? 8 : 0;
+  return {
+    name: new TextEncoder().encode(entry.name),
+    method: comprimido ? 8 : 0,
+    checksum: crc32(entry.data),
+    compressedSize: stored.length,
+    originalSize: entry.data.length,
+    offset,
+    stored,
+  };
+}
 
-    // Cabecera local.
-    salida.u32(0x04034b50);
-    salida.u16(10); // versión necesaria
-    salida.u16(0); // flags
-    salida.u16(method);
-    salida.u16(stamp.time);
-    salida.u16(stamp.date);
-    salida.u32(checksum);
-    salida.u32(guardada.length);
-    salida.u32(entry.data.length);
-    salida.u16(nameBytes.length);
-    salida.u16(0); // sin campos extra
-    salida.bytes(nameBytes);
-    salida.bytes(guardada);
+function writeLocalHeader(
+  salida: ByteWriter,
+  entry: CentralEntry,
+  stamp: ReturnType<typeof dosDateTime>,
+): void {
+  salida.u32(0x04034b50);
+  salida.u16(10); // versión necesaria
+  salida.u16(0); // flags
+  salida.u16(entry.method);
+  salida.u16(stamp.time);
+  salida.u16(stamp.date);
+  salida.u32(entry.checksum);
+  salida.u32(entry.compressedSize);
+  salida.u32(entry.originalSize);
+  salida.u16(entry.name.length);
+  salida.u16(0); // sin campos extra
+  salida.bytes(entry.name);
+}
 
-    central.push({
-      name: nameBytes,
-      method,
-      checksum,
-      compressedSize: guardada.length,
-      originalSize: entry.data.length,
-      offset,
-    });
-  }
-
-  const centralOffset = salida.size;
-  const centralStart = centralOffset;
+function writeCentralDirectory(
+  salida: ByteWriter,
+  central: readonly CentralEntry[],
+  centralOffset: number,
+  stamp: ReturnType<typeof dosDateTime>,
+): void {
+  const start = salida.size;
 
   for (const entry of central) {
-    // Registro central.
     salida.u32(0x02014b50);
     salida.u16(0x031e); // versión creada por UNIX, ZIP 3.0
     salida.u16(10);
@@ -225,7 +218,7 @@ export function buildZip(entries: ZipEntry[], modifiedAt: Date): Uint8Array {
     salida.bytes(entry.name);
   }
 
-  const centralSize = salida.size - centralStart;
+  const centralSize = salida.size - start;
 
   // Fin del archivo central.
   salida.u32(0x06054b50);
@@ -236,6 +229,61 @@ export function buildZip(entries: ZipEntry[], modifiedAt: Date): Uint8Array {
   salida.u32(centralSize);
   salida.u32(centralOffset);
   salida.u16(0);
+}
+
+/**
+ * Construye un archivo ZIP con las entradas indicadas.
+ *
+ * Las entradas marcadas con `first` se colocan al principio, en el orden en
+ * que aparecen, y sin comprimir. Las demás van comprimidas con Deflate.
+ */
+export function buildZip(entries: ZipEntry[], modifiedAt: Date): Uint8Array {
+  const salida = new ByteWriter();
+  const central: CentralEntry[] = [];
+  const stamp = dosDateTime(modifiedAt);
+
+  const ordered = [
+    ...entries.filter((entry) => entry.first),
+    ...entries.filter((entry) => !entry.first),
+  ];
+
+  for (const entry of ordered) {
+    const { stored, ...record } = prepareEntry(entry, salida.size);
+    writeLocalHeader(salida, record, stamp);
+    salida.bytes(stored);
+    central.push(record);
+  }
+
+  writeCentralDirectory(salida, central, salida.size, stamp);
 
   return salida.toUint8Array();
+}
+
+/**
+ * El mismo ZIP, entregado por trozos.
+ *
+ * Solo hay una entrada en memoria a la vez: una copia completa, con las
+ * fotografías originales, no cabría entera en una instancia pequeña.
+ */
+export async function* streamZip(
+  entries: AsyncIterable<ZipEntry>,
+  modifiedAt: Date,
+): AsyncGenerator<Uint8Array> {
+  const central: CentralEntry[] = [];
+  const stamp = dosDateTime(modifiedAt);
+  let offset = 0;
+
+  for await (const entry of entries) {
+    const { stored, ...record } = prepareEntry(entry, offset);
+    const header = new ByteWriter(256);
+    writeLocalHeader(header, record, stamp);
+    offset += header.size + stored.length;
+    central.push(record);
+    yield header.toUint8Array();
+    if (stored.length > 0) yield stored;
+  }
+
+  const tail = new ByteWriter();
+  writeCentralDirectory(tail, central, offset, stamp);
+  yield tail.toUint8Array();
 }

@@ -24,7 +24,12 @@
     grid-template-columns: minmax(0, 2.1fr) minmax(290px, 1fr);
   }
   .dashboard-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .dashboard-stats > :first-child:nth-last-child(3) {
+    grid-column: auto;
   }
   .dashboard-stats .stat-card {
     gap: 0.5rem;

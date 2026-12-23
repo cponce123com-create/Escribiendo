@@ -64,10 +64,12 @@ test("la exportación avisa de los cambios que solo están en este equipo", asyn
     '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
   );
   await expect(editor).toBeVisible();
-  // El servidor deja de aceptar guardados: el texto queda en el navegador.
-  await page.route("**/sections/**", (route) =>
-    route.request().method() === "POST" ? route.abort() : route.continue(),
-  );
+  // Otro equipo guardó antes: el servidor rechaza este texto, que queda solo
+  // en el navegador, también si el editor intenta enviarlo al salir.
+  await prisma.bookSection.update({
+    where: { id: section.id },
+    data: { version: { increment: 5 } },
+  });
   await editor.click();
   await page.keyboard.type("Texto que no llegó al servidor. ");
   await expect(editor).toContainText("Texto que no llegó al servidor.");

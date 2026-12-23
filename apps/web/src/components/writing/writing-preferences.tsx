@@ -21,6 +21,8 @@ export interface WritingPreferences {
   lineHeight: number;
   /** Oculta el panel lateral para ampliar la superficie de escritura. */
   focusMode: boolean;
+  /** El navegador subraya las faltas mientras se escribe. */
+  spellcheck: boolean;
   /** Reglas editoriales activadas, guardadas solo en este navegador. */
   editorialRulesEnabled: Record<string, boolean>;
 }
@@ -37,6 +39,7 @@ export const DEFAULT_WRITING_PREFERENCES: WritingPreferences = {
   fontSize: 17,
   lineHeight: 1.85,
   focusMode: false,
+  spellcheck: true,
   editorialRulesEnabled: {},
 };
 
@@ -79,6 +82,7 @@ export function parseWritingPreferences(raw: string | null): WritingPreferences 
       fontSize: clamp(parsed.fontSize, 14, 26, DEFAULT_WRITING_PREFERENCES.fontSize),
       lineHeight: clamp(parsed.lineHeight, 1.4, 2.4, DEFAULT_WRITING_PREFERENCES.lineHeight),
       focusMode: Boolean(parsed.focusMode),
+      spellcheck: parsed.spellcheck !== false,
       editorialRulesEnabled,
     };
   } catch {
@@ -219,6 +223,16 @@ export function WritingPreferencesPanel() {
             className="size-4"
           />
           Abrir el editor en modo concentración
+        </label>
+
+        <label className="flex items-center gap-3 text-sm text-ink-soft">
+          <input
+            type="checkbox"
+            checked={preferences.spellcheck}
+            onChange={(event) => update({ spellcheck: event.target.checked })}
+            className="size-4"
+          />
+          Subrayar las faltas de ortografía mientras escribo
         </label>
 
         <fieldset className="space-y-3 border-t border-line pt-4">

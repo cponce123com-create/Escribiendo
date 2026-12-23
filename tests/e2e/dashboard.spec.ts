@@ -1,5 +1,10 @@
+import { enableAdvancedMode } from "./support/session";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await enableAdvancedMode(page, baseURL);
+});
 
 test("el dashboard móvil navega desde tarjetas y filas completas", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -1,6 +1,10 @@
-import { login } from "./support/session";
+import { enableAdvancedMode, login } from "./support/session";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await enableAdvancedMode(page, baseURL);
+});
 async function book(page: Page) {
   const title = "Ensayo de lectura " + randomUUID().slice(0, 8);
   await page.goto("/books/new");

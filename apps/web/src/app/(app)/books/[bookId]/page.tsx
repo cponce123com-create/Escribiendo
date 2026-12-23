@@ -7,6 +7,7 @@ import { SectionTree } from "@/components/books/section-tree";
 import { BookStatusControl } from "@/components/books/book-status-control";
 import { BookFlowNav } from "@/components/books/book-flow-nav";
 import { requireSession } from "@/lib/auth/session";
+import { isAdvancedMode } from "@/lib/studio-mode/cookie";
 import { canPerform } from "@/lib/books/permissions";
 import { isManuscriptLocked } from "@/lib/books/writable-book";
 import { ApprovedNotice } from "@/components/books/approved-notice";
@@ -41,6 +42,7 @@ export default async function BookPage({ params }: BookPageProps) {
     notFound();
   }
 
+  const advanced = await isAdvancedMode();
   const tree = await getSectionTree(session, book.id);
   const sections = flattenSectionTree(tree);
 
@@ -54,6 +56,7 @@ export default async function BookPage({ params }: BookPageProps) {
   const chapterCount = sections.filter((section) => section.type === "CHAPTER").length;
   const wordCount = sections.reduce((sum, section) => sum + section.wordCount, 0);
 
+  const canShare = canPerform(session.workspace.role, "export:create");
   const canEdit = canPerform(session.workspace.role, "book:update");
   const approved = isManuscriptLocked(book.status);
   const canCreateSection = canPerform(session.workspace.role, "section:create") && !approved;
@@ -137,7 +140,7 @@ export default async function BookPage({ params }: BookPageProps) {
                 : "Ver secciones"}
           </Link>
           <Link className="btn btn-secondary" href={`/books/${book.id}/laboratorio`}>
-            Siguiente: editar y revisar →
+            Siguiente: revisar mi libro →
           </Link>
         </nav>
       </header>
@@ -203,18 +206,29 @@ export default async function BookPage({ params }: BookPageProps) {
                 links: [
                   ["Planificación", `/planning?book=${book.id}`],
                   ["Personajes", `/characters?book=${book.id}`],
-                  ["Mundos", `/worlds?book=${book.id}`],
+                  ...(advanced
+                    ? ([["Mundos", `/worlds?book=${book.id}`]] as [string, string][])
+                    : []),
                   ["Notas", `/books/${book.id}/notes`],
                 ],
               },
               {
                 title: "Editar y revisar",
                 links: [
-                  ["Laboratorio Editorial", `/books/${book.id}/laboratorio`],
-                  ["Revisión", `/books/${book.id}/review`],
+                  [
+                    advanced ? "Laboratorio Editorial" : "Revisar mi libro",
+                    `/books/${book.id}/laboratorio`,
+                  ],
+                  ["Comentarios y revisión", `/books/${book.id}/review`],
+                  ...(canShare
+                    ? ([["Compartir con lectores", `/books/${book.id}/compartir`]] as [
+                        string,
+                        string,
+                      ][])
+                    : []),
                   ["Buscar y reemplazar", `/books/${book.id}/search-replace`],
                   ["Glosario", `/books/${book.id}/glossary`],
-                  ["Continuidad", `/books/${book.id}/continuity`],
+                  ["Inconsistencias", `/books/${book.id}/continuity`],
                 ],
               },
               {

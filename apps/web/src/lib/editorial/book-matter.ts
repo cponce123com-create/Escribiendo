@@ -86,6 +86,11 @@ export interface BookMatter {
  * la exportación se detiene en lugar de omitirla en silencio.
  */
 export function legalPageErrors(matter: BookMatter | null): string[] {
+  return legalPageIssues(matter, "error");
+}
+
+/** Avisos de la página legal que se va a generar; `only` se queda con los que bloquean. */
+export function legalPageIssues(matter: BookMatter | null, only?: "error"): string[] {
   if (!matter?.legal) return [];
 
   const mode = matter.legalPageMode;
@@ -96,7 +101,7 @@ export function legalPageErrors(matter: BookMatter | null): string[] {
   const composed = matter.frozenLegal ?? buildLegalPage(matter.legal, { mode: matter.legalMode });
 
   return composed.warnings
-    .filter((warning) => warning.severity === "error")
+    .filter((warning) => warning.severity === "error" || (!only && warning.severity === "warning"))
     .map((warning) => warning.message);
 }
 

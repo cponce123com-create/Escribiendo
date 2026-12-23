@@ -72,3 +72,12 @@ export async function login(page: Page): Promise<void> {
 export async function newSharedContext(browser: Browser): Promise<BrowserContext> {
   return browser.newContext({ storageState: E2E_STORAGE_STATE_PATH });
 }
+
+/** Enseña todas las herramientas, como hace el interruptor de Mi cuenta. */
+export async function enableAdvancedMode(page: Page, baseURL: string | undefined): Promise<void> {
+  await page
+    .context()
+    .addCookies([
+      { name: "escribiendo-modo-avanzado", value: "1", url: baseURL ?? "http://localhost:3000" },
+    ]);
+}

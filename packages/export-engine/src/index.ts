@@ -37,4 +37,4 @@ export {
 } from "./epub";
 export { buildDocx } from "./docx";
 export { buildHtml, buildMarkdown, buildPlainText, escapeMarkdownText } from "./text-formats";
-export { buildZip, crc32, type ZipEntry } from "./zip";
+export { buildZip, streamZip, crc32, type ZipEntry } from "./zip";

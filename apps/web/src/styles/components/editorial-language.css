@@ -460,6 +460,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem;
 }
+/* Sin equipo quedan tres tarjetas: la primera ocupa la fila entera. */
+.dashboard-stats > :first-child:nth-last-child(3) {
+  grid-column: 1 / -1;
+}
 .dashboard-stats .stat-card {
   min-height: 108px;
   display: flex;

@@ -4,6 +4,7 @@ import { BookAnalysisDashboard } from "@/components/books/book-analysis-dashboar
 import { analyzeBookEditorially } from "@/lib/books/editorial-analysis";
 import { disabledStyleRules } from "@/lib/books/analysis-options";
 import { requireSession } from "@/lib/auth/session";
+import { isAdvancedMode } from "@/lib/studio-mode/cookie";
 
 export const metadata = {
   title: "Análisis editorial",
@@ -28,16 +29,17 @@ export default async function BookAnalysisPage({
         : undefined,
   });
   if (!analysis) notFound();
+  const advanced = await isAdvancedMode();
 
   return (
     <div className="space-y-5">
       <Link className="btn btn-ghost btn-sm" href={`/books/${bookId}/laboratorio`}>
-        ← Laboratorio Editorial
+        {advanced ? "← Laboratorio Editorial" : "← Revisar mi libro"}
       </Link>
       <Link className="btn btn-secondary btn-sm ml-2" href={`/books/${bookId}/continuity`}>
-        Continuidad narrativa →
+        {advanced ? "Continuidad narrativa →" : "Inconsistencias →"}
       </Link>
-      <BookAnalysisDashboard {...analysis} />
+      <BookAnalysisDashboard {...analysis} advanced={advanced} />
     </div>
   );
 }

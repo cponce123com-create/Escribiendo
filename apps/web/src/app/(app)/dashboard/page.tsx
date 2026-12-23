@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Dashboard } from "@/components/dashboard/dashboard";
 import { requireSession } from "@/lib/auth/session";
+import { isAdvancedMode } from "@/lib/studio-mode/cookie";
 import { canPerform } from "@/lib/books/permissions";
 import { prisma } from "@/lib/db";
 import { getBookCovers } from "@/lib/books/covers";
@@ -50,6 +51,7 @@ export default async function DashboardPage() {
     getWorkspaceStats(session, 7),
     getWorkspaceActivityDays(session),
   ]);
+  const advanced = await isAdvancedMode();
   const [latestSection, covers] = await Promise.all([
     books[0]
       ? prisma.bookSection.findFirst({
@@ -65,6 +67,7 @@ export default async function DashboardPage() {
   ]);
   return (
     <Dashboard
+      mode={{ advanced, team: advanced || members > 1 }}
       name={session.user.name}
       canCreate={canPerform(session.workspace.role, "book:create")}
       canEdit={canPerform(session.workspace.role, "section:update")}

@@ -377,7 +377,6 @@ function MountedSectionEditor({
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": `Manuscrito de la sección «${sectionTitle}»`,
-        spellcheck: "false",
         ...(canEdit ? {} : { "aria-readonly": "true" }),
       },
     },
@@ -2016,6 +2015,8 @@ function MountedSectionEditor({
         data-dirty={hasUnsavedWork(machine) ? "true" : "false"}
         data-sync-state={machine.state}
         aria-busy={canEdit && !draftReady}
+        // El área editable hereda este valor: el navegador subraya las faltas.
+        spellCheck={canEdit && preferences.spellcheck}
       >
         <EditorContent editor={editor} />
       </div>
