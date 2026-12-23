@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 import { loginAction, resetPasswordAction, setupAction } from "@/lib/auth/actions";
+import { registerAction } from "@/lib/auth/register";
+import type { AuthActionState } from "@/lib/auth/action-state";
 import { initialAuthActionState } from "@/lib/auth/action-state";
 import { FormMessage } from "@/components/forms/form-message";
 import { PasswordField } from "@/components/forms/password-field";
@@ -57,6 +59,27 @@ export function SetupForm({ tokenConfigured }: SetupFormProps) {
         error={state.fieldErrors?.setupToken}
         required
       />
+      <AccountFields state={state} />
+      <SubmitButton label="Crear cuenta y entrar" pendingLabel="Creando el estudio…" />
+    </form>
+  );
+}
+
+export function RegisterForm() {
+  const [state, formAction] = useActionState(registerAction, initialAuthActionState);
+
+  return (
+    <form action={formAction} className="space-y-5">
+      <FormMessage state={state} />
+      <AccountFields state={state} />
+      <SubmitButton label="Crear mi estudio" pendingLabel="Creando tu estudio…" />
+    </form>
+  );
+}
+
+function AccountFields({ state }: { state: AuthActionState }) {
+  return (
+    <>
       <TextField
         name="name"
         label="Nombre"
@@ -70,7 +93,6 @@ export function SetupForm({ tokenConfigured }: SetupFormProps) {
         type="email"
         autoComplete="username"
         placeholder="nombre@ejemplo.com"
-        hint="Se normaliza a minúsculas. No hay registro público."
         error={state.fieldErrors?.email}
       />
       <PasswordField
@@ -86,8 +108,7 @@ export function SetupForm({ tokenConfigured }: SetupFormProps) {
         autoComplete="new-password"
         error={state.fieldErrors?.confirmPassword}
       />
-      <SubmitButton label="Crear cuenta y entrar" pendingLabel="Creando el estudio…" />
-    </form>
+    </>
   );
 }
 

@@ -4,7 +4,7 @@
 
 ![Escribiendo Banner](apps/web/public/images/studio/writing-desk.webp)
 
-**Plataforma editorial privada de [EDITORIAL NO PARA TODOS](https://editorialnoparatodos.com)**
+**Plataforma editorial de [EDITORIAL NO PARA TODOS](https://editorialnoparatodos.com)**
 
 [![Node.js](https://img.shields.io/badge/Node.js-24.20.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12.14.0-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -32,7 +32,7 @@
 
 ESCRIBIENDO reúne **escritura, edición, maquetación y preparación de archivos de imprenta** en un único espacio de trabajo. Este repositorio contiene las **Fases 1 a 6** completamente implementadas y verificadas, más las **herramientas de historia** (planificación, personajes y mundos) como extensión de la Fase 3.
 
-> **No hay registro público.** El acceso se crea una sola vez mediante `/setup` y un token de instalación de alta entropía. Después, solo un administrador puede crear cuentas mediante invitaciones.
+> **Portada y registro.** La portada pública (`/`) muestra capturas de una novela ficticia. El primer administrador se crea exclusivamente en `/setup` con el token de instalación. Después, `/registro` crea una cuenta de autor con un estudio privado propio y abre su sesión. Para colaborar en otro estudio se necesita una invitación. El registro no verifica la titularidad del correo por email. Se admiten cinco intentos por dirección IP cada quince minutos en la instancia. `/login` mantiene el acceso de las cuentas existentes.
 
 ---
 

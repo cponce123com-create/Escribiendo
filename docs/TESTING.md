@@ -240,8 +240,8 @@ ruta de instalación y guarda la sesión compartida.
   `base-uri 'self'`, `form-action 'self'` y **no** usa `'unsafe-inline'`.
 - Se envían `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` y
   `X-Request-ID`.
-- La página declara `noindex, nofollow, nocache` y `robots.txt` bloquea el
-  rastreo.
+- El acceso declara `noindex, nofollow, nocache` y `robots.txt` bloquea el
+  rastreo salvo en la portada pública y sus recursos.
 - Una ruta privada sin sesión no entrega contenido privado y acaba en
   `/login`.
 - La firma de Cloudinary exige sesión (`401`) y rechaza un origen ajeno

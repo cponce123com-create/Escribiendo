@@ -95,6 +95,7 @@ export const REVISION_REASON_LABELS: Record<string, string> = {
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   AUTH_SETUP_COMPLETED: "Instalación completada",
+  AUTH_REGISTERED: "Cuenta creada con estudio propio",
   AUTH_LOGIN_SUCCEEDED: "Inicio de sesión",
   AUTH_LOGOUT: "Cierre de sesión",
   AUTH_ACCOUNT_LOCKED: "Cuenta bloqueada temporalmente",

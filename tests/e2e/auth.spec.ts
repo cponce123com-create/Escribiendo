@@ -241,7 +241,8 @@ test.describe("Acceso desde cero", () => {
 
     await page.getByRole("button", { name: "Cerrar sesión" }).locator("visible=true").click();
 
-    await expect(page).toHaveURL(/\/login$/u);
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("link", { name: "Acceder", exact: true })).toBeVisible();
 
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login$/u);
