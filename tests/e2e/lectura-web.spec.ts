@@ -12,7 +12,12 @@ async function book(page: Page) {
   await page.getByLabel("Tipo").selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
   await expect(page.locator(".ProseMirror")).toBeEditable();
-  await page.locator(".ProseMirror").fill("Andrés Salazar llegó. Andrés Salazar miró el cielo.");
+  // El editor se bloquea un instante mientras comprueba si hay un borrador que recuperar.
+  await expect(async () => {
+    await page
+      .locator(".ProseMirror")
+      .fill("Andrés Salazar llegó. Andrés Salazar miró el cielo.", { timeout: 1_000 });
+  }).toPass();
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
   return url;
