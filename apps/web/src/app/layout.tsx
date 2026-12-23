@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     template: "%s · ESCRIBIENDO",
   },
   description:
-    "Plataforma privada de escritura, edición y maquetación editorial de EDITORIAL NO PARA TODOS.",
+    "Plataforma de escritura, edición y maquetación editorial de EDITORIAL NO PARA TODOS.",
   applicationName: "ESCRIBIENDO",
   authors: [{ name: "EDITORIAL NO PARA TODOS" }],
   robots: {

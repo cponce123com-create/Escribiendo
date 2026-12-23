@@ -6,7 +6,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-svh lg:grid lg:grid-cols-[1.05fr_1fr]">
       <aside className="auth-panel relative hidden min-h-svh flex-col justify-between p-12 lg:flex xl:p-16">
-        <Logo inverse href="/login" className="relative z-10" />
+        <Logo inverse href="/" className="relative z-10" />
         <div className="relative z-10 max-w-md py-16">
           <p className="auth-quote text-[#f4eadb]">Del primer borrador al libro terminado.</p>
         </div>
@@ -16,7 +16,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <main className="relative flex min-h-svh flex-col">
         <div className="flex items-center justify-between gap-4 px-6 py-6 sm:px-10">
           <div className="lg:hidden">
-            <Logo href="/login" />
+            <Logo href="/" />
           </div>
           <div className="ml-auto">
             <ThemeToggle />

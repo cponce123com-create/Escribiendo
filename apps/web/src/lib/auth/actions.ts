@@ -347,7 +347,7 @@ export async function logoutAction(): Promise<void> {
     });
   }
 
-  redirect("/login");
+  redirect("/");
 }
 
 export async function changePasswordAction(

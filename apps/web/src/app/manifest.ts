@@ -4,8 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "ESCRIBIENDO · Editorial No Para Todos",
     short_name: "ESCRIBIENDO",
-    description: "Plataforma editorial privada de EDITORIAL NO PARA TODOS.",
-    start_url: "/dashboard",
+    description: "Escritura, maquetación y exportación de libros en tu propio estudio.",
+    start_url: "/",
     display: "standalone",
     background_color: "#11100e",
     theme_color: "#f5f0e7",

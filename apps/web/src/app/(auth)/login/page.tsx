@@ -87,6 +87,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       ) : null}
 
       <LoginForm />
+      <p className="mt-6 text-center text-sm text-ink-soft">
+        ¿Aún no tienes una cuenta?{" "}
+        <Link href="/registro" className="font-semibold text-accent underline">
+          Registrarse
+        </Link>
+      </p>
 
       <div className="rule my-7" />
 

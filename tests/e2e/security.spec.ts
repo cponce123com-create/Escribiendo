@@ -66,7 +66,9 @@ test.describe("Capa de seguridad", () => {
     expect(response.headers()["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/u);
   });
 
-  test("el sitio se declara no indexable y robots.txt bloquea el rastreo", async ({ request }) => {
+  test("solo la portada pública es indexable y el acceso se mantiene privado", async ({
+    request,
+  }) => {
     const response = await request.get("/login");
     const html = await response.text();
 
@@ -74,7 +76,12 @@ test.describe("Capa de seguridad", () => {
 
     const robots = await request.get("/robots.txt");
     expect(robots.status()).toBe(200);
-    expect(await robots.text()).toContain("Disallow: /");
+    const rules = await robots.text();
+    expect(rules).toContain("Disallow: /");
+    expect(rules).toContain("Allow: /$");
+    expect(await (await request.get("/")).text()).toContain(
+      'name="robots" content="index, nofollow"',
+    );
   });
 
   test("una ruta privada sin sesión no muestra contenido privado", async ({ page, request }) => {
