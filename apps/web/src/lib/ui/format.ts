@@ -169,6 +169,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   STORY_CHARACTER_UPDATED: "Personaje actualizado",
   STORY_CHARACTER_DELETED: "Personaje eliminado",
   STORY_CHARACTER_RESTORED: "Personaje recuperado",
+  STORY_CHARACTERS_MERGED: "Personajes unidos",
+  STORY_CAST_ROLES_APPLIED: "Papeles del reparto actualizados",
   STORY_WORLD_CREATED: "Mundo creado",
   STORY_WORLD_UPDATED: "Mundo actualizado",
   STORY_WORLD_DELETED: "Mundo eliminado",

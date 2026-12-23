@@ -8,6 +8,7 @@ import {
 } from "./engine/names";
 import { splitSentences } from "./engine/text";
 import type { NameOccurrence } from "./engine/types";
+import { presenceRole } from "./presence-role";
 import { DECLARED_ALIAS, diminutiveBases, readNameContext } from "./personal-context";
 import {
   AMBIGUOUS_GIVEN,
@@ -457,17 +458,18 @@ function suggestRoles(
   resolved: Map<string, VerifiedOccurrence[]>,
   sections: readonly NarrativeSection[],
 ) {
-  const top = Math.max(0, ...results.map((item) => item.mentions));
-  const total = Math.max(1, sections.filter((section) => section.text.trim()).length);
-  for (const item of results) {
-    const mentions = resolved.get(personalIdentity(item.name)) ?? [],
-      coverage = new Set(mentions.map((m) => m.occurrence.sectionId)).size / total;
+  const totalSections = sections.filter((section) => section.text.trim()).length,
+    ranked = [...results].sort((a, b) => b.mentions - a.mentions);
+  for (const [rank, item] of ranked.entries()) {
+    const mentions = resolved.get(personalIdentity(item.name)) ?? [];
     item.nameVerification!.suggestedRole =
-      item.mentions >= 10 && item.mentions >= top * 0.6 && coverage >= 0.5
-        ? "PROTAGONIST"
-        : item.mentions >= 3
-          ? "SECONDARY"
-          : "OTHER";
+      presenceRole({
+        mentions: item.mentions,
+        sections: new Set(mentions.map((m) => m.occurrence.sectionId)).size,
+        totalSections,
+        topMentions: ranked[0]!.mentions,
+        rank,
+      }) ?? "OTHER";
   }
 }
 

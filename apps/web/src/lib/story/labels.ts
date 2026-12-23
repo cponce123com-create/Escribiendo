@@ -36,8 +36,10 @@ export const PLAN_STATUS_DESCRIPTIONS: Record<PlanStatus, string> = {
 
 export const CHARACTER_ROLE_VALUES = [
   "PROTAGONIST",
+  "MAIN",
   "ANTAGONIST",
   "SECONDARY",
+  "INCIDENTAL",
   "MENTOR",
   "LOVE_INTEREST",
   "OTHER",
@@ -46,12 +48,26 @@ export type CharacterRoleValue = (typeof CHARACTER_ROLE_VALUES)[number];
 
 export const CHARACTER_ROLE_LABELS: Record<CharacterRoleValue, string> = {
   PROTAGONIST: "Protagonista",
+  MAIN: "Principal",
   ANTAGONIST: "Antagonista",
   SECONDARY: "Secundario",
+  INCIDENTAL: "Incidental",
   MENTOR: "Mentor",
   LOVE_INTEREST: "Interés romántico",
   OTHER: "Otro",
 };
+
+/** Orden y título con que se presenta el reparto, de quien sostiene el libro a quien pasa por él. */
+export const CAST_GROUPS: ReadonlyArray<{ role: CharacterRoleValue; title: string }> = [
+  { role: "PROTAGONIST", title: "Protagonistas" },
+  { role: "ANTAGONIST", title: "Antagonistas" },
+  { role: "MAIN", title: "Principales" },
+  { role: "LOVE_INTEREST", title: "Interés romántico" },
+  { role: "MENTOR", title: "Mentores" },
+  { role: "SECONDARY", title: "Secundarios" },
+  { role: "INCIDENTAL", title: "Incidentales" },
+  { role: "OTHER", title: "Sin papel asignado" },
+];
 
 export const CHARACTER_RELATION_VALUES = [
   "FAMILY",

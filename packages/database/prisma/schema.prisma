@@ -702,8 +702,10 @@ enum StoryPlanStatus {
 
 enum CharacterRole {
   PROTAGONIST
+  MAIN
   ANTAGONIST
   SECONDARY
+  INCIDENTAL
   MENTOR
   LOVE_INTEREST
   OTHER

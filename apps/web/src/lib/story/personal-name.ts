@@ -95,7 +95,7 @@ export interface CharacterNameVerification extends PersonalNameParts {
     excerpt: string;
   }[];
   /** Papel propuesto por presencia en el libro; el autor lo confirma. */
-  suggestedRole?: "PROTAGONIST" | "SECONDARY" | "OTHER";
+  suggestedRole?: "PROTAGONIST" | "MAIN" | "SECONDARY" | "INCIDENTAL" | "OTHER";
   /** Otros personajes del mismo libro cuyo nombre podría ser un diminutivo o apodo de este. */
   possibleSameAs?: string[];
   algorithm: string;
@@ -150,10 +150,11 @@ export function readNameVerification(value: unknown): CharacterNameVerification 
         .filter((x): x is string => typeof x === "string" && x.length <= 160)
         .slice(0, 5)
     : [];
-  const suggestedRole =
-    v.suggestedRole === "PROTAGONIST" || v.suggestedRole === "SECONDARY"
-      ? v.suggestedRole
-      : "OTHER";
+  const suggestedRole = ["PROTAGONIST", "MAIN", "SECONDARY", "INCIDENTAL"].includes(
+    v.suggestedRole as string,
+  )
+    ? v.suggestedRole
+    : "OTHER";
   return {
     ...v,
     variants,

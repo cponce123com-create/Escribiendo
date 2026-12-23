@@ -157,7 +157,7 @@ describe("papel propuesto", () => {
     );
     expect(people.map((item) => [item.name, item.nameVerification?.suggestedRole])).toEqual([
       ["Ana", "PROTAGONIST"],
-      ["Pedro", "OTHER"],
+      ["Pedro", "INCIDENTAL"],
     ]);
   });
 });
