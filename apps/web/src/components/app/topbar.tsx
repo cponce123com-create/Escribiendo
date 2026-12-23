@@ -2,12 +2,12 @@ import { StudioSearch } from "@/components/books/studio-topbar";
 import Link from "next/link";
 import { LibrarySearch } from "@/components/app/library-search";
 import { WorkspaceSwitcher } from "@/components/app/workspace-switcher";
-import { NavLinks } from "@/components/app/nav-links";
+import { GuideLink, NavLinks } from "@/components/app/nav-links";
 import { ToolLinks } from "@/components/app/tool-links";
 import { Logo } from "@/components/brand/logo";
 import { AppSidebarToggle } from "@/components/app/app-shell";
 import { MobileNavigation } from "./mobile-navigation";
-import { BookIcon, LogOutIcon } from "@/components/icons";
+import { LogOutIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { logoutAction } from "@/lib/auth/actions";
 import type { SessionContext } from "@/lib/auth/session";
@@ -30,10 +30,7 @@ export function AppTopbar({ session }: AppTopbarProps) {
           <NavLinks />
           <p className="meta-label mt-4 mb-2 border-t pt-4">Herramientas</p>
           <ToolLinks />
-          <Link href="/guide" className="nav-item">
-            <BookIcon />
-            Guía y recursos
-          </Link>
+          <GuideLink />
           {session.workspaces.length > 1 && (
             <WorkspaceSwitcher mobile activo={session.workspace} estudios={session.workspaces} />
           )}

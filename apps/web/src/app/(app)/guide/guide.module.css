@@ -1,0 +1,462 @@
+.guide {
+  --link: var(--petroleum);
+  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  container-type: inline-size;
+  max-width: 70rem;
+  margin-inline: auto;
+}
+
+:global([data-theme="dark"]) .guide {
+  --link: #83dac7;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.4rem;
+  background:
+    radial-gradient(ellipse 38% 130% at 74% 40%, #408e7d 0%, #17645d 34%, transparent 80%),
+    linear-gradient(115deg, #092e32, #0e4d48 55%, #083638);
+  box-shadow: var(--shadow-card);
+  color: #fffaf0;
+}
+
+.intro {
+  position: relative;
+  padding: clamp(1.8rem, 3.3cqi, 2.5rem) 4.5%;
+}
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: #b5f0dd;
+}
+
+.kicker svg {
+  width: 1.3rem;
+}
+
+.intro h1 {
+  margin-block: 1.15rem 0.8rem;
+  font-size: clamp(2rem, 5cqi, 3.5rem);
+  line-height: 1.01;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.intro em {
+  display: block;
+  color: #f9d597;
+}
+
+.lead {
+  color: #e1efec;
+  font-size: clamp(0.875rem, 1.4cqi, 1rem);
+  line-height: 1.5;
+  max-width: 49%;
+}
+
+.landscape {
+  position: absolute;
+  width: 50%;
+  top: 49%;
+  right: 2%;
+  transform: translateY(-50%);
+  z-index: -1;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: clamp(1.5rem, 3cqi, 2rem) 0 1rem;
+  gap: 0.75rem;
+}
+
+.toolbar h2 {
+  font-size: clamp(1.55rem, 2.8cqi, 1.9rem);
+}
+
+.picker {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  padding: 0.1875rem;
+  gap: 0.15rem;
+  background: var(--surface-raised);
+}
+
+.picker label {
+  display: grid;
+  place-items: center;
+  border-radius: 0.58rem;
+  height: 2.15rem;
+  width: 2.55rem;
+  cursor: pointer;
+  color: var(--ink-muted);
+}
+
+.picker label:hover {
+  background: var(--canvas);
+  color: var(--link);
+}
+
+.picker label:has(:checked) {
+  background: var(--petroleum);
+  color: white;
+}
+
+.picker label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.picker svg {
+  width: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.875rem, 1.7cqi, 1.2rem);
+}
+
+.jade {
+  --tone: #08766b;
+}
+.amber {
+  --tone: #ae6015;
+}
+.violet {
+  --tone: #7256a1;
+}
+.blue {
+  --tone: #356e9e;
+}
+.clay {
+  --tone: #b04e32;
+}
+.sage {
+  --tone: #527335;
+}
+
+:global([data-theme="dark"]) .steps li {
+  --icon-ink: color-mix(in srgb, var(--tone), white 57%);
+}
+
+.card {
+  --icon-color: var(--icon-ink, var(--tone));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "icon number" "copy copy" "action action";
+  align-items: center;
+  height: 100%;
+  padding: clamp(1.2rem, 2.1cqi, 1.55rem);
+  gap: 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: var(--surface-raised);
+  box-shadow: 0 3px 10px rgb(8 47 52 / 3%);
+  scroll-margin-top: 6rem;
+}
+
+.icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  aspect-ratio: 1;
+  color: var(--icon-color);
+  background: color-mix(in srgb, var(--icon-color) 12%, transparent);
+  border-radius: 0.9rem;
+}
+
+.icon svg {
+  width: 1.45rem;
+}
+
+.number {
+  grid-area: number;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: color-mix(in srgb, var(--ink-muted), var(--ink-soft) 45%);
+  font-size: 0.75rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.number::before {
+  content: "";
+  width: 1.7rem;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.copy {
+  grid-area: copy;
+  align-self: start;
+}
+
+.copy h3 {
+  font-size: clamp(1.34rem, 2.25cqi, 1.55rem);
+}
+
+.copy p {
+  margin-top: 0.48rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.action {
+  grid-area: action;
+  display: inline-flex;
+  width: fit-content;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--link);
+  font-weight: 620;
+  font-size: 0.85rem;
+}
+
+.action svg {
+  width: 1.15rem;
+}
+
+.steps li:last-child,
+.guide:has([value="lista"]:checked) li {
+  grid-column: 1 / -1;
+}
+
+.guide:has([value="lista"]:checked) .steps {
+  gap: 0.65rem;
+}
+
+.steps li:last-child .card {
+  background: color-mix(in srgb, var(--link) 7%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--link) 22%, transparent);
+}
+
+.steps li:last-child .action {
+  background: var(--petroleum);
+  color: white;
+  padding: 0.7rem 1.1rem;
+  border-radius: 0.7rem;
+}
+
+@container (width < 54rem) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width >= 40rem) {
+  .guide:has([value="lista"]:checked) .card {
+    padding-block: 0.95rem;
+  }
+
+  .guide:has([value="lista"]:checked) .copy p {
+    margin-top: 0.2rem;
+  }
+
+  .steps li:last-child .card,
+  .guide:has([value="lista"]:checked) .card {
+    grid-template-areas: "number icon copy action";
+    grid-template-columns: auto auto 1fr auto;
+    grid-template-rows: auto;
+    gap: 1.2rem;
+  }
+
+  .steps li:last-child .number::before,
+  .guide:has([value="lista"]:checked) .number::before {
+    display: none;
+  }
+}
+
+@container (width < 40rem) {
+  .intro {
+    padding: 1.7rem 1.2rem 0;
+    text-align: center;
+  }
+
+  .kicker {
+    justify-content: center;
+  }
+  .intro h1 {
+    font-size: clamp(1.85rem, 9.6cqi, 2.75rem);
+  }
+  .lead {
+    margin: auto;
+    max-width: 20rem;
+    text-wrap: balance;
+  }
+
+  .landscape {
+    position: static;
+    transform: none;
+    width: min(100%, 23rem);
+    margin: 0 auto;
+  }
+
+  .hero {
+    background: radial-gradient(ellipse at 50% 80%, #277965, transparent 60%), #0a3b3a;
+  }
+
+  .steps {
+    grid-template-columns: 1fr;
+  }
+
+  .guide:has([value="lista"]:checked) .card {
+    grid-template-areas: "icon copy number" "icon action action";
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 0.4rem 0.75rem;
+    padding: 1rem;
+  }
+
+  .guide:has([value="lista"]:checked) .copy h3 {
+    font-size: 1.18rem;
+  }
+  .guide:has([value="lista"]:checked) .copy p,
+  .guide:has([value="lista"]:checked) .number::before {
+    display: none;
+  }
+  .guide:has([value="lista"]:checked) .action {
+    padding: 0;
+    color: var(--link);
+    background: none;
+  }
+}
+
+.card:is(:focus-visible, :hover) {
+  border-color: color-mix(in srgb, var(--icon-color) 56%, transparent);
+  box-shadow: 0 0.7rem 1.8rem rgb(7 63 58 / 10%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .steps li {
+    animation: arrive 0.48s var(--ease) backwards;
+  }
+  .guide:has([value="lista"]:checked) .steps li {
+    animation-name: slide;
+    animation-duration: 0.32s;
+  }
+  .steps li:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .steps li:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .steps li:nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .steps li:nth-child(5) {
+    animation-delay: 200ms;
+  }
+  .steps li:nth-child(6) {
+    animation-delay: 250ms;
+  }
+  .steps li:nth-child(7) {
+    animation-delay: 300ms;
+  }
+
+  .light {
+    animation: sunrise 1s var(--ease);
+  }
+  .birds {
+    animation: glide 1.1s var(--ease);
+  }
+  .book {
+    animation: arrive 0.8s var(--ease);
+  }
+  .stars {
+    animation: shine 1s ease-out;
+  }
+
+  .card,
+  .icon,
+  .action svg,
+  .picker label {
+    transition:
+      transform 0.28s var(--ease),
+      box-shadow 0.28s ease,
+      border-color 0.28s ease,
+      background-color 0.25s,
+      color 0.25s;
+  }
+
+  .card:is(:focus-visible, :hover) {
+    transform: translateY(-3px);
+  }
+  .card:is(:focus-visible, :hover) .icon {
+    transform: rotate(-6deg) scale(1.07);
+  }
+  .card:is(:focus-visible, :hover) .action svg {
+    transform: translateX(0.26rem);
+  }
+  .card:active {
+    transform: scale(0.99);
+  }
+
+  @media (hover: hover) {
+    .light,
+    .birds,
+    .book,
+    .stars {
+      transition: transform 0.85s var(--ease);
+    }
+    .hero:hover .light {
+      transform: translateY(-8px);
+    }
+    .hero:hover .book {
+      transform: translateY(-4px);
+    }
+    .hero:hover .birds {
+      transform: translate(20px, -13px);
+    }
+    .hero:hover .stars {
+      transform: translateX(-7px);
+    }
+  }
+}
+
+@keyframes arrive {
+  from {
+    transform: translateY(0.8rem);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(-0.65rem);
+  }
+}
+@keyframes sunrise {
+  from {
+    transform: translateY(50px);
+  }
+}
+@keyframes glide {
+  from {
+    opacity: 0;
+    transform: translate(-50px, 20px);
+  }
+}
+@keyframes shine {
+  from {
+    opacity: 0;
+  }
+}
