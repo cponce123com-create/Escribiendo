@@ -172,3 +172,46 @@ it("la edición anterior sigue disponible por acceso explícito sin perder texto
   expect(html).toContain("Contenido anterior conservado");
   expect(html).toContain("Abrir plantillas y vista previa");
 });
+
+it("las partes se despliegan sin contador y los capítulos mantienen su numeración continua", () => {
+  const parts = ["I", "II"].map((id, sortOrder) => ({
+    id,
+    type: "PART",
+    title: "PARTE " + id,
+    parentId: null,
+    sortOrder,
+    wordCount: 0,
+    version: 1,
+    children: [
+      {
+        id: "chapter-" + id,
+        type: "CHAPTER",
+        title: "Título " + id,
+        parentId: id,
+        sortOrder: 0,
+        wordCount: 10,
+        version: 1,
+        children: [],
+      },
+    ],
+  }));
+  const sidebar = renderToStaticMarkup(
+    createElement(ManuscriptSidebar, {
+      bookId: "book",
+      nodes: parts,
+      activeSectionId: "chapter-I",
+      canMove: true,
+      canDelete: false,
+      canCreate: false,
+      collapsed: false,
+      onToggle: () => {},
+    }),
+  );
+  const toggles = [
+    ...sidebar.matchAll(/aria-label="Capítulos de PARTE I{1,2}"[^>]*>([^<]*)<\/button>/gu),
+  ];
+  expect(toggles.map((match) => match[1])).toEqual(["▾", "▾"]);
+  expect(
+    [...sidebar.matchAll(/class="studio-chapter-number"[^>]*>(\d+)</gu)].map((match) => match[1]),
+  ).toEqual(["1", "2"]);
+});
