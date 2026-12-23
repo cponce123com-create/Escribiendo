@@ -53,10 +53,10 @@
 
   .brand-name {
     display: block;
-    font-family: var(--font-display);
+    font-family: var(--font-ui);
     font-size: 1.12rem;
-    font-weight: 600;
-    letter-spacing: 0.13em;
+    font-weight: 750;
+    letter-spacing: -0.035em;
     line-height: 1;
     white-space: nowrap;
   }
