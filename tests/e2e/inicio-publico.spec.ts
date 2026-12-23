@@ -16,6 +16,12 @@ test("la portada muestra capturas ampliables y separa el acceso del registro", a
     "href",
     "/registro",
   );
+  for (const action of [
+    page.getByRole("link", { name: "Registrarse", exact: true }),
+    page.getByRole("link", { name: "Crear mi estudio" }).first(),
+  ]) {
+    await expect(action).toHaveCSS("background-color", "rgb(7, 107, 99)");
+  }
   expect(resume((await auditar(page)).graves, "/")).toEqual([]);
   await page.setViewportSize({ width: 360, height: 780 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

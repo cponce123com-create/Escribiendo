@@ -14,6 +14,11 @@ it("incluye la E completa sin solicitar imágenes en acceso, panel y estudio", (
     const logo = renderToStaticMarkup(element).split("</a>")[0]!;
     expect(logo).toContain("<svg");
     expect(logo.match(/<path /g)).toHaveLength(3);
+    expect(logo.match(/fill="#[a-f0-9]+"/gi)).toEqual([
+      'fill="#309689"',
+      'fill="#076B63"',
+      'fill="#162936"',
+    ]);
     expect(logo).not.toContain("<img");
   }
 });

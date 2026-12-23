@@ -38,17 +38,12 @@
     height: 2.5rem;
     flex: 0 0 auto;
     place-items: center;
-    border: 1px solid var(--line-strong);
-    border-radius: 0.25rem;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--surface) 60%, transparent);
+    border-radius: 0.45rem;
   }
 
   .brand-mark svg {
-    width: 2.2rem;
-    height: 2.2rem;
-    border-radius: 0.2rem;
-    object-fit: contain;
+    width: 100%;
+    height: 100%;
   }
 
   .brand-name {
@@ -76,10 +71,9 @@
     color: #f6ecdc;
   }
 
-  .brand-inverse .brand-mark {
-    border-color: rgba(246, 236, 220, 0.25);
-    background: rgba(246, 236, 220, 0.04);
-    color: #e0b98b;
+  .brand-inverse .brand-mark,
+  [data-theme="dark"] .brand-mark {
+    background: #fafcfb;
   }
 
   .brand-inverse .brand-sub {

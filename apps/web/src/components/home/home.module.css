@@ -1,10 +1,8 @@
 .page {
-  --blue: #073fda;
-  --teal: #056a63;
-  --ink: #122e3c;
+  --ink: #162936;
   --ink-muted: #4a6168;
   --line: #d8e4e2;
-  --focus: var(--blue);
+  --focus: var(--petroleum);
   background: #fafcfb;
   color: var(--ink);
   color-scheme: light;
@@ -44,9 +42,7 @@
   gap: 1rem;
 }
 .logo :global(.brand-mark) {
-  background: white;
-  border: none;
-  box-shadow: none;
+  background: transparent;
 }
 .logo :global(.brand-mark) svg {
   width: 100%;
@@ -54,7 +50,7 @@
 }
 .logo :global(.brand-name) {
   font-size: 1.36rem;
-  color: #001c62;
+  color: var(--ink);
   letter-spacing: -0.045em;
 }
 .logo :global(.brand-sub) {
@@ -74,13 +70,13 @@
 .menu a:hover,
 .actions a:first-child:hover,
 .footer > a:last-child:hover {
-  color: var(--blue);
+  color: var(--petroleum);
   text-decoration: underline;
   text-underline-offset: 0.3em;
 }
 .action {
   display: inline-flex;
-  background: var(--blue);
+  background: var(--petroleum);
   color: white;
   justify-content: center;
   gap: 1rem;
@@ -92,7 +88,7 @@
   transition: background 0.18s;
 }
 .action:hover {
-  background: #002da6;
+  background: var(--petroleum-strong);
 }
 .actions .action {
   font-size: inherit;
@@ -138,11 +134,8 @@
   max-width: 70%;
 }
 .intro .action {
-  background: #114cf6;
-  box-shadow: 0 3px 15px #00153b38;
-}
-.intro .action:hover {
-  background: #073fda;
+  border: 1px solid #8bd9c988;
+  box-shadow: 0 3px 15px #00231f38;
 }
 .tour {
   width: min(84%, 1070px);
@@ -205,14 +198,14 @@
   bottom: 1rem;
   right: 1rem;
   color: white;
-  background: #102e3e;
+  background: var(--petroleum);
   font-size: 0.82rem;
   gap: 0.48rem;
   padding: 0.5rem 0.85rem;
   border-radius: 2rem;
 }
 .shot:hover span {
-  background: var(--blue);
+  background: var(--petroleum-strong);
 }
 .tour figcaption {
   margin: 1.6rem auto 0;
@@ -244,7 +237,7 @@
   gap: 0.55rem;
   cursor: pointer;
   font-weight: 600;
-  color: var(--teal);
+  color: var(--petroleum);
 }
 .dialog button span {
   font-size: 1.55rem;
@@ -273,7 +266,7 @@ body:has(.dialog[open]) {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   font-size: 0.77rem;
-  color: var(--teal);
+  color: var(--petroleum);
   margin-bottom: 1.1rem;
 }
 .page h2 {
@@ -294,7 +287,7 @@ body:has(.dialog[open]) {
 }
 .columns svg,
 .faq svg {
-  color: var(--teal);
+  color: var(--petroleum);
   flex-shrink: 0;
 }
 .columns h3 {

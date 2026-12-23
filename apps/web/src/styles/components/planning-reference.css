@@ -102,7 +102,7 @@
     margin: 0.25rem 0 0;
   }
   .reference-planner .plan-view-switch {
-    background: color-mix(in srgb, #c7daf4 22%, var(--surface));
+    background: color-mix(in srgb, var(--petroleum) 7%, var(--surface));
     border-radius: 0.75rem;
     gap: 0.15rem;
   }
@@ -117,8 +117,8 @@
   }
   .reference-planner .plan-view-switch button[aria-pressed="true"] {
     color: #fff;
-    background: #253d67;
-    box-shadow: 0 2px 6px rgb(22 43 78 / 0.12);
+    background: var(--petroleum);
+    box-shadow: 0 2px 6px rgb(7 107 99 / 0.12);
   }
   .reference-planner .plan-progress-summary {
     border: 1px solid var(--line);

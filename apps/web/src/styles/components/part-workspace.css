@@ -400,7 +400,7 @@
   --tone: #ce5278;
 }
 .studio-manuscript-nav [data-kind="TABLE_OF_CONTENTS"] {
-  --tone: #2485a6;
+  --tone: var(--petroleum-strong);
 }
 .studio-manuscript-nav [data-kind="PART"] {
   --tone: #c45632;
@@ -409,7 +409,7 @@
   margin-block: 4px;
 }
 .studio-manuscript-nav :is([data-kind="CHAPTER"], [data-kind="SUBCHAPTER"]) {
-  --tone: #3579c4;
+  --tone: var(--petroleum);
 }
 .studio-manuscript-nav .studio-matter-link[data-kind] {
   display: flex;
