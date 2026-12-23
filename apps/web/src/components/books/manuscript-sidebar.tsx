@@ -375,7 +375,7 @@ export function ManuscriptSidebar({
                       })()
                     }
                   >
-                    {hidden ? "▸" : "▾"} {node.children.filter((c) => c.type === "CHAPTER").length}
+                    {hidden ? "▸" : "▾"}
                   </button>
                 )}
                 <Link
