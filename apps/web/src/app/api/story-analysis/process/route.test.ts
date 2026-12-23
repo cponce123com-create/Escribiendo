@@ -148,5 +148,6 @@ it("procesa con las fuentes del libro aunque PostgreSQL reordene los atributos",
     "t",
     1,
     expect.any(Date),
+    true,
   );
 });

@@ -19,13 +19,18 @@ export const EXCLUDED = new Set([
 
 /** Mismo ámbito para la revisión manual y el guardado: las sugerencias pertenecen al libro. */
 export async function scanBookCharacters(workspaceId: string, bookId: string, bookTitle: string) {
-  const [metadata, existing] = await Promise.all([
+  const [metadata, existing, removed] = await Promise.all([
     prisma.bookSection.findMany({
       where: { bookId, deletedAt: null, isHidden: false, book: { workspaceId, deletedAt: null } },
       select: { id: true, title: true, type: true, parentId: true, sortOrder: true },
     }),
     prisma.storyCharacter.findMany({
       where: { workspaceId, bookId, deletedAt: null },
+      select: { name: true, aliases: true },
+    }),
+    // Lo eliminado por el autor no se vuelve a proponer: puede recuperarlo él.
+    prisma.storyCharacter.findMany({
+      where: { workspaceId, bookId, deletedAt: { not: null } },
       select: { name: true, aliases: true },
     }),
   ]);
@@ -78,7 +83,10 @@ export async function scanBookCharacters(workspaceId: string, bookId: string, bo
   const candidates = filterCharacterCandidates(report.candidates, {
     sectionText: narrative.map((section) => section.text).join("\n"),
     bookTitle,
-    existingCharacterNames: existing.flatMap(({ name, aliases }) => [name, ...(aliases ?? [])]),
+    existingCharacterNames: [...existing, ...removed].flatMap(({ name, aliases }) => [
+      name,
+      ...(aliases ?? []),
+    ]),
   });
   return { sources, candidates, limited };
 }

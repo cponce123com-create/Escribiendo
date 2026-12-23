@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app/app-shell";
+import { RememberBook } from "@/components/app/remember-book";
 import { Sidebar } from "@/components/app/sidebar";
 import { StudioModeProvider } from "@/components/app/studio-mode";
 import { AppTopbar } from "@/components/app/topbar";
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <StudioModeProvider {...mode}>
+      <RememberBook />
       <AppShell sidebar={<Sidebar session={session} />}>
         <div className="flex min-h-svh min-w-0 flex-col">
           <AppTopbar session={session} />

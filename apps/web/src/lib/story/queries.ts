@@ -113,6 +113,18 @@ export async function getStoryBookOption(
   });
 }
 
+/**
+ * Fichas de un libro, o de todos los que siguen vivos.
+ *
+ * Borrar un libro lo manda a la papelera sin tocar sus fichas: si solo se mira
+ * la fecha de borrado de la ficha, sus personajes seguirían apareciendo.
+ */
+function bookScope(bookId: string | undefined) {
+  return bookId
+    ? { bookId, book: { deletedAt: null } }
+    : { AND: [{ OR: [{ bookId: null }, { book: { deletedAt: null } }] }] };
+}
+
 export async function listPlanItems(
   session: SessionContext,
   filters: StoryFilters,
@@ -121,7 +133,7 @@ export async function listPlanItems(
   const where: Prisma.StoryPlanItemWhereInput = {
     workspaceId: session.workspace.id,
     deletedAt: null,
-    ...(filters.bookId ? { bookId: filters.bookId } : {}),
+    ...bookScope(filters.bookId),
   };
 
   if (search) {
@@ -172,7 +184,7 @@ export async function listCharacters(
   const where: Prisma.StoryCharacterWhereInput = {
     workspaceId: session.workspace.id,
     deletedAt: null,
-    ...(filters.bookId ? { bookId: filters.bookId } : {}),
+    ...bookScope(filters.bookId),
     ...(filters.role ? { role: filters.role } : {}),
   };
 
@@ -182,6 +194,7 @@ export async function listCharacters(
       { summary: { contains: search, mode: "insensitive" } },
       { description: { contains: search, mode: "insensitive" } },
       { occupation: { contains: search, mode: "insensitive" } },
+      { aliases: { has: search } },
     ];
   }
 
@@ -226,7 +239,7 @@ export async function listWorlds(
   const where: Prisma.StoryWorldWhereInput = {
     workspaceId: session.workspace.id,
     deletedAt: null,
-    ...(filters.bookId ? { bookId: filters.bookId } : {}),
+    ...bookScope(filters.bookId),
     ...(filters.kind ? { kind: filters.kind } : {}),
   };
 
@@ -264,4 +277,47 @@ export async function listWorlds(
     bookTitle: book?.title ?? null,
     createdByName: createdBy?.name ?? "Sistema",
   }));
+}
+
+/** Fichas que no pertenecen a ningún libro: solo se ven al pedir todo el estudio. */
+export async function countGeneralCharacters(session: SessionContext): Promise<number> {
+  return prisma.storyCharacter.count({
+    where: { workspaceId: session.workspace.id, bookId: null, deletedAt: null },
+  });
+}
+
+export interface RemovedCharacter {
+  id: string;
+  name: string;
+  kind: "deleted" | "discarded";
+}
+
+/** Lo que el autor quitó de este libro, por si se arrepiente. */
+export async function listRemovedCharacters(
+  session: SessionContext,
+  bookId: string,
+): Promise<RemovedCharacter[]> {
+  const scope = { workspaceId: session.workspace.id, bookId };
+  const [deleted, discarded] = await Promise.all([
+    prisma.storyCharacter.findMany({
+      where: { ...scope, deletedAt: { not: null } },
+      orderBy: { deletedAt: "desc" },
+      take: 50,
+      select: { id: true, name: true },
+    }),
+    prisma.storyCharacterSuggestion.findMany({
+      where: { ...scope, status: "DISCARDED" },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+      select: { id: true, suggestedName: true },
+    }),
+  ]);
+  return [
+    ...deleted.map((item) => ({ ...item, kind: "deleted" as const })),
+    ...discarded.map((item) => ({
+      id: item.id,
+      name: item.suggestedName,
+      kind: "discarded" as const,
+    })),
+  ];
 }

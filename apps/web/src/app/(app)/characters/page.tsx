@@ -2,14 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CharacterDirectory } from "@/components/story/character-directory";
 import { BibleExportButton } from "@/components/story/bible-export-button";
+import { CharacterFilters } from "@/components/story/character-filters";
+import { RemovedCharacters } from "@/components/story/removed-characters";
+import { RememberBook } from "@/components/app/remember-book";
+import { plural } from "@/lib/ui/format";
 import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
+import { CHARACTER_ROLE_VALUES, type CharacterRoleValue } from "@/lib/story/labels";
+import { resolveCurrentBook } from "@/lib/story/current-book";
+import { ALL_BOOKS } from "@/lib/story/current-book-key";
 import {
-  CHARACTER_ROLE_OPTIONS,
-  CHARACTER_ROLE_VALUES,
-  type CharacterRoleValue,
-} from "@/lib/story/labels";
-import { getStoryBookOption, listCharacters, listStoryBooks } from "@/lib/story/queries";
+  countGeneralCharacters,
+  listCharacters,
+  listRemovedCharacters,
+  listStoryBooks,
+} from "@/lib/story/queries";
 import { guardStorySchema } from "@/lib/story/schema-guard";
 
 export const metadata: Metadata = {
@@ -28,8 +35,9 @@ export default async function CharactersPage({ searchParams }: CharactersPagePro
   const session = await requireSession();
   const params = await searchParams;
 
-  const [books, selectedBook] = await guardStorySchema(() =>
-    Promise.all([listStoryBooks(session), getStoryBookOption(session, params.book)]),
+  const books = await guardStorySchema(() => listStoryBooks(session));
+  const selectedBook = await guardStorySchema(() =>
+    resolveCurrentBook(session, params.book, books),
   );
   const role = isCharacterRole(params.role) ? params.role : undefined;
   const search = params.q?.trim() ?? "";
@@ -41,10 +49,17 @@ export default async function CharactersPage({ searchParams }: CharactersPagePro
     }),
   );
   const canManage = canPerform(session.workspace.role, "story:manage");
-  const isFiltered = Boolean(selectedBook || role || search);
+  const isFiltered = Boolean(role || search);
+  const [general, removed] = await guardStorySchema(() =>
+    Promise.all([
+      selectedBook ? countGeneralCharacters(session) : 0,
+      selectedBook && canManage ? listRemovedCharacters(session, selectedBook.id) : [],
+    ]),
+  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
+      {selectedBook ? <RememberBook bookId={selectedBook.id} /> : null}
       <header className="space-y-3">
         {selectedBook && (
           <p className="eyebrow">
@@ -57,75 +72,19 @@ export default async function CharactersPage({ searchParams }: CharactersPagePro
           Personajes
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Fichas compartidas con tu equipo, fuera del manuscrito.
+          {selectedBook
+            ? "El reparto de este libro. Las fichas quedan fuera del manuscrito."
+            : "Las fichas de todos tus libros. Elige uno para ver solo su reparto y analizarlo."}
         </p>
       </header>
 
       <section className="panel filter-panel p-5" aria-label="Filtros de personajes">
-        <form method="get" className="studio-filters">
-          <div>
-            <label className="field-label" htmlFor="character-book">
-              Libro
-            </label>
-            <select
-              id="character-book"
-              name="book"
-              className="field-input"
-              defaultValue={selectedBook?.id ?? ""}
-            >
-              <option value="">Todo el estudio</option>
-              {books.map((book) => (
-                <option key={book.id} value={book.id}>
-                  {book.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="field-label" htmlFor="character-role">
-              Papel
-            </label>
-            <select
-              id="character-role"
-              name="role"
-              className="field-input"
-              defaultValue={role ?? ""}
-            >
-              <option value="">Todos los papeles</option>
-              {CHARACTER_ROLE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="field-label" htmlFor="character-q">
-              Buscar
-            </label>
-            <input
-              id="character-q"
-              name="q"
-              type="search"
-              className="field-input"
-              placeholder="Nombre, oficio o descripción"
-              defaultValue={search}
-            />
-          </div>
-
-          <div className="studio-filter-actions">
-            <button type="submit" className="btn btn-secondary">
-              Filtrar
-            </button>
-            {isFiltered ? (
-              <Link className="btn btn-ghost" href="/characters">
-                Limpiar
-              </Link>
-            ) : null}
-          </div>
-        </form>
+        <CharacterFilters
+          books={books}
+          bookId={selectedBook?.id ?? ALL_BOOKS}
+          role={role ?? ""}
+          search={search}
+        />
       </section>
 
       {canManage && selectedBook ? <BibleExportButton bookId={selectedBook.id} /> : null}
@@ -137,6 +96,16 @@ export default async function CharactersPage({ searchParams }: CharactersPagePro
         defaultBookId={selectedBook?.id ?? ""}
         isFiltered={isFiltered}
       />
+
+      {general > 0 ? (
+        <p className="text-sm text-ink-muted">
+          Tienes {plural(general, "ficha", "fichas")} sin libro asignado.{" "}
+          <Link className="underline" href={`/characters?book=${ALL_BOOKS}`}>
+            Ver todo el estudio
+          </Link>
+        </p>
+      ) : null}
+      {selectedBook && canManage ? <RemovedCharacters items={removed} /> : null}
     </div>
   );
 }

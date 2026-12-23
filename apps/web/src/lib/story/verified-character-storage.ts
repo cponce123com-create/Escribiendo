@@ -19,6 +19,7 @@ export async function persistVerifiedCharacters(
   taskId?: string,
   taskAttempt?: number,
   claimedAt?: Date,
+  complete = false,
 ) {
   const current = candidates.slice(0, 100);
   const previous = await prisma.storyCharacterSuggestion.findMany({
@@ -133,6 +134,13 @@ export async function persistVerifiedCharacters(
         });
         saved++;
       }
+      // Lo pendiente que ya no se sostiene al releer el libro completo se retira solo:
+      // nadie lo revisó y dejarlo llenaba la lista de falsas alarmas. Las decisiones
+      // del autor (aceptadas, descartadas, unidas) no se tocan.
+      if (complete)
+        await tx.storyCharacterSuggestion.deleteMany({
+          where: { bookId, workspaceId: session.workspace.id, status: "PENDING", stale: true },
+        });
       return saved;
     },
     { timeout: 30_000 },

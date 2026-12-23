@@ -33,13 +33,13 @@ test("personajes: nombre y apellido verificados entre capítulos sin falsos posi
   await page.goto(`/characters?book=${bookId}`);
   const panel = page.getByRole("region", { name: "Sugerencias de personajes" });
   await panel.getByRole("button", { name: "Volver a analizar el libro", exact: true }).click();
-  await expect(panel.getByText(/Verificación de ida y vuelta completada/)).toBeVisible();
+  await expect(panel.getByText(/Libro releído/)).toBeVisible();
   const card = panel
     .locator("article")
     .filter({ has: page.getByRole("heading", { name: "Andrés Salazar", exact: true }) });
   await expect(card).toBeVisible();
   await expect(card).toContainText("Nombre: Andrés · Apellido probable: Salazar");
-  await expect(card).toContainText("3 apariciones de ida · 3 comprobadas de vuelta");
+  await expect(card).toContainText("3 menciones");
   await expect(
     panel.getByRole("heading", { name: /^(Noche|Justicia|Banco Central|Salazar)$/ }),
   ).toHaveCount(0);
@@ -58,6 +58,6 @@ test("personajes: nombre y apellido verificados entre capítulos sin falsos posi
     page.getByRole("heading", { name: "Andrés Salazar", exact: true, level: 2 }),
   ).toHaveCount(1);
   await panel.getByRole("button", { name: "Volver a analizar el libro", exact: true }).click();
-  await expect(panel.getByText(/Verificación de ida y vuelta completada/)).toBeVisible();
+  await expect(panel.getByText(/Libro releído/)).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Andrés Salazar", exact: true })).toHaveCount(0);
 });

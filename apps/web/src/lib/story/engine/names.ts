@@ -77,7 +77,7 @@ const NAME_STOPWORDS = setOf(`
   tenía tenia tenian tenían hizo hizo hacia había habia dijo dice preguntó pregunto
   capítulo capitulo libro novela cuento prólogo prologo epílogo epilogo parte tomo
   página pagina editorial autor autora obra texto nota nota final fin continuación continuacion
-  lunes martes miércoles miercoles jueves viernes sábado sabado domingo
+  lunes martes miércoles miercoles jueves viernes sábado sabado
   enero febrero marzo abril mayo junio julio agosto septiembre setiembre octubre noviembre diciembre
   dios cristo virgen navidad
   señor senor señora senora señorita senorita
@@ -95,7 +95,7 @@ const AMBIGUOUS_PLACE_NAMES = setOf(`
   asuncion asunción concepcion concepción trinidad belen belén
 `);
 
-const KNOWN_PLACES = setOf(`
+export const KNOWN_PLACES = setOf(`
   peru perú lima callao arequipa trujillo cusco cuzco piura chiclayo ica huancayo
   ayacucho puno puno tacna juliaca chincha pisco huanuco huánuco tarapoto iquitos
   amazonas andes amazonia pacifico pacífico atlantico atlántico titicaca

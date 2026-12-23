@@ -27,7 +27,16 @@ export async function analyzeBookCharacters(bookId: string) {
       book.title,
     );
     const saved = sources.length
-      ? await persistVerifiedCharacters(start.session, bookId, sources, candidates)
+      ? await persistVerifiedCharacters(
+          start.session,
+          bookId,
+          sources,
+          candidates,
+          undefined,
+          undefined,
+          undefined,
+          !limited && candidates.length <= 100,
+        )
       : 0;
     await writeAuditLog(
       {
@@ -45,7 +54,7 @@ export async function analyzeBookCharacters(bookId: string) {
       ok: true as const,
       candidates,
       sections: sources.length,
-      notice: `Verificación de ida y vuelta completada en ${sources.length} secciones. ${saved} sugerencias actuales.${limited || candidates.length > 100 ? " Se aplicaron límites de seguridad; el resultado es parcial." : ""} Los apellidos probables y las variantes ambiguas requieren confirmación.`,
+      notice: `Libro releído: ${sources.length} ${sources.length === 1 ? "sección" : "secciones"} y ${saved} ${saved === 1 ? "personaje nuevo" : "personajes nuevos"} por revisar.${limited || candidates.length > 100 ? " El libro es muy extenso y el resultado puede ser parcial." : ""}`,
     };
   } catch (error) {
     return {

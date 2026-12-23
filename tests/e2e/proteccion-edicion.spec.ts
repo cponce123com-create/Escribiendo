@@ -144,8 +144,10 @@ test("el análisis al guardar mantiene el total del libro al editar y deshacer",
   const more = text + " Andrés Salazar respondió.";
   const save = async (value: string, mentions: number) => {
     const editor = page.locator(".ProseMirror");
-    await expect(editor).toBeEditable();
-    await editor.fill(value);
+    // El editor se bloquea un instante mientras comprueba si hay un borrador que recuperar.
+    await expect(async () => {
+      await editor.fill(value, { timeout: 1_000 });
+    }).toPass();
     const processed = page.waitForResponse((r) => r.url().includes("/api/story-analysis/process"));
     await page.getByRole("button", { name: "Guardar manuscrito", exact: true }).click();
     await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
@@ -169,8 +171,8 @@ test("el análisis al guardar mantiene el total del libro al editar y deshacer",
   await page.goto("/characters?book=" + bookId);
   const panel = page.getByRole("region", { name: "Sugerencias de personajes" });
   await panel.getByRole("button", { name: "Volver a analizar el libro", exact: true }).click();
-  await expect(panel.getByText(/Verificación de ida y vuelta completada/)).toBeVisible();
-  await expect(panel).toContainText("5 apariciones de ida");
+  await expect(panel.getByText(/Libro releído/)).toBeVisible();
+  await expect(panel).toContainText("5 menciones");
   await page.goto(second);
   await save(more + " Era lunes. Andrés Salazar gritó.", 6);
   await save(more, 5);
