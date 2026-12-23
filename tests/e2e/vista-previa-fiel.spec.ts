@@ -72,14 +72,28 @@ test("portada entera, imágenes colocadas y renglones parejos a cualquier zoom",
   await page.goto(`/books/${bookId}/preview`);
 
   const cover = page.getByLabel("Portada", { exact: true });
+  const imageCover = cover.locator("img");
+  const interior = page.getByRole("group", { name: "Página 2", exact: true });
+  await expect(interior).toBeAttached();
+  // La hoja tiene el tamaño del interior. La ilustración conserva sus
+  // proporciones naturales, queda centrada y cabe entera a cualquier zoom.
   await expect
-    .poll(() => cover.evaluate((sheet) => sheet.clientWidth / sheet.clientHeight))
+    .poll(() => imageCover.evaluate((img) => img.clientWidth / img.clientHeight))
     .toBeCloseTo(200 / 340, 2);
-  const [sheet, picture] = [await cover.boundingBox(), await cover.locator("img").boundingBox()];
-  expect(picture!.width).toBeLessThanOrEqual(sheet!.width + 1);
-  expect(picture!.height).toBeLessThanOrEqual(sheet!.height + 1);
-
   for (let step = 0; step < 4; step += 1) {
+    const [sheet, picture, inside] = await Promise.all([
+      cover.boundingBox(),
+      imageCover.boundingBox(),
+      interior.boundingBox(),
+    ]);
+    expect(sheet!.width).toBeCloseTo(inside!.width, 0);
+    expect(sheet!.height).toBeCloseTo(inside!.height, 0);
+    expect(picture!.width / picture!.height).toBeCloseTo(200 / 340, 2);
+    expect(picture!.width).toBeLessThanOrEqual(sheet!.width + 1);
+    expect(picture!.height).toBeCloseTo(sheet!.height, 0);
+    expect(picture!.x + picture!.width / 2).toBeCloseTo(sheet!.x + sheet!.width / 2, 0);
+    expect(picture!.y + picture!.height / 2).toBeCloseTo(sheet!.y + sheet!.height / 2, 0);
+
     const layout = await page.evaluate(() => {
       const text = document
         .querySelector('[data-block-kind="image"]')!

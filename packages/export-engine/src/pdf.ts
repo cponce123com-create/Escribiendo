@@ -37,6 +37,9 @@ export interface PdfFontProgram {
 }
 
 export interface PdfRun {
+  /** Tramos de un mismo párrafo comparten una etiqueta de lectura. */
+  blockId?: string;
+  role?: "H1" | "H2" | "H3" | "H4" | "P" | "BlockQuote" | "Note" | "Caption" | "Artifact" | "Link";
   text: string;
   font: PdfFont;
   /** Familia tipográfica; por defecto, serif. */
@@ -121,6 +124,15 @@ export interface PdfPage {
   /** Tamaño de la hoja acabada, en milímetros. */
   widthMm: number;
   heightMm: number;
+  links?: {
+    pageIndex: number;
+    xMm: number;
+    topMm: number;
+    widthMm: number;
+    heightMm: number;
+    label: string;
+    blockId: string;
+  }[];
   runs: PdfRun[];
   images?: PdfImage[];
   rules?: PdfRule[];
@@ -138,12 +150,14 @@ export interface PdfPage {
 
 /** Entrada del marcador de navegación del PDF. */
 export interface PdfOutlineItem {
+  level?: 1 | 2;
   title: string;
   /** Índice de página, empezando en cero. */
   pageIndex: number;
 }
 
 export interface PdfDocument {
+  tagged?: boolean;
   title: string;
   author: string;
   subject?: string;
@@ -546,29 +560,46 @@ export function* buildPdfSteps(document: PdfDocument): Generator<void, PdfResult
 
   if (outlineItems.length > 0) {
     outlineNumber = alloc();
+    const root = outlineNumber;
+    const groups = new Map<number, number[]>([[root, []]]);
     const itemNumbers = outlineItems.map(() => alloc());
-    const first = itemNumbers[0] ?? 0;
-    const last = itemNumbers[itemNumbers.length - 1] ?? 0;
-
-    itemNumbers.forEach((number, index) => {
-      const outline = outlineItems[index];
-      const pageNumber = pageNumbers[outline?.pageIndex ?? 0] ?? 0;
-      const previous = index > 0 ? ` /Prev ${itemNumbers[index - 1]} 0 R` : "";
-      const next = index < itemNumbers.length - 1 ? ` /Next ${itemNumbers[index + 1]} 0 R` : "";
-
-      objects[number] = latin1ToBytes(
-        `<< /Title ${pdfTextString(outline?.title ?? "")} /Parent ${outlineNumber} 0 R ` +
-          `/Dest [${pageNumber} 0 R /Fit]${previous}${next} >>`,
-      );
+    let part = root;
+    outlineItems.forEach((item, i) => {
+      const parent = item.level === 2 ? part : root;
+      const siblings = groups.get(parent) ?? [];
+      siblings.push(i);
+      groups.set(parent, siblings);
+      if (item.level !== 2) part = itemNumbers[i]!;
     });
-
-    objects[outlineNumber] = latin1ToBytes(
-      `<< /Type /Outlines /First ${first} 0 R /Last ${last} 0 R /Count ${itemNumbers.length} >>`,
-    );
+    const childrenOf = (parent: number) => {
+      const children = groups.get(parent);
+      if (!children?.length) return "";
+      const count = parent === root ? outlineItems.length : children.length;
+      return ` /First ${itemNumbers[children[0]!]} 0 R /Last ${itemNumbers[children.at(-1)!]} 0 R /Count ${count}`;
+    };
+    for (const [parent, siblings] of groups) {
+      siblings.forEach((i, j) => {
+        const item = outlineItems[i]!;
+        const number = itemNumbers[i]!;
+        const previous = j > 0 ? ` /Prev ${itemNumbers[siblings[j - 1]!]} 0 R` : "";
+        const next = j + 1 < siblings.length ? ` /Next ${itemNumbers[siblings[j + 1]!]} 0 R` : "";
+        objects[number] = latin1ToBytes(
+          `<< /Title ${pdfTextString(item.title)} /Parent ${parent} 0 R /Dest [${pageNumbers[item.pageIndex]} 0 R /Fit]${previous}${next}${childrenOf(number)} >>`,
+        );
+      });
+    }
+    objects[root] = latin1ToBytes(`<< /Type /Outlines${childrenOf(root)} >>`);
   }
 
+  const structure = document.tagged ? alloc() : undefined;
+  const parentTree = structure ? alloc() : undefined;
+  const readingOrder: string[] = [];
+  const pageParents: string[] = [];
+  const linkParents: string[] = [];
   objects[catalogNumber] = latin1ToBytes(
     `<< /Type /Catalog /Pages ${pagesNumber} 0 R ` +
+      (structure ? `/MarkInfo << /Marked true >> /StructTreeRoot ${structure} 0 R ` : "") +
+      (document.language ? `/Lang ${pdfTextString(document.language)} ` : "") +
       (outlineNumber ? `/Outlines ${outlineNumber} 0 R /PageMode /UseOutlines ` : "") +
       `/ViewerPreferences << /DisplayDocTitle true >> >>`,
   );
@@ -608,6 +639,7 @@ export function* buildPdfSteps(document: PdfDocument): Generator<void, PdfResult
     const trimX = (mediaWidth - page.widthMm) / 2;
     const trimY = (mediaHeight - page.heightMm) / 2;
     const prepared = preparedByPage.get(index) ?? new Map<PdfImage, PreparedImage>();
+    const tags: PageTag[] | undefined = structure ? [] : undefined;
     const content = pageContent(
       page,
       mediaHeight,
@@ -618,6 +650,7 @@ export function* buildPdfSteps(document: PdfDocument): Generator<void, PdfResult
       prepared,
       embeddedFonts,
       document.serifStrokeEm ?? 0,
+      tags,
     );
     const xObjects =
       prepared.size > 0
@@ -626,6 +659,54 @@ export function* buildPdfSteps(document: PdfDocument): Generator<void, PdfResult
             .join(" ")} >>`
         : "";
 
+    const annotations: string[] = [];
+    for (const link of page.links ?? []) {
+      const dest = pageNumbers[link.pageIndex];
+      if (
+        !dest ||
+        ![link.xMm, link.topMm, link.widthMm, link.heightMm].every(Number.isFinite) ||
+        link.widthMm <= 0 ||
+        link.heightMm <= 0
+      )
+        continue;
+      const left = trimX + link.xMm,
+        top = mediaHeight - trimY - link.topMm;
+      const rect = [left, top - link.heightMm, left + link.widthMm, top].map(toPoints).join(" ");
+      const annotation = alloc();
+      annotations.push(`${annotation} 0 R`);
+      const tag = tags?.find((t) => t.role === "Link" && t.blockId === link.blockId);
+      let structParent = "";
+      if (tag) {
+        const key = document.pages.length + linkParents.length;
+        tag.annotation = annotation;
+        tag.parentKey = key;
+        structParent = ` /StructParent ${key}`;
+        linkParents.push("");
+      }
+      objects[annotation] = latin1ToBytes(
+        `<< /Type /Annot /Subtype /Link${structParent} /Rect [${rect}] /Border [0 0 0] /Contents ${pdfTextString(link.label)} /Dest [${dest} 0 R /Fit] >>`,
+      );
+    }
+    if (tags && structure) {
+      // Cada MCID se resuelve en su página. El orden visual intercala las
+      // imágenes con sus pies, aunque se dibujen antes que el texto.
+      const elements = tags.map((tag, mcid) => {
+        const id = alloc();
+        const alt = tag.alt ? ` /Alt ${pdfTextString(tag.alt)}` : "";
+        const child = tag.annotation
+          ? `[${mcid} << /Type /OBJR /Obj ${tag.annotation} 0 R >>]`
+          : String(mcid);
+        const ref = `${id} 0 R`;
+        objects[id] = latin1ToBytes(
+          `<< /Type /StructElem /S /${tag.role} /P ${structure} 0 R /Pg ${pageNumber} 0 R /K ${child}${alt} >>`,
+        );
+        if (tag.parentKey !== undefined)
+          linkParents[tag.parentKey - document.pages.length] = `${tag.parentKey} ${ref}`;
+        return { ref, top: tag.topMm };
+      });
+      pageParents.push(`${index} [${elements.map((e) => e.ref).join(" ")}]`);
+      for (const element of elements.sort((a, b) => a.top - b.top)) readingOrder.push(element.ref);
+    }
     objects[pageNumber] = latin1ToBytes(
       `<< /Type /Page /Parent ${pagesNumber} 0 R ` +
         `/MediaBox [${toPoints(0)} ${toPoints(0)} ${toPoints(mediaWidth)} ${toPoints(mediaHeight)}] ` +
@@ -639,6 +720,8 @@ export function* buildPdfSteps(document: PdfDocument): Generator<void, PdfResult
           ? `/BleedBox [${toPoints(trimX - bleed)} ${toPoints(trimY - bleed)} ` +
             `${toPoints(trimX + page.widthMm + bleed)} ${toPoints(trimY + page.heightMm + bleed)}] `
           : "") +
+        (structure ? `/StructParents ${index} /Tabs /S ` : "") +
+        (annotations.length ? `/Annots [${annotations.join(" ")}] ` : "") +
         `/Resources << /Font << ` +
         [...fontNumbers]
           .map(([font, number]) => `/F${FONT_KEYS.indexOf(font) + 1} ${number} 0 R`)
@@ -652,6 +735,14 @@ export function* buildPdfSteps(document: PdfDocument): Generator<void, PdfResult
     objects[contentNumber] = streamObject(latin1ToBytes(content));
   }
 
+  if (structure && parentTree) {
+    objects[parentTree] = latin1ToBytes(
+      `<< /Nums [${pageParents.concat(linkParents).join(" ")}] >>`,
+    );
+    objects[structure] = latin1ToBytes(
+      `<< /Type /StructTreeRoot /K [${readingOrder.join(" ")}] /ParentTree ${parentTree} 0 R /ParentTreeNextKey ${pageParents.length + linkParents.length} >>`,
+    );
+  }
   // Ensamblado: cabecera, objetos y tabla de referencias cruzadas. Los
   // desplazamientos se cuentan en bytes, no en caracteres, porque los flujos
   // de imagen contienen datos binarios.
@@ -745,7 +836,7 @@ function embeddedTextOperator(
   sizePt: number,
   alignMeasuredWords = false,
 ): string {
-  if (((!wordSpacing || wordSpacing <= 0) && !alignMeasuredWords) || sizePt <= 0) {
+  if ((!wordSpacing && !alignMeasuredWords) || sizePt <= 0) {
     return `<${cidsToHex(cids)}> Tj`;
   }
 
@@ -757,7 +848,7 @@ function embeddedTextOperator(
 
   // `Tw` no se aplica de forma fiable a los códigos de dos bytes de
   // Identity-H. El espacio extra se reparte con ajustes de `TJ`.
-  const extraSpace = wordSpacing && wordSpacing > 0 ? (-wordSpacing * 1000) / sizePt : 0;
+  const extraSpace = wordSpacing ? (-wordSpacing * 1000) / sizePt : 0;
   let rounding = 0;
   const chunks: string[] = [];
   let current: number[] = [];
@@ -786,6 +877,15 @@ function embeddedTextOperator(
 }
 
 /** Flujo de contenido de una página. */
+interface PageTag {
+  role: NonNullable<PdfRun["role"]> | "Figure";
+  topMm: number;
+  blockId?: string;
+  alt?: string;
+  annotation?: number;
+  parentKey?: number;
+}
+
 function pageContent(
   page: PdfPage,
   mediaHeightMm: number,
@@ -796,8 +896,22 @@ function pageContent(
   prepared: ReadonlyMap<PdfImage, PreparedImage>,
   embeddedFonts: ReadonlyMap<string, EmbeddedFont>,
   serifStrokeEm: number,
+  tags?: PageTag[],
 ): string {
   const parts: string[] = [];
+  let active: PageTag | undefined;
+  const mark = (tag: PageTag) => {
+    if (!tags) return;
+    if (active && active.role === tag.role && tag.blockId && tag.blockId === active.blockId) return;
+    if (active) parts.push("EMC");
+    active = tag;
+    if (tag.role === "Artifact") parts.push("/Artifact BMC");
+    else {
+      parts.push(`/${tag.role} << /MCID ${tags.length} >> BDC`);
+      tags.push(tag);
+    }
+  };
+  if (hasMarks || page.fills?.length || page.rules?.length) mark({ role: "Artifact", topMm: 0 });
 
   if (hasMarks) {
     parts.push(marksContent(page, trimXMm, trimYMm));
@@ -830,6 +944,7 @@ function pageContent(
   }
 
   for (const image of page.images ?? []) {
+    mark({ role: "Figure", topMm: image.topMm, alt: image.alt });
     const x = (trimXMm + image.xMm) * MM_TO_POINTS;
     const y = (mediaHeightMm - trimYMm - image.topMm - image.heightMm) * MM_TO_POINTS;
     const width = image.widthMm * MM_TO_POINTS;
@@ -889,6 +1004,7 @@ function pageContent(
     }
   }
 
+  if (page.overlayFills?.length) mark({ role: "Artifact", topMm: 0 });
   parts.push(...(page.overlayFills ?? []).map(paintFill));
 
   for (const run of page.runs) {
@@ -896,6 +1012,7 @@ function pageContent(
       continue;
     }
 
+    mark({ role: run.role ?? "P", blockId: run.blockId, topMm: run.baselineMm });
     const x = (trimXMm + run.xMm) * MM_TO_POINTS;
     const y = (mediaHeightMm - trimYMm - run.baselineMm) * MM_TO_POINTS;
     const rise = run.risePt !== undefined ? `${run.risePt.toFixed(3)} Ts ` : "";
@@ -932,8 +1049,7 @@ function pageContent(
       );
     } else {
       const fontIndex = FONT_KEYS.indexOf(run.font) + 1;
-      const spacing =
-        run.wordSpacing && run.wordSpacing > 0 ? `${run.wordSpacing.toFixed(3)} Tw ` : "0 Tw ";
+      const spacing = run.wordSpacing ? `${run.wordSpacing.toFixed(3)} Tw ` : "0 Tw ";
       const preparado = toWinAnsi(run.text);
 
       for (const perdido of preparado.caracteresPerdidos) {
@@ -974,6 +1090,7 @@ function pageContent(
     }
   }
 
+  if (active) parts.push("EMC");
   return parts.join("\n");
 }
 

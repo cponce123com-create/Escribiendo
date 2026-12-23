@@ -10,6 +10,7 @@ import { editorialOrder } from "@/lib/books/reading-order";
 const design = z.object({
   control: controlSchema.optional(),
   reading: readingSchema.optional(),
+  omitRepeatedChapters: z.boolean().optional(),
   balanced: z.boolean().optional(),
   style: z.string().max(128),
   size: z.string().max(128),
@@ -66,6 +67,7 @@ export async function layoutChapters(bookId: string) {
       type: true,
       parentId: true,
       sortOrder: true,
+      showInToc: true,
       includeInExport: true,
     },
   });
@@ -77,7 +79,7 @@ export async function layoutChapters(bookId: string) {
         row.type === "TITLE_PAGE" ||
         ((row.type === "CHAPTER" || row.type === "PART") && row.includeInExport),
     )
-    .map(({ id, title, type }) => ({ id, title, type }));
+    .map(({ id, title, type, showInToc }) => ({ id, title, type, showInToc }));
 }
 const savedSchema = z
   .array(z.object({ name: z.string().trim().min(1).max(50), choice: design }))

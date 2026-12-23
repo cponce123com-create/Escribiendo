@@ -179,6 +179,7 @@ function wordWidth(word: RichWord, options: MeasureOptions): number {
     total += measureTextMm(segment.text, {
       ...options,
       fontSizePt: segmentFontSizePt(segment, options),
+      fontFamily: segment.marks?.code ? "monospace" : options.fontFamily,
       bold: options.bold === true || segment.marks?.bold === true,
       italic: options.italic === true || segment.marks?.italic === true,
     });
@@ -288,6 +289,7 @@ function measureSegments(segments: readonly InlineRun[], options: MeasureOptions
     total += measureTextMm(segment.text, {
       ...options,
       fontSizePt: segmentFontSizePt(segment, options),
+      fontFamily: segment.marks?.code ? "monospace" : options.fontFamily,
       bold: options.bold === true || segment.marks?.bold === true,
       italic: options.italic === true || segment.marks?.italic === true,
     });
@@ -345,6 +347,7 @@ export function breakRunsIntoLines(runs: readonly InlineRun[], options: BreakOpt
       spaceWidth,
       hyphenation,
       options.control,
+      options.allowShrink,
     );
     if (plan)
       return plan.map(({ start, offset, end, cut }) => {

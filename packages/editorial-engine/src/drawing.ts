@@ -1,3 +1,4 @@
+import { MAX_SHRINK } from "./balance";
 import { measureTextMm, type MeasureText } from "./measure";
 import { isHeadingKind, type LaidOutBlock } from "./pagination";
 
@@ -105,7 +106,9 @@ export function textLinePlacement(
     xMm += Math.max(0, widthMm - naturalWidthMm);
   } else if (
     block.style.alignment === "justify" &&
-    (lineIndex < block.lines.length - 1 || block.continues)
+    (lineIndex < block.lines.length - 1 ||
+      block.continues ||
+      (block.style.balanced && naturalWidthMm > widthMm))
   ) {
     const spaces = segments.reduce(
       (count, segment) => count + (segment.text.match(/ /gu)?.length ?? 0),
@@ -120,12 +123,19 @@ export function textLinePlacement(
               block.style.fontSizePt * (/[.,;:]$/u.test(line?.text ?? "") ? 0.025 : 0.035),
             )
           : 0;
-      wordSpacingPt = (Math.max(0, widthMm + hang - naturalWidthMm) / spaces) * (72 / 25.4);
-      // Un renglón justificado llega siempre al margen. Solo se deja corto el
-      // caso extremo (una o dos palabras muy largas), donde estirar abriría un
-      // hueco mayor que el propio cuerpo de la letra.
-      if (block.style.balanced && wordSpacingPt > block.style.fontSizePt * MAX_WORD_SPACING_EM)
-        wordSpacingPt = block.style.fontSizePt * MAX_WORD_SPACING_EM;
+      const delta = ((widthMm - naturalWidthMm) * (72 / 25.4)) / spaces;
+      if (delta < 0 && block.style.balanced && block.kind === "body" && !line?.overflow) {
+        const space = measureTextMm(" ", { ...block.style, measure }) * (72 / 25.4);
+        wordSpacingPt = Math.max(delta, -space * MAX_SHRINK);
+      } else if (lineIndex < block.lines.length - 1 || block.continues) {
+        wordSpacingPt = Math.max(0, delta + (hang * (72 / 25.4)) / spaces);
+        if (block.style.balanced) {
+          // En líneas de prosa es preferible un margen algo más corto a
+          // una sucesión de blancos de casi un carácter completo.
+          const cap = spaces >= 3 ? 0.34 : MAX_WORD_SPACING_EM;
+          wordSpacingPt = Math.min(wordSpacingPt, block.style.fontSizePt * cap);
+        }
+      }
     }
   }
 

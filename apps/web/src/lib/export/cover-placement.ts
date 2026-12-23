@@ -1,8 +1,8 @@
 /**
  * Geometría de la portada dentro de la página.
  *
- * En pantalla, la portada se enseña entera: su hoja toma la proporción de la
- * imagen (`coverSheet`). Solo se recorta si la persona ha elegido un encuadre.
+ * En pantalla, la portada se enseña entera y centrada sobre la hoja del
+ * libro (`coverSheet`). Solo se recorta si la persona ha elegido un encuadre.
  * La cubierta impresa sí debe llenar su cara: usa `coverPlacement`, que escala
  * la imagen hasta cubrirla sin deformarla.
  */
@@ -70,9 +70,8 @@ export function isDefaultCrop(crop: CoverCropGeometry): boolean {
 /**
  * Hoja de portada del PDF digital y de la vista previa.
  *
- * Sin encuadre elegido, la hoja es la mayor que cabe en la página con la
- * proporción de la imagen: ni se pierden los bordes, donde suelen ir el título
- * y el nombre, ni aparecen franjas blancas.
+ * Sin encuadre elegido, ajustar la imagen a la hoja sin perder el título ni
+ * el nombre. Solo el espacio sobrante queda en blanco.
  */
 export function coverSheet(
   pageWidthMm: number,
@@ -92,5 +91,14 @@ export function coverSheet(
   const widthMm = Math.min(pageWidthMm, pageHeightMm * ratio);
   const heightMm = widthMm / ratio;
 
-  return { widthMm, heightMm, image: { xMm: 0, topMm: 0, widthMm, heightMm } };
+  return {
+    widthMm: pageWidthMm,
+    heightMm: pageHeightMm,
+    image: {
+      xMm: (pageWidthMm - widthMm) / 2,
+      topMm: (pageHeightMm - heightMm) / 2,
+      widthMm,
+      heightMm,
+    },
+  };
 }

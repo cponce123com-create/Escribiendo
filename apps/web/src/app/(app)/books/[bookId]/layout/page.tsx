@@ -1,4 +1,5 @@
 import { layoutChapters, listDesigns, readPreference } from "@/lib/layout/preferences";
+import { editionTocDepth } from "@/lib/editorial/book-matter";
 import { editionDesign } from "@/lib/layout/edition-merge";
 import { EditionTocForm } from "@/components/layout/edition-toc-form";
 import type { Metadata } from "next";
@@ -183,7 +184,10 @@ export default async function BookLayoutPage({ params, searchParams }: BookLayou
         {canManage && edition ? (
           <EditionTocForm
             bookId={book.id}
-            depth={edition.tocDepth}
+            depth={editionTocDepth(
+              edition,
+              chapters.some((chapter) => chapter.type === "PART" && chapter.showInToc),
+            )}
             front={edition.tocIncludeFrontMatter}
             back={edition.tocIncludeBackMatter}
           />

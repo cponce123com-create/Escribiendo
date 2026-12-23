@@ -170,6 +170,7 @@ export interface BreakOptions extends MeasureOptions {
   lineIndentsMm?: readonly number[];
   control?: "standard" | "editorial" | "strict";
   balanced?: boolean;
+  allowShrink?: boolean;
   hyphenation?: boolean;
 }
 
@@ -224,6 +225,7 @@ function breakParagraph(text: string, options: BreakOptions, lineOffset: number)
       spaceWidth,
       hyphenation,
       options.control,
+      options.allowShrink,
     );
     if (plan)
       return plan.map(({ start, offset, end, cut }) => {

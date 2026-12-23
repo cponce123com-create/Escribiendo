@@ -48,6 +48,7 @@ import { legalPageToBlocks, tocToBlocks } from "./matter-blocks";
 export interface BookMatter {
   /** Solo para la galería: permite ver los bloques disponibles y sus avisos. */
   previewIncompleteLegal?: boolean;
+  omitRepeatedChapters?: boolean;
   /** Secciones canónicas, en orden editorial. */
   tocSources: TocSource[];
   tocOptions: BuildTocOptions;
@@ -205,6 +206,17 @@ function tocDepthFrom(value: string | null | undefined): TocDepth {
   return (TOC_DEPTHS as readonly string[]).includes(value ?? "")
     ? (value as TocDepth)
     : "chapters-h1";
+}
+
+export function editionTocDepth(
+  edition: { tocDepth?: string | null; settings?: unknown } | null,
+  hasParts: boolean,
+) {
+  return tocDepthFrom(
+    edition?.tocDepth ??
+      settingString(edition?.settings, "tocDepth") ??
+      (hasParts ? "parts-chapters" : null),
+  );
 }
 
 function settingString(settings: unknown, key: string): string | null {
@@ -456,7 +468,7 @@ async function readBookMatter(
           sectionId: section.id,
           ...(section.type === "COPYRIGHT"
             ? {
-                alignment: index > 0 && index < 4 ? ("justify" as const) : ("left" as const),
+                alignment: block.alignment ?? ("left" as const),
                 columnWidthMm: 68,
                 hideFolio: true,
                 styleOverride: {
@@ -530,6 +542,7 @@ async function readBookMatter(
   const dedication = dedicationSettingsFrom(settingsRecord(edition?.settings).dedication);
   const dropCap = dropCapSettingsFrom(settingsRecord(edition?.settings).dropCap);
   return {
+    omitRepeatedChapters: settingsRecord(edition?.settings).omitRepeatedChapters !== false,
     tocMode:
       tocRow?.mode === "MANUAL"
         ? "MANUAL"
@@ -548,7 +561,10 @@ async function readBookMatter(
         ? (settingsRecord(edition?.settings).tocTemplateVersion as number)
         : undefined,
     tocOptions: {
-      depth: tocDepthFrom(edition?.tocDepth ?? settingString(edition?.settings, "tocDepth")),
+      depth: editionTocDepth(
+        edition,
+        sections.some((s) => s.type === "PART" && s.showInToc && s.includeInExport),
+      ),
       includeFrontMatter: edition?.tocIncludeFrontMatter ?? true,
       includeBackMatter: edition?.tocIncludeBackMatter ?? true,
       skipEmptyTitles: true,

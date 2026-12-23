@@ -43,6 +43,7 @@ export function toPdfPages(
   measure?: MeasureText,
   runningHeadTemplate?: RunningHeadTemplate | null,
   bookTitle = "",
+  pageOffset: number | null = 0,
 ): {
   pdfPages: PdfPage[];
   textWidthMm: number;
@@ -59,6 +60,16 @@ export function toPdfPages(
   let imagenesIncrustadas = 0;
   let imagenesOmitidas = 0;
 
+  // Destinos físicos, independientes de los folios romanos, ocultos o reiniciados.
+  const targets = new Map<string, number>();
+  if (pageOffset !== null)
+    pages.forEach((page, index) => {
+      for (const block of page.blocks) {
+        if (!targets.has(block.id)) targets.set(block.id, index + pageOffset);
+        if (block.sectionId && block.firstOfSection && !targets.has(block.sectionId))
+          targets.set(block.sectionId, index + pageOffset);
+      }
+    });
   const pagesWithHeads = resolvePageDecorations(pages, runningHeadTemplate, {
     bookTitle,
     pageCount: pages.length,
@@ -80,6 +91,7 @@ export function toPdfPages(
     const textWidthMm =
       pageWidthMm - leftMm - (interior ? marginOuterMm : marginInnerMm + gutterMm);
 
+    const links: NonNullable<PdfPage["links"]> = [];
     const runs: PdfRun[] = [];
     const pdfImages: PdfImage[] = [];
     const rules: PdfRule[] = [];
@@ -88,6 +100,34 @@ export function toPdfPages(
     for (const block of page.blocks) {
       const lineHeightMm = (block.style.fontSizePt * block.style.lineHeight * 25.4) / 72;
       y += block.spaceBeforeMm;
+      const role: PdfRun["role"] =
+        block.tocTargetId && targets.has(block.tocTargetId)
+          ? "Link"
+          : block.kind === "blockquote"
+            ? "BlockQuote"
+            : block.kind === "heading2"
+              ? "H2"
+              : block.kind === "heading3"
+                ? "H3"
+                : block.kind === "heading4"
+                  ? "H4"
+                  : isHeadingKind(block.kind)
+                    ? "H1"
+                    : "P";
+      const destination = block.tocTargetId ? targets.get(block.tocTargetId) : undefined;
+      if (destination !== undefined && block.lines.length)
+        links.push({
+          pageIndex: destination,
+          xMm: leftMm,
+          topMm: y,
+          widthMm: textWidthMm,
+          heightMm: block.lines.length * lineHeightMm,
+          label: block.lines
+            .map((line) => line.text)
+            .join(" ")
+            .trim(),
+          blockId: block.id,
+        });
       if (block.ornament) {
         const cx = leftMm + textWidthMm / 2,
           cy = y - 6;
@@ -104,6 +144,7 @@ export function toPdfPages(
         });
 
         runs.push({
+          role: "Artifact",
           text: marca,
           font: "regular",
           family: block.style.fontFamily,
@@ -177,6 +218,8 @@ export function toPdfPages(
                   : imageX;
 
             runs.push({
+              blockId: block.id,
+              role: "Caption",
               text: captionLine,
               font: "italic",
               family: block.style.fontFamily,
@@ -270,6 +313,8 @@ export function toPdfPages(
             monospace: 0.833,
           }[block.style.fontFamily];
           runs.push({
+            blockId: block.id,
+            role,
             text: capitalText,
             font: baseFont,
             family: block.style.fontFamily,
@@ -301,7 +346,7 @@ export function toPdfPages(
           const texto = block.style.uppercase ? segmentText.toLocaleUpperCase("es") : segmentText;
           if (texto.length === 0) continue;
           const segmentWidth = measureSegment(texto, sizePt, bold, italic, family);
-          const espaciosSegmento = wordSpacing > 0 ? (segment.text.match(/ /gu)?.length ?? 0) : 0;
+          const espaciosSegmento = wordSpacing !== 0 ? (segment.text.match(/ /gu)?.length ?? 0) : 0;
           const extraMm = (wordSpacing * espaciosSegmento * 25.4) / 72;
           const advanceMm = segmentWidth + extraMm;
           const risePt = segment.marks?.superscript
@@ -311,6 +356,8 @@ export function toPdfPages(
               : undefined;
 
           appendPdfRun(runs, {
+            blockId: block.id,
+            role,
             text: texto,
             font,
             family,
@@ -318,7 +365,10 @@ export function toPdfPages(
             xMm: x,
             baselineMm,
             widthMm: advanceMm,
-            ...(wordSpacing > 0 ? { wordSpacing } : {}),
+            ...(block.style.letterSpacingPt
+              ? { letterSpacingPt: block.style.letterSpacingPt }
+              : {}),
+            ...(wordSpacing !== 0 ? { wordSpacing } : {}),
             ...(segment.marks?.underline ? { underline: true } : {}),
             ...(segment.marks?.strike ? { strike: true } : {}),
             ...(risePt !== undefined ? { risePt } : {}),
@@ -331,6 +381,8 @@ export function toPdfPages(
           // Columna de folio: el motor ya midió su ancho y su posición, de
           // modo que el número no depende de cuántos puntos quepan.
           runs.push({
+            blockId: block.id,
+            role,
             text: line.toc.text,
             font: baseFont,
             family: block.style.fontFamily,
@@ -378,6 +430,7 @@ export function toPdfPages(
       for (const note of page.footnotes) {
         for (const line of note.lines) {
           runs.push({
+            role: "Note",
             text: line,
             font: "regular",
             family: typography.body.fontFamily,
@@ -427,6 +480,7 @@ export function toPdfPages(
             : boxLeftMm + Math.max(0, (boxWidthMm - width) / 2);
 
       runs.push({
+        role: "Artifact",
         text: box.text,
         font: "regular",
         family: typography.body.fontFamily,
@@ -445,6 +499,7 @@ export function toPdfPages(
 
       for (const line of note.lines) {
         runs.push({
+          role: "Note",
           text: line,
           font: "regular",
           family: typography.body.fontFamily,
@@ -460,6 +515,7 @@ export function toPdfPages(
       widthMm: pageWidthMm,
       heightMm: pageHeightMm,
       runs,
+      ...(links.length ? { links } : {}),
       ...(pdfImages.length > 0 ? { images: pdfImages } : {}),
       ...(rules.length > 0 ? { rules } : {}),
       bleedMm: profile.bleedMm,

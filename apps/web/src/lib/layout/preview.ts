@@ -1,7 +1,8 @@
 import "server-only";
+import { prepareBookLayout } from "./editorial-review";
 import { previewCache } from "./preview-cache";
 import { runCooperatively } from "./cooperative";
-import { previewWindow } from "./studio";
+import { previewWindow, studioOptions } from "./studio";
 import { cache } from "react";
 import { editorialOrder } from "@/lib/books/reading-order";
 import { prisma } from "@/lib/db";
@@ -222,7 +223,7 @@ export async function buildPreview(
   bookId: string,
   options: PreviewOptions = {},
 ): Promise<PreviewResult | null> {
-  const [persisted, sections, savedCover, tituloLibro] = await Promise.all([
+  const [persisted, original, savedCover, tituloLibro] = await Promise.all([
     loadPreviewEdition(session, bookId),
     loadPreviewSections(session, bookId),
     loadPreviewCover(session, bookId),
@@ -238,9 +239,17 @@ export async function buildPreview(
 
   const [fuentes, baseMatter] = await Promise.all([
     loadPdfFonts(edition?.template?.config.serifFace === "garamond"),
-    options.matterOverride ?? loadBookMatter(session, bookId, sections),
+    options.matterOverride ?? loadBookMatter(session, bookId, original),
   ]);
-  const matter = baseMatter ? await attachMatterLogo(baseMatter) : baseMatter;
+  const {
+    sections,
+    matter,
+    diagnostics: review,
+  } = prepareBookLayout(
+    original,
+    baseMatter ? await attachMatterLogo(baseMatter) : null,
+    options.trial ? studioOptions(options.trial.settings).omitRepeatedChapters : undefined,
+  );
 
   // La inicial es una decisión persistida de la edición. La opción explícita
   // solo permite previsualizar un estado sin guardarlo (pruebas y galerías).
@@ -268,7 +277,8 @@ export async function buildPreview(
   const geometry = {
     ...pageGeometryFromProfile(profile),
     physicalPageOffset: cover ? 1 : 0,
-    firstPageNumber: cover && sections[0]?.type === "TITLE_PAGE" ? 2 : 1,
+    firstPageNumber:
+      cover && ["TITLE_PAGE", "HALF_TITLE"].includes(sections[0]?.type ?? "") ? 2 : 1,
     pageNumbering: { style: effectiveTemplate?.config.pageNumbering ?? "arabic" },
   };
   const crossReferences = {
@@ -389,6 +399,13 @@ export async function buildPreview(
     pages,
     pageCount,
     diagnostics: [
+      ...review.map((d) => {
+        const affected = result.pages.filter((p) =>
+          p.blocks.some((b) => b.sectionId === d.sectionId),
+        );
+        const page = d.severity === "warning" ? affected[0] : affected.at(-1);
+        return page ? { ...d, page: page.index + coverShift } : d;
+      }),
       ...result.diagnostics.map((d) =>
         d.page && coverShift ? { ...d, page: d.page + coverShift } : d,
       ),

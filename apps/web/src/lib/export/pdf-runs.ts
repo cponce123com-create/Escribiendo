@@ -11,6 +11,8 @@ export function appendPdfRun(runs: PdfRun[], run: PdfRun): void {
     !run.underline &&
     !previous.strike &&
     !run.strike &&
+    previous.blockId === run.blockId &&
+    previous.role === run.role &&
     previous.font === run.font &&
     (previous.family ?? "serif") === (run.family ?? "serif") &&
     previous.sizePt === run.sizePt &&

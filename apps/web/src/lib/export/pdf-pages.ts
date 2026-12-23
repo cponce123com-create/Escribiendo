@@ -16,6 +16,7 @@ export function outlineFromPages(
   pages: readonly LaidOutPage[],
   sections: readonly {
     id: string;
+    type?: string;
     title: string;
     showInToc: boolean;
     displayTitle?: string | null;
@@ -25,6 +26,7 @@ export function outlineFromPages(
   const seen = new Set<string>();
   const outline: PdfOutlineItem[] = [];
 
+  let insidePart = false;
   pages.forEach((page, pageIndex) => {
     for (const block of page.blocks) {
       if (!block.sectionId || !block.firstOfSection || seen.has(block.sectionId)) {
@@ -42,8 +44,15 @@ export function outlineFromPages(
         ? (section?.displayTitle ?? section?.title ?? "")
         : (section?.title ?? "");
 
+      if (section?.type === "PART") insidePart = section.showInToc && title.trim().length > 0;
+      else if (!["CHAPTER", "SUBCHAPTER", "INTERLUDE"].includes(section?.type ?? ""))
+        insidePart = false;
       if (section && section.showInToc && title.trim().length > 0) {
-        outline.push({ title, pageIndex });
+        outline.push({
+          title,
+          pageIndex,
+          ...(insidePart && section.type !== "PART" ? { level: 2 as const } : {}),
+        });
       }
     }
   });

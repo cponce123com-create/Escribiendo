@@ -23,6 +23,7 @@ import {
   type DropCapLines,
 } from "@escribiendo/editorial-engine";
 import { getBookEdition, getDefaultLayoutProfile } from "@/lib/layout/profiles";
+import { prepareBookLayout } from "@/lib/layout/editorial-review";
 import { sectionDisplayTitles } from "@/lib/layout/section-title";
 import { prisma } from "@/lib/db";
 import {
@@ -182,8 +183,17 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
   assertLegalReady(input.matter ?? null);
 
   const info = FORMAT_INFO[input.format];
+  // Proyectar la edición antes de contar y resolver imágenes. Solo el PDF
+  // y la vista previa emplean las reglas propias de la página impresa.
+  const prepared =
+    input.format === "PDF_DIGITAL" || input.format === "PDF_PRINT"
+      ? prepareBookLayout(
+          input.sections.map((section) => ({ ...section, isChapter: isChapterType(section.type) })),
+          input.matter ?? null,
+        )
+      : null;
   const footnoteCounter = { next: 1 };
-  const sectionBlocks = editorialSections(input.sections).map((section) =>
+  const sectionBlocks = (prepared?.sections ?? editorialSections(input.sections)).map((section) =>
     sectionToBlocks(section, footnoteCounter),
   );
   const wordCount = sectionBlocks.reduce(
@@ -196,7 +206,7 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
   if (input.cover?.src) {
     sources.push(input.cover.src);
   }
-  const legal = input.matter;
+  const legal = prepared?.matter ?? input.matter;
   const legalEnabled =
     legal?.legal &&
     legal.legalPageMode !== "DISABLED" &&
@@ -284,9 +294,9 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
       503,
     );
   }
-  const matter = input.matter
+  const matter = legal
     ? {
-        ...input.matter,
+        ...legal,
         ...(legalLogoUrl && (logoAsset || isTextFormat)
           ? {
               logoImage: {
@@ -337,7 +347,7 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
 
   let fuentesOmitidas = 0;
 
-  if (input.format === "PDF_DIGITAL" || input.format === "PDF_PRINT") {
+  if (prepared) {
     if (!input.profile) {
       throw new AppError(
         "CONFLICT",
@@ -349,24 +359,14 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
     // La maqueta del PDF es la misma que la de la vista previa: si aquí se
     // ignorara el salto de página o la apertura en recto, los dos archivos
     // dirían cosas distintas.
-    const previewSections = input.sections.map((section) => ({
-      id: section.id,
-      title: section.title,
-      type: section.type,
-      content: section.content,
-      isChapter: isChapterType(section.type),
-      startOnOddPage: section.startOnOddPage,
-      pageBreakBefore: section.pageBreakBefore,
-      includeInExport: section.includeInExport,
-      showInToc: section.showInToc,
-      showTitle: section.showTitle,
-      showSectionType: section.showSectionType,
-      showSectionNumber: section.showSectionNumber,
-    }));
+    const previewSections = prepared.sections;
     const geometry = {
       ...pageGeometryFromProfile(input.profile),
       physicalPageOffset: input.cover ? 1 : 0,
-      firstPageNumber: input.cover && previewSections[0]?.type === "TITLE_PAGE" ? 2 : 1,
+      firstPageNumber:
+        input.cover && ["TITLE_PAGE", "HALF_TITLE"].includes(previewSections[0]?.type ?? "")
+          ? 2
+          : 1,
       pageNumbering: { style: input.runningHeadTemplate?.pageNumbering ?? "arabic" },
     };
     const crossReferences = {
@@ -420,6 +420,7 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
       measure,
       input.runningHeadTemplate,
       input.bookTitle ?? input.title,
+      input.format === "PDF_PRINT" ? null : input.cover?.src ? 1 : 0,
     );
     // Las plataformas de impresión bajo demanda piden la hoja a su tamaño
     // final; las marcas y el sangrado se añaden solo cuando se solicitan.
@@ -468,7 +469,7 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
     // Marcadores del PDF: se calculan sobre las páginas del motor y se
     // desplazan si la portada ocupa la primera página. Así el índice del
     // archivo apunta a la página real, no a la del motor.
-    const outline = outlineFromPages(composition.pages, input.sections).map((item) => ({
+    const outline = outlineFromPages(composition.pages, previewSections).map((item) => ({
       ...item,
       pageIndex: item.pageIndex + (coverAsset ? 1 : 0),
     }));
@@ -479,6 +480,7 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
         author: input.author,
         subject: input.format === "PDF_PRINT" ? "Documento para imprenta" : "Documento digital",
         createdAt: input.createdAt,
+        tagged: input.format === "PDF_DIGITAL",
         language: "es",
         ...(outline.length > 0 ? { outline } : {}),
         pages: pdfPages,

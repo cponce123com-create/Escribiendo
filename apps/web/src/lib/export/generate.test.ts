@@ -289,3 +289,104 @@ describe("interior de imprenta", () => {
     expect(plain).not.toContain("/Times-Roman");
   });
 });
+
+describe("índice y etiquetas de la edición digital", () => {
+  const sections = [
+    ["parte", "PARTE I: El río", "PART"],
+    ["uno", "Capítulo 1: El viaje", "CHAPTER"],
+    ["dos", "Capítulo 2: El regreso", "CHAPTER"],
+    ["fin", "Epílogo", "EPILOGUE"],
+  ].map(([id, title, type]) => ({
+    id: id!,
+    title: title!,
+    type: type!,
+    version: 1,
+    content: {
+      type: "doc",
+      content:
+        type === "PART"
+          ? [{ type: "paragraph" }]
+          : [{ type: "paragraph", content: [{ type: "text", text: "Fuimos hasta el río." }] }],
+    },
+    startOnOddPage: false,
+    pageBreakBefore: true,
+    includeInExport: true,
+    showInToc: true,
+    showTitle: true,
+    showSectionType: false,
+    showSectionNumber: false,
+  }));
+  const matter: BookMatter = {
+    ...legalMatter,
+    legal: null,
+    legalPageMode: "DISABLED",
+    tocOptions: { depth: "parts-chapters" },
+    tocSources: sections.map((s) => ({
+      id: s.id,
+      title: s.title,
+      sectionType: s.type,
+      level: s.type === "PART" ? 0 : 1,
+      group: "body",
+      showInToc: true,
+    })),
+  };
+  it.each(["PDF_DIGITAL", "PDF_PRINT"] as const)(
+    "enlaza las páginas físicas y distingue la imprenta en %s",
+    async (format) => {
+      const { getSystemTemplate } = await import("@escribiendo/templates");
+      const template = getSystemTemplate("novela-auvernia")!;
+      const { prepareImageAsset } = await import("@escribiendo/export-engine");
+      const { default: sharp } = await import("sharp");
+      const jpeg = await sharp({
+        create: { width: 100, height: 160, channels: 3, background: "#882211" },
+      })
+        .jpeg()
+        .toBuffer();
+      const src = "https://example.org/cover.jpg";
+      const file = await generateFile({
+        ...base,
+        format,
+        matter,
+        sections,
+        profile: template.page,
+        typography: template.config.typography,
+        runningHeadTemplate: template.config,
+        cover: { src, alt: "El río" },
+        images: new Map([[src, (await prepareImageAsset(jpeg, "pdf"))!]]),
+      });
+      const { pdfContent } = await import("../../../../../packages/export-engine/src/test-utils");
+      const pdf = pdfContent(file.bytes);
+      const outline = [
+        ...pdf.matchAll(
+          /(\d+) 0 obj\s*<< \/Title <[^>]+> \/Parent (\d+) 0 R \/Dest \[(\d+) 0 R \/Fit\]/gu,
+        ),
+      ];
+      expect(outline).toHaveLength(4);
+      expect(outline.map((m) => m[2])).toEqual([
+        outline[0]![2],
+        outline[0]![1],
+        outline[0]![1],
+        outline[0]![2],
+      ]);
+      const links = [...pdf.matchAll(/\/Subtype \/Link [^\n]*?\/Dest \[(\d+) 0 R \/Fit\]/gu)];
+      if (format === "PDF_PRINT") {
+        expect(links).toHaveLength(0);
+        expect(pdf).not.toContain("/StructTreeRoot");
+        return;
+      }
+      expect(links.map((l) => l[1])).toEqual(outline.map((m) => m[3]));
+      expect(pdf).toContain("/Lang <FEFF00650073>");
+      expect(pdf).toContain("/MarkInfo << /Marked true >>");
+      expect(pdf).toContain("/Type /StructTreeRoot");
+      expect(pdf).toContain("/Type /OBJR");
+      expect(pdf).toContain("/S /Figure");
+      expect(pdf).toContain("/Artifact BMC");
+      expect(pdf.match(/\/MCID \d+ >> BDC/gu)?.length).toBe(
+        pdf.match(/\/Type \/StructElem /gu)?.length,
+      );
+      expect(pdf.match(/\b(?:BDC|BMC)\b/gu)?.length).toBe(pdf.match(/\bEMC\b/gu)?.length);
+      const boxes = [...pdf.matchAll(/\/MediaBox \[([^\]]+)\]/gu)];
+      expect(new Set(boxes.map((m) => m[1])).size).toBe(1);
+    },
+  );
+});

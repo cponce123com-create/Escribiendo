@@ -520,6 +520,7 @@ export async function updateEditionAction(
       ornament: formValue(formData, "ornament"),
       control: formValue(formData, "control") || "editorial",
       reading: formValue(formData, "reading") || "template",
+      omitRepeatedChapters: formValue(formData, "omitRepeatedChapters") === "yes",
       balanced: formValue(formData, "balance") === "yes",
       overrides: JSON.parse(formValue(formData, "chapterOverrides") || "{}"),
     });
@@ -599,6 +600,7 @@ export async function updateEditionAction(
               ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
               control: design.control ?? "editorial",
               reading: design.reading ?? "template",
+              omitRepeatedChapters: design.omitRepeatedChapters ?? true,
               balanced: design.balanced,
               overrides: design.overrides,
               ornament: design.ornament,
