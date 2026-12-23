@@ -49,6 +49,8 @@ export type LayoutBlockKind =
   | "image";
 
 export interface LayoutBlock {
+  balanceLines?: boolean;
+  endMark?: boolean;
   tableCells?: string[];
   ornament?: "none" | "diamond" | "star" | "leaves";
   /** Separador del manuscrito, independiente de las reglas de los créditos. */
@@ -85,6 +87,7 @@ export interface LayoutBlock {
     level?: number;
   };
   id: string;
+  tocTargetId?: string;
   kind: LayoutBlockKind;
   text: string;
   /**
@@ -210,6 +213,9 @@ export interface LayoutDiagnostic {
     | "TOC_NOT_CONVERGED"
     | "TOC_FOLIO_MISMATCH"
     | "MATTER_LOGO_OMITIDO"
+    | "CHAPTER_REPEAT"
+    | "CHAPTER_ART"
+    | "PAGE_HYPHEN"
     | "LOW_IMAGE_RESOLUTION"
     | "LEGAL_PAGE_INVALID";
   severity: DiagnosticSeverity;
@@ -256,6 +262,7 @@ export interface LaidOutBlock {
   sceneBreak?: boolean;
   sceneMark?: string;
   id: string;
+  tocTargetId?: string;
   kind: LayoutBlockKind;
   style: TypographyStyle;
   lines: LaidOutLine[];
@@ -955,6 +962,8 @@ export function* paginateSteps(
           }
         : {}),
       control: style.control,
+      italic: block.kind === "blockquote",
+      allowShrink: !dropCap,
       balanced: style.balanced === true && style.alignment === "justify" && block.kind === "body",
       hyphenation: style.hyphenation,
       // Los títulos se componen en negrita: si se midieran como redonda, la
@@ -972,8 +981,9 @@ export function* paginateSteps(
           }));
 
     const balanceTitle =
-      (block.kind === "chapterTitle" || (block.kind === "body" && style.balanced === true)) &&
-      style.alignment === "center" &&
+      (block.balanceLines ||
+        ((block.kind === "chapterTitle" || (block.kind === "body" && style.balanced === true)) &&
+          style.alignment === "center")) &&
       !block.tocEntry &&
       !dropCap &&
       !indentMm;
@@ -1093,6 +1103,60 @@ export function* paginateSteps(
     if (dropCap && lines.length > 0 && lines.length < dropCap.lines)
       spaceAfterMm = Math.max(spaceAfterMm, (dropCap.lines - lines.length) * lineHeight);
     const nextBlock = blocks[blockIndex + 1];
+    // Solo se reserva espacio en el último fragmento. Las cartas extensas se
+    // siguen paginando y nunca se unen dos citas distintas ni se cruzan saltos.
+    const followingSpace = () => {
+      if (
+        !nextBlock ||
+        nextBlock.sectionId !== block.sectionId ||
+        nextBlock.breaksBefore ||
+        nextBlock.openRecto ||
+        nextBlock.startsChapter
+      )
+        return 0;
+      if (nextBlock.endMark && block.kind === "body") {
+        const endStyle = { ...typography.body, ...nextBlock.styleOverride };
+        return toMm(endStyle.spaceBeforePt + endStyle.spaceAfterPt) + lineHeightMm(endStyle);
+      }
+      if (
+        block.kind !== "blockquote" ||
+        nextBlock.kind !== "blockquote" ||
+        !nextBlock.continuesQuote
+      )
+        return 0;
+      const first = !block.continuesQuote && lines.length <= 2;
+      const last = !blocks[blockIndex + 2]?.continuesQuote;
+      if (!first && !last) return 0;
+      const nextStyle = { ...typography.blockquote, ...nextBlock.styleOverride };
+      const opts = {
+        ...breakOptions,
+        firstLineIndentMm:
+          nextBlock.styleOverride?.firstLineIndentMm ?? typography.body.firstLineIndentMm,
+        fontSizePt: nextStyle.fontSizePt,
+        fontFamily: nextStyle.fontFamily,
+        hyphenation: nextStyle.hyphenation,
+      };
+      const nextLines: LaidOutLine[] = nextBlock.runs?.length
+        ? breakRunsIntoLines(nextBlock.runs, opts)
+        : breakIntoLines(nextBlock.text, opts);
+      if (!nextLines.length || (!first && nextLines.length > 2)) return 0;
+      const min = Math.max(2, minAtBottom);
+      const count = nextLines.length < min + minAtTop ? nextLines.length : min;
+      return (
+        toMm(nextStyle.spaceBeforePt + (count === nextLines.length ? nextStyle.spaceAfterPt : 0)) +
+        count * lineHeightMm(nextStyle) +
+        footnoteHeight(newFootnotesIn(nextLines.slice(0, count)))
+      );
+    };
+    const reserve = followingSpace();
+    const keepAfter =
+      reserve +
+        spaceAfterMm +
+        Math.min(lines.length, Math.max(2, minAtTop)) * lineHeight +
+        spaceBeforeMm <=
+      heightMm
+        ? reserve
+        : 0;
     const closesSection =
       block.kind === "body" &&
       !!block.sectionId &&
@@ -1117,7 +1181,14 @@ export function* paginateSteps(
       while (max > 0) {
         const notes = newFootnotesIn(candidate.slice(0, max));
         const added = footnoteHeight(notes);
-        const after = max === candidate.length ? spaceAfterMm : 0;
+        const after =
+          max === candidate.length
+            ? spaceAfterMm +
+              (usedHeightMm > 0 ||
+              before + max * lineHeight + spaceAfterMm + added + keepAfter <= heightMm
+                ? keepAfter
+                : 0)
+            : 0;
 
         if (before + max * lineHeight + after + added <= heightMm - usedHeightMm) {
           return max;
@@ -1129,6 +1200,7 @@ export function* paginateSteps(
       return 0;
     };
 
+    let triedWithoutHyphens = false;
     while (pending.length > 0) {
       const before = isFirstChunk ? spaceBeforeMm : 0;
       const capacity = capacityFor(pending, before);
@@ -1148,6 +1220,7 @@ export function* paginateSteps(
           placeBlock(
             {
               id: block.id,
+              ...(block.tocTargetId ? { tocTargetId: block.tocTargetId } : {}),
               kind: block.kind,
               style,
               lines: first.map(toLaidOutLine),
@@ -1201,6 +1274,7 @@ export function* paginateSteps(
         placeBlock(
           {
             id: block.id,
+            ...(block.tocTargetId ? { tocTargetId: block.tocTargetId } : {}),
             kind: block.kind,
             style,
             lines: pending.map(toLaidOutLine),
@@ -1283,11 +1357,37 @@ export function* paginateSteps(
         )
           take--;
       }
+      // No dejar un guion de composición al pie si podemos retroceder sin
+      // crear una huérfana. Para párrafos cortos probar una composición sin guiones.
+      if (pending[take - 1]?.hyphenated && style.balanced) {
+        let safe = take;
+        while (safe >= minimum && pending[safe - 1]?.hyphenated) safe--;
+        if (safe >= minimum) take = safe;
+        else if (
+          isFirstChunk &&
+          !triedWithoutHyphens &&
+          breakOptions.hyphenation &&
+          !block.tableCells &&
+          !block.tocEntry
+        ) {
+          const alternate = wrapAt({ ...breakOptions, hyphenation: false });
+          if (
+            alternate.length &&
+            alternate.length <= lines.length + 1 &&
+            alternate.every((l) => !l.overflow)
+          ) {
+            pending = alternate;
+            triedWithoutHyphens = true;
+            continue;
+          }
+        }
+      }
       registerFootnotes(pending.slice(0, take));
 
       placeBlock(
         {
           id: block.id,
+          ...(block.tocTargetId ? { tocTargetId: block.tocTargetId } : {}),
           kind: block.kind,
           style,
           lines: pending.slice(0, take).map(toLaidOutLine),
@@ -1322,6 +1422,8 @@ export function* paginateSteps(
     flushPage(true);
   }
 
+  if (blocks.some((b) => b.tocTargetId)) balanceContents(pages, blocks);
+
   // Igualar bases solo en pliegos de narrativa casi llenos. No cambiar
   // cortes de línea, folios, posiciones de notas ni páginas de apertura.
   if (typography.body.control === "editorial" || typography.body.control === "strict")
@@ -1334,6 +1436,18 @@ export function* paginateSteps(
           .map((b) => b.id),
       ),
     );
+  for (const page of pages) {
+    const last = page.blocks.at(-1);
+    if (last?.lines.at(-1)?.hyphenated)
+      diagnostics.push({
+        code: "PAGE_HYPHEN",
+        severity: "info",
+        blockId: last.id,
+        sectionId: last.sectionId,
+        page: page.index,
+        message: "Se mantiene un guion al pie para respetar la composición del párrafo.",
+      });
+  }
   if (typography.body.balanced) balanceSpreads(pages);
   return {
     pages,
@@ -1341,6 +1455,69 @@ export function* paginateSteps(
     textWidthMm: baseSize.widthMm,
     textHeightMm: baseSize.heightMm,
   };
+}
+
+/** Repartir las dos últimas páginas del índice sin cambiar el número de
+ * hojas. Si hay partes, preferir una apertura de parte cerca de la mitad. */
+function balanceContents(pages: LaidOutPage[], blocks: readonly LayoutBlock[]) {
+  const source = new Map(blocks.filter((b) => b.tocTargetId).map((b) => [b.id, b]));
+  for (let i = 1; i < pages.length; i++) {
+    const from = pages[i - 1]!,
+      to = pages[i]!,
+      first = to.blocks[0];
+    if (
+      !first?.tocTargetId ||
+      !first.sectionId ||
+      first.continued ||
+      pages[i + 1]?.blocks[0]?.sectionId === first.sectionId ||
+      from.pageMaster !== to.pageMaster ||
+      JSON.stringify(from.frame) !== JSON.stringify(to.frame) ||
+      from.footnotes.length ||
+      to.footnotes.length ||
+      from.marginNotes?.length ||
+      to.marginNotes?.length ||
+      !to.blocks.every((b) => b.tocTargetId && b.sectionId === first.sectionId) ||
+      from.usedHeightMm <= to.usedHeightMm ||
+      source.get(first.id)?.breaksBefore
+    )
+      continue;
+    const difference = from.usedHeightMm - to.usedHeightMm;
+    const penalty = (b: LaidOutBlock) =>
+      source.get(b.id)?.tocEntry?.level === 0 ? 0 : to.totalHeightMm * 0.2;
+    let best = difference + penalty(first),
+      move = 0,
+      height = 0,
+      sum = 0;
+    for (let j = from.blocks.length - 1; j > 0; j--) {
+      const block = from.blocks[j]!;
+      const entry = source.get(block.id);
+      if (
+        !entry ||
+        block.sectionId !== first.sectionId ||
+        entry.breaksBefore ||
+        entry.openRecto ||
+        entry.startsChapter ||
+        block.continued ||
+        block.continues ||
+        !from.blocks[j - 1]?.tocTargetId
+      )
+        break;
+      sum +=
+        block.spaceBeforeMm + block.lines.length * lineHeightMm(block.style) + block.spaceAfterMm;
+      if (to.usedHeightMm + sum > to.totalHeightMm) break;
+      const score = Math.abs(difference - 2 * sum) + penalty(block);
+      if (score < best) {
+        best = score;
+        move = j;
+        height = sum;
+      }
+    }
+    if (move) {
+      to.blocks.unshift(...from.blocks.splice(move));
+      from.usedHeightMm -= height;
+      to.usedHeightMm += height;
+    }
+  }
 }
 
 // Trasladar párrafos completos al cierre sin volver a cortar líneas ni
@@ -1372,6 +1549,7 @@ export function balanceEndings(
     )
       continue;
     const plain = (b: LaidOutBlock) =>
+      !b.tocTargetId &&
       !protectedIds.has(b.id) &&
       b.kind === "body" &&
       b.sectionId === id &&

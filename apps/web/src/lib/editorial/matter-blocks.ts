@@ -291,7 +291,10 @@ export function tocToBlocks(entries: readonly TocEntry[], options: TocBlockOptio
   let chapterNumber = 0;
   entries.forEach((entry, index) => {
     if (parameters.tocTemplate === "toc-compact" && entry.level > 2) return;
-    const part = entry.level === 0 && parameters.tocTemplate === "toc-parts";
+    const part =
+      entry.level === 0 &&
+      (parameters.tocTemplate === "toc-parts" ||
+        (parameters.tocTemplate === "toc-standard" && entry.sectionType === "PART"));
     if (
       entry.sectionType === "CHAPTER" ||
       (!entry.sectionType && entry.level === 1 && entry.group === "body")
@@ -311,6 +314,7 @@ export function tocToBlocks(entries: readonly TocEntry[], options: TocBlockOptio
 
     blocks.push({
       id: `${options.id}-${index + 1}`,
+      tocTargetId: entry.sourceId,
       kind:
         part || (parameters.tocTemplate === "toc-detailed" && entry.level === 1)
           ? "heading2"
@@ -332,9 +336,11 @@ export function tocToBlocks(entries: readonly TocEntry[], options: TocBlockOptio
         : {}),
       styleOverride: {
         firstLineIndentMm: indent.length * 4,
-        ...(parameters.tocTemplate === "toc-compact"
-          ? { fontSizePt: 9, lineHeight: 1.1, spaceAfterPt: 1 }
-          : { spaceAfterPt: 6 }),
+        ...(part && parameters.tocTemplate === "toc-standard"
+          ? { fontSizePt: 11, lineHeight: 1.15, spaceBeforePt: 6, spaceAfterPt: 3 }
+          : parameters.tocTemplate === "toc-compact"
+            ? { fontSizePt: 9, lineHeight: 1.1, spaceAfterPt: 1 }
+            : { spaceAfterPt: 6 }),
       },
       sectionId: options.id,
       ...(options.sectionTitle ? { sectionTitle: options.sectionTitle } : {}),

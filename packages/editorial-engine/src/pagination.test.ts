@@ -1082,3 +1082,73 @@ describe("colocación de ilustraciones", () => {
     expect(pages[1]!.blocks[0]!.spaceBeforeMm).toBeGreaterThan(20);
   });
 });
+
+describe("saludos y firmas", () => {
+  const filler = (n: number) => Array.from({ length: n }, (_, i) => bloque(String(i), "Contexto."));
+  const quote = (id: string, text: string, continuesQuote = false) =>
+    bloque(id, text, { kind: "blockquote", continuesQuote });
+  it("el saludo no acaba solo al pie de la página", () => {
+    const result = paginate(
+      [
+        ...filler(LINEAS_POR_PAGINA - 1),
+        quote("saludo", "Querida Ana:"),
+        quote("carta", "Uno.\nDos.\nTres.", true),
+        quote("firma", "Luis", true),
+      ],
+      GEOMETRY,
+      TIPOGRAFIA,
+    );
+    expect(result.pages[1]?.blocks.map((b) => b.id)).toEqual(["saludo", "carta", "firma"]);
+  });
+  it("la firma viaja con el final del párrafo sin perder renglones", () => {
+    const result = paginate(
+      [
+        ...filler(LINEAS_POR_PAGINA - 4),
+        quote("carta", "Uno.\nDos.\nTres.\nCuatro."),
+        quote("firma", "Luis", true),
+      ],
+      GEOMETRY,
+      TIPOGRAFIA,
+    );
+    expect(result.pages[1]?.blocks.map((b) => b.id)).toEqual(["carta", "firma"]);
+    expect(
+      result.pages
+        .flatMap((p) => p.blocks)
+        .filter((b) => b.id === "carta")
+        .flatMap((b) => b.lines.map((l) => l.text)),
+    ).toEqual(["Uno.", "Dos.", "Tres.", "Cuatro."]);
+  });
+  it("mantiene la independencia de citas distintas", () => {
+    const result = paginate(
+      [
+        ...filler(LINEAS_POR_PAGINA - 1),
+        quote("uno", "Primera cita."),
+        quote("dos", "Segunda cita."),
+      ],
+      GEOMETRY,
+      TIPOGRAFIA,
+    );
+    expect(result.pages[0]?.blocks.at(-1)?.id).toBe("uno");
+  });
+});
+
+it("reparte un índice largo por partes sin desordenar las entradas ni añadir hojas", () => {
+  const blocks = Array.from({ length: 26 }, (_, i) =>
+    bloque("entrada" + i, "Fila " + i, {
+      sectionId: "toc",
+      tocTargetId: "s" + i,
+      tocEntry: {
+        leaders: true,
+        title: "Fila " + i,
+        label: String(i + 1),
+        level: i === 12 ? 0 : 1,
+      },
+    }),
+  );
+  const { pages } = paginate(blocks, GEOMETRY, TIPOGRAFIA);
+  expect(pages).toHaveLength(2);
+  expect(pages[1]?.blocks[0]?.tocTargetId).toBe("s12");
+  expect(pages.flatMap((p) => p.blocks.map((b) => b.id))).toEqual(blocks.map((b) => b.id));
+  for (const page of pages)
+    expect(page.usedHeightMm).toBeCloseTo(page.blocks.length * lineHeightMm(ESTILO));
+});

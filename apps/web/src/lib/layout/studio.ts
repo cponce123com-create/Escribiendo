@@ -61,6 +61,7 @@ export function studioOptions(settings: unknown) {
     .object({
       control: controlSchema.optional().catch(undefined),
       reading: readingSchema.optional().catch(undefined),
+      omitRepeatedChapters: z.boolean().optional(),
       balanced: z.boolean().optional(),
       overrides: overridesSchema.optional(),
     })
@@ -68,6 +69,7 @@ export function studioOptions(settings: unknown) {
   return {
     reading: options?.reading ?? ("template" as const),
     control: options?.control ?? ("editorial" as const),
+    omitRepeatedChapters: options?.omitRepeatedChapters ?? true,
     balanced: options?.balanced ?? true,
     overrides: options?.overrides ?? {},
   };

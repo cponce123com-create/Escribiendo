@@ -69,6 +69,10 @@ export function alignedSpaces(
   return { spaces, rivers };
 }
 
+// Ajuste máximo del blanco natural. El dibujo debe aplicar también el ajuste
+// negativo en la última línea cuando evita dejar una sola palabra.
+export const MAX_SHRINK = 0.25;
+
 export function balanceParagraph(
   words: string[],
   measure: (i: number, start: number, end: number, hyphen: boolean) => number,
@@ -76,6 +80,7 @@ export function balanceParagraph(
   space: number,
   hyphenate: boolean,
   control: "standard" | "editorial" | "strict" = "standard",
+  allowShrink = false,
 ): Span[] | undefined {
   if (!words.length || words.length > 1400 || space <= 0) return;
   const strength = control === "strict" ? 3 : control === "editorial" ? 2 : 1;
@@ -91,13 +96,16 @@ export function balanceParagraph(
       const ends: number[] = [];
       function offer(index: number, offset: number, total: number, gaps: number) {
         const last = index === words.length;
-        const slack = Math.max(0, max - total);
+        const slack = max - total;
         const stretch = slack / (space * Math.max(gaps, 1));
-        const badness = last
-          ? from.line > 0 && total < max * 0.24
-            ? 24 * (1 - total / max)
-            : 0
-          : Math.min(1200, Math.pow(stretch, 2.6) * 9);
+        const badness =
+          stretch < 0
+            ? 8 * (stretch / MAX_SHRINK) ** 2
+            : last
+              ? from.line > 0 && total < max * 0.24
+                ? 24 * (1 - total / max)
+                : 0
+              : Math.min(1200, Math.pow(stretch, 2.6) * 9);
         // Penalizar la última línea de una sola palabra y las líneas
         // justificadas con un único espacio muy estirado.
         const isolated = last && from.line > 0 && !gaps && total < max * 0.45;
@@ -132,7 +140,7 @@ export function balanceParagraph(
         const w = words[j]!;
         const start = j === i ? from.offset : 0;
         const next = used + (start ? measure(j, start, w.length, false) : lengths[j]!);
-        if (next > max) {
+        if (next > max + (allowShrink ? (j - i) * space * MAX_SHRINK : 0)) {
           if (from.consecutive < (control === "strict" ? 1 : 2) && !start && j < words.length - 1) {
             for (const cut of cuts[j]!) {
               const partial = used + measure(j, 0, cut, true);

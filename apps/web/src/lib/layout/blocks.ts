@@ -206,7 +206,11 @@ export function repeatsSectionTitle(
 }
 
 function normalizeTitle(value: string): string {
-  return value.replace(/\s+/gu, "").toLocaleLowerCase("es");
+  return value
+    .trim()
+    .replace(/^(capítulo\s+\d+)\.\s+/iu, "$1: ")
+    .replace(/\s+/gu, "")
+    .toLocaleLowerCase("es");
 }
 
 /**
@@ -560,6 +564,7 @@ function composeSectionBlocks(
     return blocks.map((block, index) => ({
       ...block,
       alignment: "right" as const,
+      balanceLines: !block.text.includes("\n"),
       runs: block.runs?.map((r) => ({ ...r, marks: { ...r.marks, italic: true } })),
       styleOverride: {
         ...block.styleOverride,
@@ -663,10 +668,7 @@ export function bookToBlocks(
 
     inBody ||= section.isChapter;
     // Los créditos van al dorso de la primera portada, nunca delante.
-    if (
-      !placedLegal &&
-      !(sectionIndex === 0 && (sectionType === "TITLE_PAGE" || sectionType === "HALF_TITLE"))
-    ) {
+    if (!placedLegal && !(sectionType === "TITLE_PAGE" || sectionType === "HALF_TITLE")) {
       insertFront(legal);
       placedLegal = true;
     }
@@ -735,6 +737,32 @@ export function bookToBlocks(
         section.type === "CHAPTER" || section.type === "PART"
           ? options.overrides?.[section.id]
           : undefined;
+      // La anteportada de parte distingue la numeración del título y mantiene
+      // cualquier diseño explícito que haya elegido el autor.
+      const standalone =
+        sectionType === "PART" && !contentBlocks.length && (!custom || custom === "template");
+      const label = standalone
+        ? /^(parte\s+(?:[IVXLCDM]+|\d+))\s*[.:—-]\s*(.+)$/iu.exec(composed)
+        : null;
+      if (label) {
+        blocks.push({
+          ...titleBlock,
+          id: section.id + "-part-label",
+          kind: "heading2",
+          text: label[1]!,
+          alignment: "center",
+          hideFolio: true,
+          startsChapter: opensChapter,
+          breaksBefore: followsMatter || section.pageBreakBefore,
+          ...(opensRecto ? { openRecto: true } : {}),
+          styleOverride: {
+            fontSizePt: 12,
+            firstLineIndentMm: 0,
+            spaceBeforePt: 76,
+            spaceAfterPt: 12,
+          },
+        });
+      }
       blocks.push({
         ...(custom && custom !== "template"
           ? {
@@ -745,12 +773,25 @@ export function bookToBlocks(
             }
           : {}),
         ...titleBlock,
+        ...(standalone
+          ? {
+              text: label?.[2] ?? composed,
+              alignment: "center" as const,
+              styleOverride: {
+                fontSizePt: 23,
+                chapterSinkPt: 0,
+                spaceBeforePt: label ? 0 : 76,
+                firstLineIndentMm: 0,
+              },
+            }
+          : {}),
         ...(section.type === "CHAPTER" && options.ornament && options.ornament !== "none"
           ? { ornament: options.ornament }
           : {}),
-        startsChapter: opensChapter,
-        breaksBefore: followsMatter || section.pageBreakBefore === true,
-        ...(opensRecto ? { openRecto: true } : {}),
+        startsChapter: !label && opensChapter,
+        firstOfSection: !label,
+        breaksBefore: !label && (followsMatter || section.pageBreakBefore === true),
+        ...(opensRecto && !label ? { openRecto: true } : {}),
         // La página que solo lleva el título de una parte va sin folio, como
         // la portadilla.
         ...(hidesFolio || (sectionType === "PART" && contentBlocks.length === 0)
@@ -783,6 +824,17 @@ export function bookToBlocks(
 
       blocks.push({
         ...block,
+        ...(sectionIndex === sections.length - 1 &&
+        index === contentBlocks.length - 1 &&
+        block.kind === "body" &&
+        !block.alignment &&
+        block.text.trim() === "FIN"
+          ? {
+              alignment: "center" as const,
+              styleOverride: { ...block.styleOverride, firstLineIndentMm: 0, spaceBeforePt: 14 },
+              endMark: true,
+            }
+          : {}),
         // Portadas, créditos y dedicatorias tienen su propia composición: la
         // colocación automática es para las ilustraciones del cuerpo.
         ...(block.image

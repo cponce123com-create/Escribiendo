@@ -90,3 +90,18 @@ it("evita dos guiones consecutivos en modo estricto sin perder texto", () => {
       .replace(/[ -]/gu, ""),
   ).toBe(text.replace(/ /gu, ""));
 });
+
+it("solo permite compensar con blancos cuando el dibujante lo admite", () => {
+  const text = "Uno dos tres cuatro";
+  const lineWidthMm = measureTextMm(text, options) - measureTextMm(" ", options) * 0.45;
+  for (const allowShrink of [false, true]) {
+    const settings = { ...options, hyphenation: false, lineWidthMm, allowShrink };
+    for (const lines of [
+      breakIntoLines(text, settings),
+      breakRunsIntoLines([{ text }], settings),
+    ]) {
+      expect(lines.length).toBe(allowShrink ? 1 : 2);
+      expect(lines.map((l) => l.text).join(" ")).toBe(text);
+    }
+  }
+});

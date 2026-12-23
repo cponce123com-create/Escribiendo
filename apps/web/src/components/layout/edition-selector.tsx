@@ -103,6 +103,7 @@ function restoreDraft(
       return {
         control: controlSchema.safeParse(d.control).data ?? "editorial",
         reading: readingSchema.safeParse(d.reading).data ?? "template",
+        omitRepeatedChapters: d.omitRepeatedChapters !== false,
         balanced: d.balanced === true,
         overrides: overridesSchema.safeParse(d.overrides).data ?? {},
         ornament: ornamentSchema.safeParse(d.ornament).data ?? "none",
@@ -263,6 +264,7 @@ export function EditionSelector({
         current.ornament === draft.ornament &&
         current.control === draft.control &&
         current.reading === draft.reading &&
+        current.omitRepeatedChapters === draft.omitRepeatedChapters &&
         current.balanced === draft.balanced &&
         JSON.stringify(current.overrides) === JSON.stringify(draft.overrides) &&
         current.copy === draft.copy
@@ -579,6 +581,7 @@ export function EditionSelector({
                   chapter: "template",
                   reading: "template",
                   control: "editorial",
+                  omitRepeatedChapters: true,
                   balanced: true,
                   overrides: {},
                   ornament: "none",
@@ -649,6 +652,23 @@ export function EditionSelector({
                   ? "Evita guiones consecutivos"
                   : "Hasta dos guiones consecutivos"}{" "}
                 · Ajuste de espacios
+              </span>
+            </span>
+          </label>
+          <label className="flex gap-2 items-start text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              name="omitRepeatedChapters"
+              value="yes"
+              checked={choice.omitRepeatedChapters !== false}
+              onChange={(e) => change({ omitRepeatedChapters: e.target.checked })}
+            />
+            <span>
+              Omitir capítulos duplicados
+              <span className="block text-xs text-ink-soft">
+                Si un capítulo completo se repite al final del anterior, la vista previa y el PDF
+                muestran una sola copia. El manuscrito y las ilustraciones se conservan.
               </span>
             </span>
           </label>

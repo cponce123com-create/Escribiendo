@@ -25,6 +25,7 @@ export const designSchema = z.object({
   ornament: ornamentSchema,
   control: controlSchema.optional(),
   reading: readingSchema.optional(),
+  omitRepeatedChapters: z.boolean().optional(),
   balanced: z.boolean(),
   overrides: overridesSchema,
 });
@@ -54,6 +55,7 @@ export const designLabels = {
   ornament: "Adorno de capítulo",
   control: "Control tipográfico",
   reading: "Cuerpo del texto",
+  omitRepeatedChapters: "Omitir capítulos duplicados",
   balanced: "Justificación",
   overrides: "Estilo del capítulo",
 };
@@ -131,6 +133,12 @@ export function mergeDesign(
     scene: pick("scene", base.scene, mine.scene, current.scene),
     control: pick("control", base.control, mine.control, current.control),
     reading: pick("reading", base.reading, mine.reading, current.reading),
+    omitRepeatedChapters: pick(
+      "omitRepeatedChapters",
+      base.omitRepeatedChapters,
+      mine.omitRepeatedChapters,
+      current.omitRepeatedChapters,
+    ),
     balanced: pick("balanced", base.balanced, mine.balanced, current.balanced),
     overrides,
   };

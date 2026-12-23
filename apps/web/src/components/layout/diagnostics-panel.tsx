@@ -8,6 +8,9 @@ import type { LayoutDiagnostic } from "@escribiendo/editorial-engine";
  */
 
 const TITULOS: Record<LayoutDiagnostic["code"], string> = {
+  CHAPTER_REPEAT: "Contenido repetido entre capítulos",
+  CHAPTER_ART: "Ilustraciones de cierre",
+  PAGE_HYPHEN: "Palabra dividida entre páginas",
   LOW_IMAGE_RESOLUTION: "Resolución para impresión",
   WIDOW: "Viuda",
   ORPHAN: "Huérfana",
@@ -39,7 +42,8 @@ export function DiagnosticsPanel({ diagnostics }: DiagnosticsPanelProps) {
   );
   const errors = review.filter((d) => d.severity === "error");
   const rest = review.filter((d) => d.severity === "warning");
-  const notes = review.filter((d) => d.severity === "info");
+  const changes = review.filter((d) => d.code === "CHAPTER_REPEAT" && d.severity === "info");
+  const notes = review.filter((d) => d.severity === "info" && d.code !== "CHAPTER_REPEAT");
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       <h2 className="font-semibold">
@@ -49,6 +53,13 @@ export function DiagnosticsPanel({ diagnostics }: DiagnosticsPanelProps) {
             ? "Revisar composición"
             : "Composición correcta"}
       </h2>
+      {changes.length > 0 && (
+        <ul className="w-full space-y-2">
+          {changes.map((diagnostic, i) => (
+            <DiagnosticRow key={i} diagnostic={diagnostic} />
+          ))}
+        </ul>
+      )}
       {errors.length > 0 && (
         <ul className="w-full space-y-2">
           {errors.map((diagnostic, i) => (

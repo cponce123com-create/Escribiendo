@@ -35,6 +35,7 @@ export async function estimatePages(bookId: string, input: unknown) {
     ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
     control: design.control ?? "editorial",
     reading: design.reading ?? "template",
+    omitRepeatedChapters: design.omitRepeatedChapters ?? true,
     balanced: design.balanced,
     overrides: design.overrides,
     ornament: design.ornament,
