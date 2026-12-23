@@ -14,6 +14,8 @@ type Snapshot = Extract<Awaited<ReturnType<typeof getCharacterSuggestions>>, { o
 type Suggestion = Snapshot["suggestions"][number];
 const ROLE_HINTS = {
   PROTAGONIST: "Parece protagonista",
+  MAIN: "Parece principal",
+  INCIDENTAL: "Aparece de paso",
   SECONDARY: "Parece secundario",
   OTHER: "Aparece poco",
 } as const;

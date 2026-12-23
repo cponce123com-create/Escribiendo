@@ -1,20 +1,19 @@
 "use server";
 
-import { editorialOrder } from "@/lib/books/reading-order";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { assertServerActionOrigin } from "@/lib/security/request-context";
 import { storyBookExists } from "./action-helpers";
 import { buildStoryBibleMarkdown } from "./bible-markdown";
-import { detectEntityMentions, type MentionEntity } from "./entity-mentions";
+import { loadCast } from "./cast-query";
+import { detectEntityMentions } from "./entity-mentions";
 import {
+  CAST_GROUPS,
   CHARACTER_RELATION_LABELS,
-  CHARACTER_ROLE_LABELS,
   PLAN_KIND_LABELS,
   PLAN_STATUS_LABELS,
   WORLD_KIND_LABELS,
 } from "./labels";
-import { tipTapToPlainText } from "./tiptap-text";
 
 /**
  * Biblia de la historia en Markdown.
@@ -56,86 +55,136 @@ export async function exportStoryBibleMarkdown(bookId: string): Promise<BibleExp
 
   const workspaceId = session.workspace.id;
 
-  const [book, characters, worlds, relations, planItems, sections] = await Promise.all([
-    prisma.book.findUnique({ where: { id: bookId }, select: { title: true } }),
-    prisma.storyCharacter.findMany({
-      where: { workspaceId, bookId, deletedAt: null },
-      select: { id: true, name: true, aliases: true, role: true, summary: true },
-      orderBy: { name: "asc" },
-    }),
-    prisma.storyWorld.findMany({
-      where: { workspaceId, bookId, deletedAt: null },
-      select: { id: true, name: true, aliases: true, kind: true, summary: true },
-      orderBy: { name: "asc" },
-    }),
-    prisma.storyCharacterRelation.findMany({
-      where: {
-        workspaceId,
-        bookId,
-        source: { deletedAt: null },
-        target: { deletedAt: null },
-      },
-      select: {
-        kind: true,
-        description: true,
-        source: { select: { name: true } },
-        target: { select: { name: true } },
-      },
-    }),
-    prisma.storyPlanItem.findMany({
-      where: { workspaceId, bookId, deletedAt: null },
-      select: { title: true, kind: true, status: true, summary: true },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.bookSection.findMany({
-      where: { bookId, deletedAt: null, isHidden: false },
-      select: {
-        id: true,
-        title: true,
-        type: true,
-        parentId: true,
-        sortOrder: true,
-        content: true,
-      },
-    }),
-  ]);
+  const [book, { characters, sections, reading }, worlds, relations, planItems] = await Promise.all(
+    [
+      prisma.book.findUnique({ where: { id: bookId }, select: { title: true } }),
+      loadCast(workspaceId, bookId),
+      prisma.storyWorld.findMany({
+        where: { workspaceId, bookId, deletedAt: null },
+        select: { id: true, name: true, aliases: true, kind: true, summary: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.storyCharacterRelation.findMany({
+        where: {
+          workspaceId,
+          bookId,
+          source: { deletedAt: null },
+          target: { deletedAt: null },
+        },
+        select: {
+          kind: true,
+          description: true,
+          source: { select: { id: true, name: true } },
+          target: { select: { id: true, name: true } },
+        },
+      }),
+      prisma.storyPlanItem.findMany({
+        where: { workspaceId, bookId, deletedAt: null },
+        select: {
+          title: true,
+          kind: true,
+          status: true,
+          summary: true,
+          goal: true,
+          conflict: true,
+          outcome: true,
+          sectionId: true,
+        },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      }),
+    ],
+  );
 
-  const entities: MentionEntity[] = [
-    ...characters.map((character) => ({
-      id: character.id,
-      name: character.name,
-      aliases: character.aliases,
-      kind: "CHARACTER" as const,
-    })),
-    ...worlds.map((world) => ({
-      id: world.id,
-      name: world.name,
-      aliases: world.aliases,
-      kind: "WORLD" as const,
-    })),
-  ];
+  const byId = new Map(characters.map((character) => [character.id, character]));
+  const nameOf = (id: string) => byId.get(id)?.name ?? "";
+  const titleOf = new Map(sections.map((section) => [section.id, section.title]));
 
-  const mentioned = new Set(
+  // Un papel puesto por el autor manda; «Otro» es la ausencia de papel.
+  const cast = reading.members.map((member) => ({
+    member,
+    character: byId.get(member.id)!,
+    role: member.role === "OTHER" ? (member.suggestedRole ?? "OTHER") : member.role,
+    proposed: member.role === "OTHER" && member.suggestedRole !== null,
+  }));
+  const orderedCast = CAST_GROUPS.flatMap(({ role, title }) =>
+    cast.filter((item) => item.role === role).map((item) => ({ ...item, group: title })),
+  );
+
+  const inSection = new Map<string, string[]>();
+  for (const { member } of orderedCast)
+    for (const id of member.sectionIds)
+      inSection.set(id, [...(inSection.get(id) ?? []), member.name]);
+
+  // Los capítulos del plan son los mismos del manuscrito: se leen una sola vez.
+  const plain = (title: string) => title.trim().toLocaleLowerCase("es");
+  const linked = new Map<string, (typeof planItems)[number]>(),
+    loose: typeof planItems = [];
+  for (const item of planItems) {
+    const target = item.sectionId
+      ? sections.find((section) => section.id === item.sectionId)
+      : sections.find(
+          (section) => plain(section.title) === plain(item.title) && !linked.has(section.id),
+        );
+    if (target && !linked.has(target.id)) linked.set(target.id, item);
+    else loose.push(item);
+  }
+
+  const knownPairs = new Set(
+    relations.map((r) => `${[r.source.id, r.target.id].sort().join("|")}|${r.kind}`),
+  );
+  const mentionedWorlds = new Set(
     detectEntityMentions(
-      entities,
-      editorialOrder(sections, false).map((section, index) => ({
-        id: section.id,
-        title: section.title,
-        order: index + 1,
-        text: tipTapToPlainText(section.content),
-      })),
+      worlds.map((world) => ({ ...world, kind: "WORLD" as const })),
+      sections.map((section, index) => ({ ...section, order: index + 1 })),
     ).map((proposal) => proposal.entityId),
   );
+  const present = (label: string, value: string | null) =>
+    value?.trim() ? [{ label, value }] : [];
 
   const content = buildStoryBibleMarkdown({
     bookTitle: book?.title ?? "Libro",
-    characters: characters.map((character) => ({
+    firstPerson: reading.firstPerson,
+    characters: orderedCast.map(({ member, character, group, proposed }) => ({
       name: character.name,
       aliases: character.aliases,
-      labelTitle: "Papel",
-      label: CHARACTER_ROLE_LABELS[character.role],
-      summary: character.summary,
+      group,
+      proposed,
+      mentions: member.mentions,
+      speaks: member.speaks,
+      chapters: member.sectionIds.length,
+      first: titleOf.get(member.sectionIds[0] ?? "") ?? null,
+      last: titleOf.get(member.sectionIds.at(-1) ?? "") ?? null,
+      together: member.together.slice(0, 3).map((other) => nameOf(other.id)),
+      details: [
+        ...present("En una línea", character.summary),
+        ...present("Edad", character.age),
+        ...present("Oficio", character.occupation),
+        ...present("Descripción", character.description),
+        ...present("Personalidad", character.personality),
+        ...present("Motivación", character.motivation),
+        ...present("Conflicto", character.conflict),
+        ...present("Arco", character.arc),
+        ...present("Notas", character.notes),
+      ],
     })),
+    chapters: sections.map((section) => {
+      const plan = linked.get(section.id);
+      return {
+        title: section.title,
+        isPart: section.type === "PART",
+        words: section.wordCount,
+        statusLabel: plan ? PLAN_STATUS_LABELS[plan.status] : null,
+        cast: inSection.get(section.id) ?? [],
+        notes: plan
+          ? [
+              ...present("Resumen", plan.summary),
+              ...present("Objetivo", plan.goal),
+              ...present("Conflicto", plan.conflict),
+              ...present("Desenlace", plan.outcome),
+            ]
+          : [],
+      };
+    }),
     worlds: worlds.map((world) => ({
       name: world.name,
       aliases: world.aliases,
@@ -143,7 +192,7 @@ export async function exportStoryBibleMarkdown(bookId: string): Promise<BibleExp
       label: WORLD_KIND_LABELS[world.kind],
       summary: world.summary,
     })),
-    planItems: planItems.map((item) => ({
+    planItems: loose.map((item) => ({
       title: item.title,
       kindLabel: PLAN_KIND_LABELS[item.kind],
       statusLabel: PLAN_STATUS_LABELS[item.status],
@@ -155,7 +204,28 @@ export async function exportStoryBibleMarkdown(bookId: string): Promise<BibleExp
       label: CHARACTER_RELATION_LABELS[relation.kind],
       description: relation.description,
     })),
-    missing: entities.filter((entity) => !mentioned.has(entity.id)).map((entity) => entity.name),
+    foundRelations: reading.relations
+      .filter(
+        (item) =>
+          item.certain &&
+          !knownPairs.has(`${[item.fromId, item.toId].sort().join("|")}|${item.kind}`),
+      )
+      .map((item) => ({
+        from: nameOf(item.fromId),
+        to: nameOf(item.toId),
+        label: item.label,
+        chapter: item.sectionTitle,
+        excerpt: item.excerpt,
+      })),
+    duplicates: reading.duplicates.map((pair) => ({
+      keep: nameOf(pair.keepId),
+      join: nameOf(pair.joinId),
+      reason: pair.reason,
+    })),
+    missing: [
+      ...reading.members.filter((member) => !member.mentions).map((member) => member.name),
+      ...worlds.filter((world) => !mentionedWorlds.has(world.id)).map((world) => world.name),
+    ],
   });
 
   return {

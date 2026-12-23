@@ -8,6 +8,7 @@ import { SelectField } from "@/components/forms/select-field";
 import { TextField } from "@/components/forms/text-field";
 import { TextareaField } from "@/components/forms/textarea-field";
 import { UsersIcon } from "@/components/icons";
+import { CastReview } from "@/components/story/cast-review";
 import { CharacterAnalyzer } from "@/components/story/character-analyzer";
 import { CharacterIntelligencePanel } from "@/components/story/character-intelligence-panel";
 import { BookMentionsPanel } from "@/components/story/book-mentions-panel";
@@ -18,6 +19,7 @@ import {
   updateCharacterAction,
 } from "@/lib/story/character-actions";
 import {
+  CAST_GROUPS,
   CHARACTER_ROLE_LABELS,
   CHARACTER_ROLE_OPTIONS,
   STORY_GENERAL_LABEL,
@@ -73,6 +75,10 @@ export function CharacterDirectory({
         <CharacterAnalyzer key={defaultBookId} bookId={defaultBookId} characters={characters} />
       ) : null}
 
+      {canManage && defaultBookId && characters.length > 1 && !isFiltered ? (
+        <CastReview key={`c-${defaultBookId}`} bookId={defaultBookId} />
+      ) : null}
+
       {characters.length === 0 ? (
         <section className="panel px-6 py-12 text-center">
           <UsersIcon className="mx-auto size-8 text-ink-muted" />
@@ -90,200 +96,218 @@ export function CharacterDirectory({
           </p>
         </section>
       ) : (
-        <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {characters.map((character) => (
-            <article key={character.id} className="panel flex flex-col p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="meta-label">{CHARACTER_ROLE_LABELS[character.role]}</p>
-                  <h2 className="mt-1 font-serif text-xl leading-tight text-ink">
-                    {character.name}
-                  </h2>
-                  {character.aliases.length ? (
-                    <p className="mt-1 text-xs text-ink-muted">
-                      También: {character.aliases.join(", ")}
-                    </p>
-                  ) : null}
-                  <p className="mt-1 text-xs text-ink-muted">
-                    {character.bookTitle ?? STORY_GENERAL_LABEL}
-                    {character.age ? ` · ${character.age}` : ""}
-                    {character.occupation ? ` · ${character.occupation}` : ""}
-                  </p>
-                </div>
-                <span className="avatar shrink-0" aria-hidden="true">
-                  {getInitials(character.name)}
-                </span>
-              </div>
-
-              {character.summary ? (
-                <p className="mt-3 text-sm leading-relaxed text-ink-soft">{character.summary}</p>
-              ) : null}
-
-              <details className="mt-4 border-t border-line pt-3">
-                <summary className="cursor-pointer text-xs font-semibold text-accent">
-                  {canManage ? "Abrir ficha y editar" : "Abrir ficha"}
-                </summary>
-
-                {canManage ? (
-                  <PreserveEditForm action={updateAction} className="mt-3 space-y-3">
-                    <input type="hidden" name="characterId" value={character.id} />
-                    <StoryVersionInput
-                      id={character.id}
-                      version={character.version}
-                      state={updateState}
-                    />
-                    <SelectField
-                      name="bookId"
-                      required={false}
-                      label="Libro"
-                      options={bookOptions}
-                      defaultValue={character.bookId ?? ""}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextField
-                      name="name"
-                      label="Nombre"
-                      defaultValue={character.name}
-                      error={updateState.fieldErrors?.name}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextField
-                      name="aliases"
-                      label="Alias"
-                      defaultValue={character.aliases.join(", ")}
-                      placeholder="La Varela, doña Elena"
-                      hint="Separados por comas. Se usan para detectar el personaje en el manuscrito."
-                      required={false}
-                      error={updateState.fieldErrors?.aliases}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <SelectField
-                      name="role"
-                      label="Papel"
-                      options={CHARACTER_ROLE_OPTIONS}
-                      defaultValue={character.role}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextField
-                      name="age"
-                      label="Edad"
-                      defaultValue={character.age ?? undefined}
-                      required={false}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextField
-                      name="occupation"
-                      label="Oficio o profesión"
-                      defaultValue={character.occupation ?? undefined}
-                      required={false}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextField
-                      name="summary"
-                      label="En una línea"
-                      defaultValue={character.summary ?? undefined}
-                      required={false}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextareaField
-                      name="description"
-                      label="Descripción"
-                      defaultValue={character.description}
-                      rows={3}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextareaField
-                      name="personality"
-                      label="Personalidad"
-                      defaultValue={character.personality}
-                      rows={3}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextareaField
-                      name="motivation"
-                      label="Motivación"
-                      defaultValue={character.motivation}
-                      rows={3}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextareaField
-                      name="conflict"
-                      label="Conflicto"
-                      defaultValue={character.conflict}
-                      rows={3}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextareaField
-                      name="arc"
-                      label="Arco"
-                      defaultValue={character.arc}
-                      rows={3}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <TextareaField
-                      name="notes"
-                      label="Notas"
-                      defaultValue={character.notes}
-                      rows={3}
-                      idPrefix={`character-${character.id}`}
-                    />
-                    <SubmitButton
-                      label="Guardar ficha"
-                      pendingLabel="Guardando…"
-                      className="btn btn-primary btn-sm"
-                    />
-                  </PreserveEditForm>
-                ) : (
-                  <dl className="mt-3 space-y-3">
-                    {FICHA_FIELDS.map(([field, label]) => {
-                      const value = character[field];
-
-                      if (!value) {
-                        return null;
-                      }
-
-                      return (
-                        <div key={field}>
-                          <dt className="meta-label">{label}</dt>
-                          <dd className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">
-                            {value}
-                          </dd>
+        <div className="space-y-8">
+          {CAST_GROUPS.map(({ role, title }) => ({
+            title,
+            people: characters.filter((character) => character.role === role),
+          }))
+            .filter(({ people }) => people.length)
+            .map(({ title, people }) => (
+              <section key={title} aria-label={title}>
+                <h2 className="mb-3 flex items-baseline gap-2 font-serif text-xl text-ink">
+                  {title}
+                  <span className="text-sm text-ink-muted">{people.length}</span>
+                </h2>
+                <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {people.map((character) => (
+                    <article key={character.id} className="panel flex flex-col p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="meta-label">{CHARACTER_ROLE_LABELS[character.role]}</p>
+                          <h2 className="mt-1 font-serif text-xl leading-tight text-ink">
+                            {character.name}
+                          </h2>
+                          {character.aliases.length ? (
+                            <p className="mt-1 text-xs text-ink-muted">
+                              También: {character.aliases.join(", ")}
+                            </p>
+                          ) : null}
+                          <p className="mt-1 text-xs text-ink-muted">
+                            {character.bookTitle ?? STORY_GENERAL_LABEL}
+                            {character.age ? ` · ${character.age}` : ""}
+                            {character.occupation ? ` · ${character.occupation}` : ""}
+                          </p>
                         </div>
-                      );
-                    })}
-                  </dl>
-                )}
+                        <span className="avatar shrink-0" aria-hidden="true">
+                          {getInitials(character.name)}
+                        </span>
+                      </div>
 
-                <p className="mt-3 text-xs text-ink-muted">
-                  Actualizado el {formatDateTime(character.updatedAt)} · {character.createdByName}
-                </p>
-                {character.bookId ? (
-                  <CharacterIntelligencePanel
-                    character={character}
-                    bookId={character.bookId}
-                    canManage={canManage}
-                  />
-                ) : null}
+                      {character.summary ? (
+                        <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+                          {character.summary}
+                        </p>
+                      ) : null}
 
-                {canManage ? (
-                  <form action={deleteAction} className="mt-3 border-t border-line pt-3">
-                    <input type="hidden" name="characterId" value={character.id} />
-                    <StoryVersionInput
-                      id={character.id}
-                      version={character.version}
-                      state={updateState}
-                    />
-                    <ConfirmButton
-                      label="Eliminar personaje"
-                      confirmLabel="Sí, eliminar"
-                      description={`Eliminar la ficha de «${character.name}»`}
-                      className="btn btn-ghost btn-sm text-danger hover:bg-danger/10"
-                    />
-                  </form>
-                ) : null}
-              </details>
-            </article>
-          ))}
+                      <details className="mt-4 border-t border-line pt-3">
+                        <summary className="cursor-pointer text-xs font-semibold text-accent">
+                          {canManage ? "Abrir ficha y editar" : "Abrir ficha"}
+                        </summary>
+
+                        {canManage ? (
+                          <PreserveEditForm action={updateAction} className="mt-3 space-y-3">
+                            <input type="hidden" name="characterId" value={character.id} />
+                            <StoryVersionInput
+                              id={character.id}
+                              version={character.version}
+                              state={updateState}
+                            />
+                            <SelectField
+                              name="bookId"
+                              required={false}
+                              label="Libro"
+                              options={bookOptions}
+                              defaultValue={character.bookId ?? ""}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextField
+                              name="name"
+                              label="Nombre"
+                              defaultValue={character.name}
+                              error={updateState.fieldErrors?.name}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextField
+                              name="aliases"
+                              label="Alias"
+                              defaultValue={character.aliases.join(", ")}
+                              placeholder="La Varela, doña Elena"
+                              hint="Separados por comas. Se usan para detectar el personaje en el manuscrito."
+                              required={false}
+                              error={updateState.fieldErrors?.aliases}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <SelectField
+                              name="role"
+                              label="Papel"
+                              options={CHARACTER_ROLE_OPTIONS}
+                              defaultValue={character.role}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextField
+                              name="age"
+                              label="Edad"
+                              defaultValue={character.age ?? undefined}
+                              required={false}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextField
+                              name="occupation"
+                              label="Oficio o profesión"
+                              defaultValue={character.occupation ?? undefined}
+                              required={false}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextField
+                              name="summary"
+                              label="En una línea"
+                              defaultValue={character.summary ?? undefined}
+                              required={false}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextareaField
+                              name="description"
+                              label="Descripción"
+                              defaultValue={character.description}
+                              rows={3}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextareaField
+                              name="personality"
+                              label="Personalidad"
+                              defaultValue={character.personality}
+                              rows={3}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextareaField
+                              name="motivation"
+                              label="Motivación"
+                              defaultValue={character.motivation}
+                              rows={3}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextareaField
+                              name="conflict"
+                              label="Conflicto"
+                              defaultValue={character.conflict}
+                              rows={3}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextareaField
+                              name="arc"
+                              label="Arco"
+                              defaultValue={character.arc}
+                              rows={3}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <TextareaField
+                              name="notes"
+                              label="Notas"
+                              defaultValue={character.notes}
+                              rows={3}
+                              idPrefix={`character-${character.id}`}
+                            />
+                            <SubmitButton
+                              label="Guardar ficha"
+                              pendingLabel="Guardando…"
+                              className="btn btn-primary btn-sm"
+                            />
+                          </PreserveEditForm>
+                        ) : (
+                          <dl className="mt-3 space-y-3">
+                            {FICHA_FIELDS.map(([field, label]) => {
+                              const value = character[field];
+
+                              if (!value) {
+                                return null;
+                              }
+
+                              return (
+                                <div key={field}>
+                                  <dt className="meta-label">{label}</dt>
+                                  <dd className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">
+                                    {value}
+                                  </dd>
+                                </div>
+                              );
+                            })}
+                          </dl>
+                        )}
+
+                        <p className="mt-3 text-xs text-ink-muted">
+                          Actualizado el {formatDateTime(character.updatedAt)} ·{" "}
+                          {character.createdByName}
+                        </p>
+                        {character.bookId ? (
+                          <CharacterIntelligencePanel
+                            character={character}
+                            bookId={character.bookId}
+                            canManage={canManage}
+                          />
+                        ) : null}
+
+                        {canManage ? (
+                          <form action={deleteAction} className="mt-3 border-t border-line pt-3">
+                            <input type="hidden" name="characterId" value={character.id} />
+                            <StoryVersionInput
+                              id={character.id}
+                              version={character.version}
+                              state={updateState}
+                            />
+                            <ConfirmButton
+                              label="Eliminar personaje"
+                              confirmLabel="Sí, eliminar"
+                              description={`Eliminar la ficha de «${character.name}»`}
+                              className="btn btn-ghost btn-sm text-danger hover:bg-danger/10"
+                            />
+                          </form>
+                        ) : null}
+                      </details>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ))}
         </div>
       )}
 

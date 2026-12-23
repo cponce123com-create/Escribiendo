@@ -218,9 +218,9 @@ export function diminutiveBases(value: string): string[] {
   const stem = /^(\p{L}{2,}?)(?:c|z)?(?:it|ill|ic)([oa])s?$/u.exec(word);
   if (stem) {
     const [, root, vowel] = stem;
-    for (const base of [`${root}${vowel}`, root!, `${root}e`, `${root}o`, `${root}a`])
+    // El género no cambia: «Paquita» es de Paca, no de Paco.
+    for (const base of [`${root}${vowel}`, root!, `${root}e`])
       bases.add(base.replace(/gu([oa])$/u, "g$1").replace(/qu([oa])$/u, "c$1"));
-    if (/qu$/u.test(root!)) bases.add(`${root!.slice(0, -2)}co`);
   }
   bases.delete(word);
   return [...bases].filter((base) => base.length >= 3);

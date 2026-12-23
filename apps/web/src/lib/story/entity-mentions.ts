@@ -85,7 +85,6 @@ const REGEX_SPECIALS = new Set([
   "[",
   "]",
   "&",
-  "-",
 ]);
 
 function normalizeLetter(char: string): string {
