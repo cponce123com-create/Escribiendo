@@ -44,8 +44,10 @@ test("el registro abre un estudio vacío y no da acceso al libro de otro autor",
     const password = randomUUID();
     await page.getByLabel("Contraseña", { exact: true }).fill(password);
     await page.getByLabel("Repite la contraseña").fill(password);
-    await page.getByRole("button", { name: "Crear mi estudio" }).click();
-    await expect(page).toHaveURL("/dashboard");
+    await Promise.all([
+      page.waitForURL("**/dashboard"),
+      page.getByRole("button", { name: "Crear mi estudio" }).click(),
+    ]);
     await page.goto("/");
     await expect(page).toHaveURL("/dashboard");
     await page.goto("/books");
@@ -56,7 +58,10 @@ test("el registro abre un estudio vacío y no da acceso al libro de otro autor",
   await page.goto("/books/new");
   const title = `Borrador privado ${randomUUID()}`;
   await page.getByLabel("Título", { exact: true }).fill(title);
-  await page.getByRole("button", { name: "Crear libro" }).click();
+  await Promise.all([
+    page.waitForURL(/\/books\/[0-9a-f-]{36}$/u),
+    page.getByRole("button", { name: "Crear libro" }).click(),
+  ]);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   const bookUrl = page.url();
   await context.clearCookies();
