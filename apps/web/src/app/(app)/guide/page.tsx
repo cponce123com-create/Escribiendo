@@ -39,6 +39,12 @@ export default function GuidePage() {
       href: "/team",
       label: "Ver equipo",
     },
+    {
+      title: "7. Publica tu libro",
+      text: "Depósito legal, ISBN, imprenta y tiendas, paso a paso.",
+      href: "/guia/publicar",
+      label: "Leer la guía",
+    },
   ];
   return (
     <div className="mx-auto max-w-5xl space-y-8">

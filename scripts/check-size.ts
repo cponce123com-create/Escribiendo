@@ -18,6 +18,9 @@ const PRESUPUESTO_JS = 2_000_000;
 /** Presupuesto de los estáticos públicos (las fuentes del PDF), en bytes. */
 const PRESUPUESTO_ESTATICOS = 6_000_000;
 
+/** Presupuesto del recorrido de la portada, en bytes: solo se descarga al reproducirlo. */
+const PRESUPUESTO_VIDEOS = 6_000_000;
+
 /** Suma el tamaño de los ficheros de una carpeta y de sus subcarpetas. */
 function tamanoDe(carpeta: string, filtro: (nombre: string) => boolean): number {
   let total = 0;
@@ -54,9 +57,11 @@ function main(): void {
   }
 
   let tamanoEstaticos = 0;
+  let tamanoVideos = 0;
 
   try {
-    tamanoEstaticos = tamanoDe(estaticos, () => true);
+    tamanoVideos = tamanoDe(estaticos, (nombre) => nombre.endsWith(".mp4"));
+    tamanoEstaticos = tamanoDe(estaticos, (nombre) => !nombre.endsWith(".mp4"));
   } catch {
     problemas.push("No se encuentra la carpeta de estáticos públicos.");
   }
@@ -70,6 +75,16 @@ function main(): void {
   process.stdout.write(
     `  Estáticos públicos:    ${kb(tamanoEstaticos)} (presupuesto ${kb(PRESUPUESTO_ESTATICOS)})\n`,
   );
+
+  process.stdout.write(
+    `  Vídeos de la portada:  ${kb(tamanoVideos)} (presupuesto ${kb(PRESUPUESTO_VIDEOS)})\n`,
+  );
+
+  if (tamanoVideos > PRESUPUESTO_VIDEOS) {
+    problemas.push(
+      `Los vídeos de la portada pasan del presupuesto: ${kb(tamanoVideos)} > ${kb(PRESUPUESTO_VIDEOS)}.`,
+    );
+  }
 
   if (tamanoJs > PRESUPUESTO_JS) {
     problemas.push(

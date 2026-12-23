@@ -4,7 +4,7 @@ import { auditar, resume } from "./support/axe";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("la portada muestra capturas ampliables y separa el acceso del registro", async ({ page }) => {
+test("la portada enseña las herramientas y separa el acceso del registro", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Del primer borrador/ })).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
@@ -22,20 +22,68 @@ test("la portada muestra capturas ampliables y separa el acceso del registro", a
   ]) {
     await expect(action).toHaveCSS("background-color", "rgb(7, 107, 99)");
   }
+
+  // Cambiar el nombre se prueba en la propia portada, sin cuenta.
+  const rename = page.getByLabel("Reemplazar por");
+  await expect(async () => {
+    await rename.fill("Marina");
+    await expect(page.locator("mark")).toHaveText(["Marina", "Marina", "Marina", "Marina"], {
+      timeout: 1000,
+    });
+  }).toPass();
+
   expect(resume((await auditar(page)).graves, "/")).toEqual([]);
+  // Todas las capturas existen y se cargan.
+  for (const image of await page.locator("main img").all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
+      .toBeGreaterThan(0);
+  }
   await page.setViewportSize({ width: 360, height: 780 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  for (const name of ["Escritura", "Maquetación", "Vista previa", "Exportación"]) {
-    const button = page.getByRole("button", { name, exact: true });
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: `Ampliar captura de ${name}` }).click();
-    const dialog = page.getByRole("dialog", { name });
-    await expect(dialog).toBeVisible();
-    await dialog.locator("img").evaluate((img: HTMLImageElement) => img.decode());
-    await page.keyboard.press("Escape");
-    await expect(dialog).not.toBeVisible();
-  }
+});
+
+test("el recorrido respeta a quien pide menos movimiento y se maneja por escenas", async ({
+  page,
+}) => {
+  // El Chromium de las pruebas puede no traer H.264: se comprueba qué se pide, no que se vea.
+  const requested: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(".mp4")) requested.push(new URL(request.url()).pathname);
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const tour = page.getByRole("figure", { name: "Recorrido por Escribiendo" });
+  await expect(tour.getByRole("img")).toBeInViewport();
+  const scene = tour.getByRole("button", { name: "Escribir", exact: true });
+  await expect(scene).toHaveAttribute("aria-pressed", "true");
+  expect(requested).toEqual([]);
+
+  const cover = tour.getByRole("button", { name: "Cubierta", exact: true });
+  await cover.click();
+  await expect(cover).toHaveAttribute("aria-pressed", "true");
+  await expect(tour).toContainText("Contraportada, lomo y portada en una hoja");
+  await expect.poll(() => requested[0]).toBe("/videos/recorrido.mp4");
+});
+
+test("la guía para publicar se lee sin cuenta", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Leer la guía" }).click();
+  await expect(page).toHaveURL("/guia/publicar");
+  await expect(
+    page.getByRole("heading", { name: "Cómo publicar tu libro y obtener el ISBN" }),
+  ).toBeVisible();
+  // Cada entrada del índice lleva a una sección que existe.
+  const targets = await page
+    .getByRole("navigation", { name: "Contenido de la guía" })
+    .getByRole("link")
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+  expect(targets.length).toBeGreaterThan(8);
+  for (const target of targets) await expect(page.locator(target)).toHaveCount(1);
+  expect(resume((await auditar(page)).graves, "/guia/publicar")).toEqual([]);
+  await page.setViewportSize({ width: 360, height: 780 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("el registro abre un estudio vacío y no da acceso al libro de otro autor", async ({
