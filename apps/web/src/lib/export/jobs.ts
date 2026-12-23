@@ -9,6 +9,7 @@ import type { ExportFormat, ExportStatus } from "@escribiendo/database";
 import { exportContext, generateFile, type ExportMetadata } from "./generate";
 import { resolveExportJobInput } from "./reproduce";
 import { currentSectionSnapshots, loadManuscriptFromSnapshot, manuscriptHash } from "./manuscript";
+import { isRepeatableExport } from "./download-links";
 import { trabajoInterrumpido } from "./job-estado";
 import { EXPORT_ENGINE_VERSION } from "./engine-version";
 import {
@@ -46,6 +47,8 @@ export interface ExportJobSummary {
   completedAt: Date | null;
   /** Nombre del archivo que se descargará. */
   fileName: string | null;
+  /** Se puede volver a descargar tal como se generó. */
+  downloadable: boolean;
 }
 
 interface JobRow {
@@ -84,6 +87,7 @@ function toSummary(row: JobRow): ExportJobSummary {
     createdAt: row.createdAt,
     completedAt: row.completedAt,
     fileName: options.fileName ?? null,
+    downloadable: row.status === "COMPLETED" && isRepeatableExport(row.options),
   };
 }
 

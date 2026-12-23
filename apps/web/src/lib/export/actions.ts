@@ -14,7 +14,7 @@ import { assertCanPerform } from "@/lib/books/permissions";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import type { ImageProblem } from "@/lib/editorial/image-problems";
 import { requestExport } from "@/lib/export/jobs";
-import { downloadExpiry, signDownload } from "@/lib/export/signature";
+import { exportDownloadPath } from "@/lib/export/download-links";
 
 /**
  * Petición de exportación.
@@ -155,19 +155,12 @@ export async function requestExportAction(
     context,
   );
 
-  const expiresAt = downloadExpiry();
-  const signature = signDownload({
-    jobId: job.id,
-    userId: session.user.id,
-    expiresAt,
-  });
-
   revalidatePath(`/books/${job.bookId}/export`);
 
   return {
     status: "success",
-    message: "Archivo generado. La descarga caduca en unos minutos.",
-    downloadUrl: `/api/exports/${job.id}/download?expires=${expiresAt}&signature=${encodeURIComponent(signature)}`,
+    message: "Archivo generado.",
+    downloadUrl: exportDownloadPath(job.id),
     jobId: job.id,
     requestedAt,
     format: format.data,

@@ -4,6 +4,7 @@ import { canPerform } from "@/lib/books/permissions";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/db";
 import { abrirArchivoTemporal } from "@/lib/export/file-cache";
+import { datedFileName, type DownloadProblem } from "@/lib/export/download-links";
 import { generateFile } from "@/lib/export/generate";
 import { resolveExportJobInput } from "@/lib/export/reproduce";
 import { verifyDownload } from "@/lib/export/signature";
@@ -63,6 +64,35 @@ function readSha256(metadata: unknown): string | null {
   return typeof value === "string" && /^[a-f0-9]{64}$/u.test(value) ? value : null;
 }
 
+/**
+ * Fallo de una descarga.
+ *
+ * Al pulsar un enlace, el navegador mostraría el JSON en bruto: en ese caso se
+ * vuelve a la página de exportación, que explica qué pasó.
+ */
+function failure(
+  request: Request,
+  bookId: string,
+  problem: DownloadProblem,
+  error: string,
+  status: number,
+  headers: Record<string, string> = {},
+): NextResponse {
+  if (request.headers.get("sec-fetch-mode") === "navigate")
+    return new NextResponse(null, {
+      status: 303,
+      headers: {
+        Location: `/books/${bookId}/export?descarga=${problem}`,
+        "Cache-Control": "no-store",
+      },
+    });
+
+  return NextResponse.json(
+    { error },
+    { status, headers: { "Cache-Control": "no-store", ...headers } },
+  );
+}
+
 function fileResponse(
   body: BodyInit,
   bytes: number,
@@ -96,37 +126,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     );
   }
 
-  // Cada descarga vuelve a generar el archivo; se acota la frecuencia para que
-  // no se convierta en una vía de agotamiento de CPU/memoria.
-  const rateLimit = consumeRateLimit({
-    scope: "export-download",
-    identifier: session.user.id,
-    limit: 60,
-    windowMs: 60 * 60 * 1_000,
-  });
-
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: "Demasiadas descargas. Espera antes de volver a intentarlo." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
-      },
-    );
-  }
-
   const { jobId } = await context.params;
-  const url = new URL(request.url);
-  const signature = url.searchParams.get("signature") ?? "";
-  const expires = Number(url.searchParams.get("expires") ?? "0");
-
-  if (!verifyDownload(signature, { jobId, userId: session.user.id, expiresAt: expires })) {
-    return NextResponse.json(
-      { error: "La descarga ha caducado o la dirección no es válida." },
-      { status: 403 },
-    );
-  }
-
   const job = await prisma.exportJob.findFirst({
     where: {
       id: jobId,
@@ -148,13 +148,50 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     return NextResponse.json({ error: "El trabajo no existe." }, { status: 404 });
   }
 
+  // Cada descarga vuelve a generar el archivo; se acota la frecuencia para que
+  // no se convierta en una vía de agotamiento de CPU/memoria.
+  const rateLimit = consumeRateLimit({
+    scope: "export-download",
+    identifier: session.user.id,
+    limit: 60,
+    windowMs: 60 * 60 * 1_000,
+  });
+
+  if (!rateLimit.allowed) {
+    return failure(
+      request,
+      job.bookId,
+      "limite",
+      "Demasiadas descargas. Espera antes de volver a intentarlo.",
+      429,
+      { "Retry-After": String(rateLimit.retryAfterSeconds) },
+    );
+  }
+
+  const url = new URL(request.url);
+  const signature = url.searchParams.get("signature") ?? "";
+  const expires = Number(url.searchParams.get("expires") ?? "0");
+
+  if (!verifyDownload(signature, { jobId, userId: session.user.id, expiresAt: expires })) {
+    return failure(
+      request,
+      job.bookId,
+      "caducada",
+      "La descarga ha caducado o la dirección no es válida.",
+      403,
+    );
+  }
+
   // Solo se descarga un trabajo terminado. Un trabajo fallido o a medias
   // regeneraría el archivo con el contenido actual, que no es lo que se le
   // pidió a la persona.
   if (job.status !== "COMPLETED") {
-    return NextResponse.json(
-      { error: "Este trabajo de exportación no está terminado." },
-      { status: 409 },
+    return failure(
+      request,
+      job.bookId,
+      "error",
+      "Este trabajo de exportación no está terminado.",
+      409,
     );
   }
 
@@ -168,7 +205,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
       stored.stream,
       stored.bytes,
       storedOptions.mimeType,
-      safeFileName(storedOptions.fileName, "libro"),
+      datedFileName(safeFileName(storedOptions.fileName, "libro"), job.createdAt),
     );
   }
 
@@ -176,9 +213,12 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
   // que dos descargas de libros grandes no se queden sin memoria a la vez.
   const reserva = reservarHuecoDeExportacion();
   if (reserva === null) {
-    return NextResponse.json(
-      { error: "Ya hay una exportación en marcha. Espera a que termine." },
-      { status: 429 },
+    return failure(
+      request,
+      job.bookId,
+      "ocupada",
+      "Ya hay una exportación en marcha. Espera a que termine.",
+      429,
     );
   }
 
@@ -191,26 +231,29 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     const expected = readSha256(job.resultMetadata);
     const actual = createHash("sha256").update(file.bytes).digest("hex");
     if (!expected) {
-      return NextResponse.json(
-        {
-          error:
-            "Esta exportación antigua no tiene una huella verificable. Genera una copia nueva desde Exportación.",
-        },
-        { status: 409, headers: { "Cache-Control": "no-store" } },
+      return failure(
+        request,
+        job.bookId,
+        "antigua",
+        "Esta exportación antigua no tiene una huella verificable. Genera una copia nueva desde Exportación.",
+        409,
       );
     }
     if (actual !== expected) {
-      return NextResponse.json(
-        {
-          error:
-            "El archivo ya no coincide con la edición original. Genera una copia nueva desde Exportación.",
-        },
-        { status: 409, headers: { "Cache-Control": "no-store" } },
+      return failure(
+        request,
+        job.bookId,
+        "antigua",
+        "El archivo ya no coincide con la edición original. Genera una copia nueva desde Exportación.",
+        409,
       );
     }
 
     const options = (job.options ?? {}) as { fileName?: string };
-    const fileName = safeFileName(options.fileName ?? file.fileName, file.fileName);
+    const fileName = datedFileName(
+      safeFileName(options.fileName ?? file.fileName, file.fileName),
+      job.createdAt,
+    );
 
     return fileResponse(
       file.bytes as unknown as BodyInit,
@@ -223,9 +266,12 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
 
-    return NextResponse.json(
-      { error: toSafeErrorMessage(error, "No se ha podido generar el archivo de exportación.") },
-      { status: isAppError(error) ? error.status : 500 },
+    return failure(
+      request,
+      job.bookId,
+      "error",
+      toSafeErrorMessage(error, "No se ha podido generar el archivo de exportación."),
+      isAppError(error) ? error.status : 500,
     );
   } finally {
     liberarHuecoDeExportacion(reserva);

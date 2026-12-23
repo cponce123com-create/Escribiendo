@@ -17,6 +17,8 @@ import { requireSession } from "@/lib/auth/session";
 import { canPerform } from "@/lib/books/permissions";
 import { getBookHeading } from "@/lib/books/queries";
 import { getBookEdition } from "@/lib/layout/profiles";
+import { DownloadLink } from "@/components/export/download-link";
+import { downloadProblemMessage, exportDownloadPath } from "@/lib/export/download-links";
 import { listExportJobs } from "@/lib/export/jobs";
 import { formatDateTime } from "@/lib/ui/format";
 
@@ -26,6 +28,7 @@ export const metadata: Metadata = {
 
 interface BookExportPageProps {
   params: Promise<{ bookId: string }>;
+  searchParams: Promise<{ descarga?: string | string[] }>;
 }
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -46,9 +49,10 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: "Cancelado",
 };
 
-export default async function BookExportPage({ params }: BookExportPageProps) {
+export default async function BookExportPage({ params, searchParams }: BookExportPageProps) {
   const session = await requireSession();
   const { bookId } = await params;
+  const downloadProblem = downloadProblemMessage((await searchParams).descarga);
 
   const book = await getBookHeading(session, bookId);
 
@@ -109,6 +113,12 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
         )}
       </header>
 
+      {downloadProblem ? (
+        <p className="alert alert-error" role="alert">
+          {downloadProblem}
+        </p>
+      ) : null}
+
       <BookFlowNav userId={session.user.id} bookId={book.id} current="export" />
       <FinalReviewPanel items={review} problems={problems.length}>
         <PendingDraftsNotice
@@ -166,7 +176,7 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
 
       <section className="panel p-6" aria-label="exportaciones anteriores">
         <p className="meta-label">Historial</p>
-        <h2 className="mt-1.5 font-serif text-2xl text-ink">Exportaciones recientes</h2>
+        <h2 className="mt-1.5 font-serif text-2xl text-ink">Archivos generados</h2>
 
         {jobs.length === 0 ? (
           <p className="mt-4 text-sm leading-relaxed text-ink-muted">
@@ -189,6 +199,19 @@ export default async function BookExportPage({ params }: BookExportPageProps) {
                     {job.metadata.pageCount ? `${job.metadata.pageCount} páginas · ` : ""}
                     {job.metadata.bytes.toLocaleString("es-ES")} bytes ·{" "}
                     <span className="font-mono">{job.metadata.sha256.slice(0, 12)}…</span>
+                  </p>
+                ) : null}
+                {canExport && job.downloadable ? (
+                  <div className="mt-2">
+                    <DownloadLink
+                      href={exportDownloadPath(job.id)}
+                      className="btn btn-secondary btn-sm min-h-11"
+                      label={`Descargar ${FORMAT_LABELS[job.format] ?? job.format} del ${formatDateTime(job.createdAt)}`}
+                    />
+                  </div>
+                ) : job.status === "COMPLETED" ? (
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Es de una versión anterior: genera uno nuevo para descargarlo.
                   </p>
                 ) : null}
                 {job.errorMessage ? (

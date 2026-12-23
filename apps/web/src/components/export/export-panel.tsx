@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useActionState } from "react";
 import { ImageProblemsNotice } from "@/components/books/image-problems-notice";
+import { DownloadLink } from "@/components/export/download-link";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { FormMessage } from "@/components/forms/form-message";
 import { requestExportAction, type ExportActionState } from "@/lib/export/actions";
@@ -76,45 +77,9 @@ const FORMATOS: Array<{
 /**
  * Panel de exportación.
  *
- * Cada formato genera su archivo en el momento. La descarga va firmada y
- * caduca a los pocos minutos: si caduca, se vuelve a pedir.
+ * Cada formato genera su archivo en el momento. El botón de descarga no caduca.
  */
 export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
-  const [downloading, setDownloading] = useState(false);
-  const [failed, setFailed] = useState<{ url: string; message: string } | null>(null);
-  async function download(url: string, filename: string) {
-    if (downloading) return;
-    setFailed(null);
-    setDownloading(true);
-    try {
-      const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok || response.redirected) {
-        setFailed({
-          url,
-          message:
-            response.status === 409
-              ? "Esta edición ya no se puede reproducir. Genera una copia nueva."
-              : response.status === 403
-                ? "El enlace venció o no está disponible. Genera una copia nueva."
-                : "No se pudo descargar. Revisa la conexión y vuelve a intentarlo.",
-        });
-        return;
-      }
-      const href = URL.createObjectURL(await response.blob());
-      const a = document.createElement("a");
-      a.href = href;
-      a.download = filename;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(href), 60000);
-    } catch {
-      setFailed({
-        url,
-        message: "Descarga interrumpida. Comprueba tu conexión y vuelve a intentarlo.",
-      });
-    } finally {
-      setDownloading(false);
-    }
-  }
   const [marks, setMarks] = useState(false);
   const [format, setFormat] = useState<ExportFormat>(hasLayout ? "PDF_DIGITAL" : "EPUB3");
   const [state, formAction, pending] = useActionState<ExportActionState, FormData>(
@@ -235,30 +200,7 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
           ) : null}
 
           <div className="mt-4">
-            <a
-              className="btn btn-primary"
-              href={state.downloadUrl}
-              download
-              aria-busy={downloading}
-              onClick={(e) => {
-                if (
-                  !state.downloadUrl ||
-                  !state.metadata?.fileName ||
-                  e.ctrlKey ||
-                  e.metaKey ||
-                  e.shiftKey
-                )
-                  return;
-                e.preventDefault();
-                void download(
-                  state.downloadUrl,
-                  datedFileName(state.metadata.fileName, state.requestedAt),
-                );
-              }}
-            >
-              {downloading ? "Descargando…" : "Descargar"}
-            </a>
-            {failed?.url === state.downloadUrl && <p role="alert">{failed.message}</p>}
+            <DownloadLink href={state.downloadUrl} />
             {state.format ? (
               <form action={formAction} className="mt-3">
                 <input type="hidden" name="bookId" value={bookId} />
@@ -317,7 +259,7 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
           ) : null}
 
           <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-            La dirección caduca en unos minutos. Si deja de funcionar, vuelve a generar el archivo.
+            También lo tienes abajo, en «Archivos generados».
           </p>
         </section>
       ) : null}
@@ -361,20 +303,6 @@ export function ExportPanel({ bookId, hasLayout }: ExportPanelProps) {
       </ul>
     </div>
   );
-}
-
-/**
- * Añade la fecha al nombre. Con el mismo nombre siempre, el navegador guardaba
- * «libro (3).md» y era fácil abrir una exportación antigua.
- */
-function datedFileName(fileName: string, requestedAt: string | undefined): string {
-  if (!requestedAt) return fileName;
-  const date = new Date(requestedAt);
-  const pad = (value: number): string => String(value).padStart(2, "0");
-  const stamp =
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `_${pad(date.getHours())}-${pad(date.getMinutes())}`;
-  return fileName.replace(/(\.[a-z0-9]+)$/iu, `_${stamp}$1`);
 }
 
 function formatBytes(bytes: number): string {
