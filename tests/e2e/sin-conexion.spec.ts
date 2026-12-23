@@ -10,14 +10,17 @@ async function book(page: Page) {
   await page.getByLabel("Título de la sección").fill("La partida");
   await page.getByLabel("Tipo").selectOption("CHAPTER");
   await page.getByRole("button", { name: "Añadir sección" }).click();
-  await expect(page.locator(".ProseMirror")).toBeEditable();
+  const editor = page.locator(
+    '.manuscript-editor[aria-busy="false"] .ProseMirror[contenteditable="true"]',
+  );
+  await expect(editor).toBeEditable();
+  return editor;
 }
 test("la copia local exige la clave, persiste y se recupera en el editor", async ({
   page,
   context,
 }) => {
-  await book(page);
-  const edit = page.locator(".ProseMirror").first();
+  const edit = await book(page);
   await edit.fill("El camino a la laguna.");
   await page.getByRole("button", { name: "Guardar manuscrito" }).click();
   await expect(page.locator(".manuscript-editor")).toHaveAttribute("data-dirty", "false");
@@ -38,7 +41,7 @@ test("la copia local exige la clave, persiste y se recupera en el editor", async
     await open("incorrecta");
     await expect(tab.getByText(/Clave incorrecta/)).toBeVisible();
     await open(key);
-    const text = tab.locator(".ProseMirror");
+    const text = tab.locator('.ProseMirror[contenteditable="true"]');
     await expect(text).toHaveText("El camino a la laguna.");
     await text.fill("El camino a la laguna. La tarde caía.");
     await expect(tab.getByText("Guardado en este equipo", { exact: true })).toBeVisible();
