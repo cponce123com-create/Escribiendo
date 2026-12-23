@@ -269,7 +269,7 @@ test.describe("Exportación", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Descargar" }).click(),
+      page.getByRole("link", { name: "Descargar", exact: true }).click(),
     ]);
 
     expect(download.suggestedFilename()).toMatch(/\.pdf$/u);
@@ -358,7 +358,7 @@ test.describe("Exportación", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Descargar" }).click(),
+      page.getByRole("link", { name: "Descargar", exact: true }).click(),
     ]);
     const ruta = await download.path();
 
@@ -404,7 +404,7 @@ test.describe("Exportación", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Descargar" }).click(),
+      page.getByRole("link", { name: "Descargar", exact: true }).click(),
     ]);
 
     const ruta = await download.path();
@@ -443,12 +443,62 @@ test.describe("Exportación", () => {
 
     await expect(page.getByText("Archivo generado.")).toBeVisible();
 
-    const descarga = page.getByRole("link", { name: "Descargar" });
+    const descarga = page.getByRole("link", { name: "Descargar", exact: true });
     await expect(descarga).toBeVisible();
 
     const [download] = await Promise.all([page.waitForEvent("download"), descarga.click()]);
 
     expect(download.suggestedFilename()).toMatch(/\.epub$/u);
+  });
+
+  test("el historial descarga desde el teléfono y explica los fallos", async ({
+    page,
+    browser,
+  }) => {
+    await page.goto("/books");
+    await page.getByRole("link", { name: BOOK_TITLE }).click();
+    await page
+      .getByRole("navigation", { name: "Etapas del libro" })
+      .getByRole("link", { name: "Exportación" })
+      .click();
+    await page.waitForURL(/\/export$/u);
+    const exportUrl = page.url();
+
+    const context = await browser.newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const phone = await context.newPage();
+      await phone.goto(exportUrl);
+      const link = phone.getByRole("link", { name: /^Descargar EPUB 3 del/u }).first();
+      const href = await link.getAttribute("href");
+      const [download] = await Promise.all([phone.waitForEvent("download"), link.click()]);
+      expect(download.suggestedFilename()).toMatch(/_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.epub$/u);
+      expect(await download.failure()).toBeNull();
+      // Las direcciones `blob:` no se descargan en la app ni en muchos móviles.
+      expect(download.url()).toMatch(/^https?:/u);
+
+      await phone.goto(`${href}/download?expires=1&signature=x`);
+      await expect(phone).toHaveURL(/descarga=caducada/u);
+      await expect(phone.getByText(/El enlace había caducado/u)).toBeVisible();
+    } finally {
+      await context.close();
+    }
+
+    const anonymous = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    try {
+      const visitor = await anonymous.newPage();
+      await visitor.goto(
+        new URL(
+          (await page.locator('a[href^="/api/exports/"]').first().getAttribute("href"))!,
+          exportUrl,
+        ).href,
+      );
+      await expect(visitor).toHaveURL(/\/login/u);
+    } finally {
+      await anonymous.close();
+    }
   });
 
   test("el archivo descargado es un EPUB válido", async ({ page }) => {
@@ -470,7 +520,7 @@ test.describe("Exportación", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Descargar" }).click(),
+      page.getByRole("link", { name: "Descargar", exact: true }).click(),
     ]);
 
     const ruta = await download.path();
@@ -605,7 +655,7 @@ test.describe("Exportación", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Descargar" }).click(),
+      page.getByRole("link", { name: "Descargar", exact: true }).click(),
     ]);
 
     const ruta = await download.path();
@@ -660,7 +710,7 @@ test.describe("Exportación", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Descargar" }).click(),
+      page.getByRole("link", { name: "Descargar", exact: true }).click(),
     ]);
 
     const ruta = await download.path();
@@ -704,13 +754,17 @@ test.describe("Exportación", () => {
 
     await expect(page.getByText("Archivo generado.")).toBeVisible();
 
-    const enlace = await page.getByRole("link", { name: "Descargar" }).getAttribute("href");
+    const enlace = await page
+      .getByRole("link", { name: "Descargar", exact: true })
+      .getAttribute("href");
 
     if (!enlace) {
       throw new Error("No hay enlace de descarga.");
     }
 
-    const respuesta = await request.get(enlace.replace(/signature=[^&]+/u, "signature=invalida"));
+    const respuesta = await request.get(
+      `${enlace}/download?expires=${Date.now() + 60_000}&signature=invalida`,
+    );
 
     expect(respuesta.status()).toBe(403);
   });

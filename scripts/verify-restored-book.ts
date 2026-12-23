@@ -32,7 +32,7 @@ try {
     .getByRole("button", { name: "Generar" })
     .click();
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Descargar" }).click();
+  await page.getByRole("link", { name: "Descargar", exact: true }).click();
   const file = await (await download).path();
   assert.ok(file);
   assert.equal((await readFile(file, "utf8")).split("Tres palabras guardadas").length - 1, 5);

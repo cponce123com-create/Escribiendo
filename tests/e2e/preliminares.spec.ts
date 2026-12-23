@@ -79,7 +79,7 @@ test("la portada y los créditos se editan en el manuscrito y el logo llega al P
     .click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name: "Descargar" }).first().click(),
+    page.getByRole("link", { name: "Descargar", exact: true }).first().click(),
   ]);
   const stream = await download.createReadStream();
   const chunks: Buffer[] = [];

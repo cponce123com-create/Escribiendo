@@ -77,7 +77,7 @@ for (const width of [320, 390, 768, 1366]) {
         await generate.press("Enter");
         await expect(page.getByText("Archivo generado.")).toBeVisible();
         const download = page.waitForEvent("download");
-        await page.getByRole("link", { name: "Descargar" }).click();
+        await page.getByRole("link", { name: "Descargar", exact: true }).click();
         expect((await download).suggestedFilename()).toMatch(/\.txt$/);
       });
     }
