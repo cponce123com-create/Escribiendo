@@ -51,7 +51,7 @@ import { loadPdfFonts } from "./fonts";
 import { toPdfPages, type PdfLayoutProfile } from "./pdf-layout";
 import { outlineFromPages } from "./pdf-pages";
 import { chaptersForReflowableFormats } from "./chapter-titles";
-import { coverPlacement } from "./cover-placement";
+import { coverSheet } from "./cover-placement";
 import type { RunningHeadTemplate } from "@/lib/layout/running-heads";
 import { applyEditionDecoration, decorationFromSettings } from "@/lib/layout/decoration";
 import { AppError } from "@/lib/errors";
@@ -436,7 +436,7 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
     const cover = input.cover;
     const coverAsset = cover?.src ? loadedImages.assets.get(cover.src) : undefined;
     if (coverAsset) {
-      const placement = coverPlacement(
+      const sheet = coverSheet(
         input.profile.pageWidthMm,
         input.profile.pageHeightMm,
         coverAsset.width,
@@ -445,15 +445,15 @@ export async function generateFile(request: GenerateInput): Promise<GeneratedFil
       );
 
       pdfPages.unshift({
-        widthMm: input.profile.pageWidthMm,
-        heightMm: input.profile.pageHeightMm,
+        widthMm: sheet.widthMm,
+        heightMm: sheet.heightMm,
         runs: [],
         images: [
           {
-            topMm: placement.topMm,
-            xMm: placement.xMm,
-            widthMm: placement.widthMm,
-            heightMm: placement.heightMm,
+            topMm: sheet.image.topMm,
+            xMm: sheet.image.xMm,
+            widthMm: sheet.image.widthMm,
+            heightMm: sheet.image.heightMm,
             data: coverAsset.data,
             pixelWidth: coverAsset.width,
             pixelHeight: coverAsset.height,

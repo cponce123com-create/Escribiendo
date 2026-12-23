@@ -12,6 +12,8 @@ export interface PreviewLineDrawing {
   leftMm: number;
   widthMm: number;
   wordSpacingPt: number;
+  /** Ancho que debe ocupar un renglón justificado, desde su inicio. */
+  justifiedMm?: number;
   baselineMm: number;
   text: string;
   bold: boolean;
@@ -62,6 +64,13 @@ export function previewLineDrawings(
         leftMm: placement.xMm - pageLeftMm,
         widthMm: placement.widthMm,
         wordSpacingPt: placement.wordSpacingPt,
+        ...(placement.wordSpacingPt > 0
+          ? {
+              justifiedMm:
+                placement.naturalWidthMm +
+                ((line.text.match(/ /gu)?.length ?? 0) * placement.wordSpacingPt * 25.4) / 72,
+            }
+          : {}),
         baselineMm: yMm + lineHeightMm * 0.8,
         text: line.text,
         bold: isHeadingKind(block.kind),

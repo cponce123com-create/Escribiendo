@@ -99,6 +99,9 @@ export interface PreviewCover {
   url: string;
   alt: string;
   crop: CoverCrop;
+  /** Tamaño del archivo, si se conoce: da la proporción de la hoja. */
+  width: number | null;
+  height: number | null;
 }
 
 export interface PreviewResult {
@@ -420,7 +423,13 @@ export async function buildPreview(
     typography,
     outline,
     cover: cover
-      ? { url: cover.url, alt: `Portada de ${tituloLibro || "el libro"}`, crop: cover.crop }
+      ? {
+          url: cover.url,
+          alt: `Portada de ${tituloLibro || "el libro"}`,
+          crop: cover.crop,
+          width: cover.width,
+          height: cover.height,
+        }
       : null,
     dropCaps,
     dropCapLines,

@@ -1,4 +1,7 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useState, type CSSProperties } from "react";
+import { coverSheet } from "@/lib/export/cover-placement";
 import { ChapterOrnament } from "./ornament";
 import { PreviewImage } from "./preview-image";
 import type { LayoutProfileSummary } from "@/lib/layout/profiles";
@@ -25,6 +28,10 @@ import {
 
 /** Píxeles por milímetro a 96 dpi, la resolución de referencia del CSS. */
 const PX_PER_MM = 96 / 25.4;
+
+/** El pie de cada hoja compensa el zoom: al 50 % no se podía leer. */
+const SHEET_CAPTION =
+  "text-center text-[length:calc(0.75rem/var(--sheet-zoom,1))] leading-normal text-ink-muted";
 
 const FAMILIAS: Record<string, string> = {
   serif: 'var(--preview-serif, "Liberation Serif")',
@@ -69,8 +76,8 @@ export function PaginatedPreview({
     >
       {cover ? (
         <figure id="hoja-1" className="space-y-2">
-          <CoverSheet cover={cover} pageWidth={pageWidth} pageHeight={pageHeight} />
-          <figcaption className="text-xs text-ink-muted">Portada</figcaption>
+          <CoverSheet cover={cover} profile={profile} />
+          <figcaption className={SHEET_CAPTION}>Portada</figcaption>
         </figure>
       ) : null}
       {pages.map((page) => (
@@ -106,7 +113,7 @@ export function PaginatedPreview({
             eager={eager}
             displayIndex={page.index + pageOffset}
           />
-          <figcaption className="text-xs text-ink-muted">
+          <figcaption className={SHEET_CAPTION}>
             Página {page.index + pageOffset} · folio {page.folio} ·{" "}
             {page.side === "recto" ? "impar" : "par"}
             {page.blank ? " · en blanco" : ""}
@@ -120,37 +127,41 @@ export function PaginatedPreview({
 /**
  * Página de cubierta.
  *
- * Usa la misma geometría que `coverPlacement` en el PDF: la imagen cubre la
- * hoja, el punto focal elige el encuadre y el zoom amplía alrededor de ese
- * punto. Así el recorte de la portada no se pierde al exportar.
+ * Usa `coverSheet`, la misma geometría que el PDF digital: la portada se ve
+ * entera salvo que la persona haya elegido un encuadre.
  */
-function CoverSheet({
-  cover,
-  pageWidth,
-  pageHeight,
-}: {
-  cover: PreviewCover;
-  pageWidth: number;
-  pageHeight: number;
-}) {
+function CoverSheet({ cover, profile }: { cover: PreviewCover; profile: LayoutProfileSummary }) {
+  // El tamaño guardado puede faltar en portadas antiguas: se lee de la imagen.
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const width = natural?.width ?? cover.width ?? profile.pageWidthMm;
+  const height = natural?.height ?? cover.height ?? profile.pageHeightMm;
+  const sheet = coverSheet(profile.pageWidthMm, profile.pageHeightMm, width, height, cover.crop);
+
   return (
     <div
-      className="relative overflow-hidden border border-ink/15 bg-white text-black shadow-sm dark:bg-white"
-      style={{ width: `${pageWidth}px`, height: `${pageHeight}px` }}
+      // El borde va por fuera: por dentro taparía el filo de la portada.
+      className="relative mx-auto overflow-hidden bg-white text-black shadow-sm outline outline-1 outline-ink/15 dark:bg-white"
+      style={{
+        width: `${sheet.widthMm * PX_PER_MM}px`,
+        height: `${sheet.heightMm * PX_PER_MM}px`,
+      }}
       aria-label="Portada"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={cover.url}
         alt={cover.alt}
+        onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+          if (naturalWidth > 0 && naturalHeight > 0)
+            setNatural({ width: naturalWidth, height: naturalHeight });
+        }}
         style={{
-          display: "block",
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          objectPosition: `${cover.crop.x}% ${cover.crop.y}%`,
-          transform: `scale(${cover.crop.zoom})`,
-          transformOrigin: `${cover.crop.x}% ${cover.crop.y}%`,
+          position: "absolute",
+          maxWidth: "none",
+          left: `${sheet.image.xMm * PX_PER_MM}px`,
+          top: `${sheet.image.topMm * PX_PER_MM}px`,
+          width: `${sheet.image.widthMm * PX_PER_MM}px`,
+          height: `${sheet.image.heightMm * PX_PER_MM}px`,
         }}
       />
     </div>
@@ -214,6 +225,8 @@ function PageSheet({
         fontKerning: "none",
         fontVariantLigatures: "none",
         fontSynthesis: "none",
+        // Avances exactos de cada letra a cualquier zoom, sin redondear a píxeles.
+        textRendering: "geometricPrecision",
       }}
       role="group"
       aria-label={`Página ${displayIndex}`}
@@ -422,10 +435,23 @@ function PreviewBlock({
   drawnLines,
 }: {
   block: LaidOutBlock;
-  drawnLines: Array<{ lineIndex: number; leftMm: number; widthMm: number; wordSpacingPt: number }>;
+  drawnLines: Array<{
+    lineIndex: number;
+    leftMm: number;
+    widthMm: number;
+    wordSpacingPt: number;
+    justifiedMm?: number;
+  }>;
 }) {
   const { style } = block;
   const lineHeight = style.fontSizePt * style.lineHeight;
+  // La hoja de estilos hace de cada imagen un bloque: `text-align` no la mueve.
+  // Con márgenes queda donde la pone el PDF.
+  const alignment = block.image?.alignment ?? "center";
+  const imageMargins: CSSProperties = {
+    marginLeft: alignment === "left" ? 0 : "auto",
+    marginRight: alignment === "right" ? 0 : "auto",
+  };
   const firstLine = block.lines[0];
   const firstLineSegments: InlineRun[] = firstLine
     ? firstLine.segments && firstLine.segments.length > 0
@@ -492,17 +518,7 @@ function PreviewBlock({
       {block.kind === "rule" ? (
         <div style={{ textAlign: "center", whiteSpace: "pre" }}>{block.sceneMark ?? "* * *"}</div>
       ) : block.kind === "image" ? (
-        <figure
-          style={{
-            margin: 0,
-            textAlign:
-              block.image?.alignment === "left"
-                ? "left"
-                : block.image?.alignment === "right"
-                  ? "right"
-                  : "center",
-          }}
-        >
+        <figure style={{ margin: 0 }}>
           {block.image?.src ? (
             /*
              * La vista previa es un lienzo de impresión: la imagen se dibuja
@@ -517,6 +533,7 @@ function PreviewBlock({
                 width: block.imageLayout ? `${block.imageLayout.widthMm * PX_PER_MM}px` : "100%",
                 height: block.imageLayout ? `${block.imageLayout.heightMm * PX_PER_MM}px` : "auto",
                 objectFit: "contain",
+                ...imageMargins,
               }}
             />
           ) : (
@@ -530,6 +547,7 @@ function PreviewBlock({
                 justifyContent: "center",
                 fontStyle: "italic",
                 opacity: 0.7,
+                ...imageMargins,
               }}
             >
               {block.image?.alt ?? "Imagen"}
@@ -595,6 +613,12 @@ function PreviewBlock({
                 ? line.segments
                 : [{ text: line.text }];
 
+          // El navegador reparte el espacio hasta el margen exacto. Así el borde
+          // derecho queda parejo aunque el sistema redondee el ancho de las
+          // letras, como hace Windows. La primera línea con capitular conserva
+          // el reparto del motor, que cuenta con la letra grande.
+          const justified = index === 0 && dropCap?.removed ? undefined : placement?.justifiedMm;
+
           return (
             <div
               key={`${block.id}-${index}`}
@@ -602,11 +626,12 @@ function PreviewBlock({
                 height: `${lineHeight}pt`,
                 lineHeight: `${lineHeight}pt`,
                 whiteSpace: "nowrap",
-                textAlign: "left",
+                textAlign: justified ? "justify" : "left",
+                textAlignLast: justified ? "justify" : undefined,
                 position: "relative",
                 left: `${(placement?.leftMm ?? 0) * PX_PER_MM}px`,
-                width: `${(placement?.widthMm ?? 0) * PX_PER_MM}px`,
-                wordSpacing: `${placement?.wordSpacingPt ?? 0}pt`,
+                width: `${(justified ?? placement?.widthMm ?? 0) * PX_PER_MM}px`,
+                wordSpacing: justified ? undefined : `${placement?.wordSpacingPt ?? 0}pt`,
               }}
             >
               <span
@@ -673,7 +698,11 @@ function PreviewBlock({
                         left: `${line.toc.leaderStartMm * PX_PER_MM}px`,
                         width: `${(line.toc.leaderEndMm - line.toc.leaderStartMm) * PX_PER_MM}px`,
                         top: "0.62em",
-                        borderTop: `0.25pt ${line.toc.dotted ? "dotted" : "solid"} #000000`,
+                        height: "0.5pt",
+                        // El mismo trazo que el PDF: puntos de 0,5 mm cada 1,6 mm.
+                        background: line.toc.dotted
+                          ? `repeating-linear-gradient(to right, #000 0 ${0.5 * PX_PER_MM}px, transparent ${0.5 * PX_PER_MM}px ${1.6 * PX_PER_MM}px)`
+                          : "#000",
                       }}
                     />
                   ) : null}

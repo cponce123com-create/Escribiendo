@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverPlacement } from "./cover-placement";
+import { coverPlacement, coverSheet } from "./cover-placement";
 
 const PAGE_WIDTH = 148;
 const PAGE_HEIGHT = 210;
@@ -83,5 +83,34 @@ describe("geometría de la portada", () => {
     for (const value of Object.values(placement)) {
       expect(Number.isFinite(value)).toBe(true);
     }
+  });
+});
+
+describe("hoja de portada en pantalla", () => {
+  it("enseña entera una portada más alta que la página", () => {
+    const sheet = coverSheet(150, 210, 1024, 1536);
+
+    expect(sheet.widthMm).toBeCloseTo(140, 6);
+    expect(sheet.heightMm).toBeCloseTo(210, 6);
+    expect(sheet.image).toEqual({
+      xMm: 0,
+      topMm: 0,
+      widthMm: sheet.widthMm,
+      heightMm: sheet.heightMm,
+    });
+  });
+
+  it("enseña entera una portada más ancha que la página", () => {
+    const sheet = coverSheet(150, 210, 1500, 1500);
+
+    expect([sheet.widthMm, sheet.heightMm]).toEqual([150, 150]);
+  });
+
+  it("respeta el encuadre elegido por la persona", () => {
+    const crop = { x: 50, y: 0, zoom: 1.2 };
+    const sheet = coverSheet(150, 210, 1024, 1536, crop);
+
+    expect([sheet.widthMm, sheet.heightMm]).toEqual([150, 210]);
+    expect(sheet.image).toEqual(coverPlacement(150, 210, 1024, 1536, crop));
   });
 });

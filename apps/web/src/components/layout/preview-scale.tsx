@@ -333,6 +333,7 @@ export function PreviewScale({
                     width: total,
                     padding: bleed,
                     "--spread-gap": gap + "px",
+                    "--sheet-zoom": scale,
                   } as React.CSSProperties
                 }
                 className={`mx-auto ${guides ? "[&_[data-proof-guide]]:block" : ""} [&>div>figure]:scroll-mt-48 ${spread ? "[&>div]:grid [&>div]:grid-cols-2 [&>div]:gap-x-[var(--spread-gap)] [&>div]:gap-y-8 [&>div>figure]:mb-0 [&>div>figure:nth-child(odd)]:justify-items-end" : ""} ${spread && first ? "[&>div>figure:first-child]:col-start-2" : ""}`}

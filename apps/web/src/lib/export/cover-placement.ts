@@ -1,10 +1,10 @@
 /**
  * Geometría de la portada dentro de la página.
  *
- * La imagen se escala de forma uniforme hasta cubrir la hoja —nunca se
- * deforma— y el punto focal elige qué parte queda a la vista. La vista previa
- * usa esta misma geometría con CSS (`object-fit: cover`, `object-position` y
- * `scale`), de modo que pantalla y PDF enseñan el mismo recorte.
+ * En pantalla, la portada se enseña entera: su hoja toma la proporción de la
+ * imagen (`coverSheet`). Solo se recorta si la persona ha elegido un encuadre.
+ * La cubierta impresa sí debe llenar su cara: usa `coverPlacement`, que escala
+ * la imagen hasta cubrirla sin deformarla.
  */
 export interface CoverPlacement {
   xMm: number;
@@ -54,4 +54,43 @@ export function coverPlacement(
     widthMm,
     heightMm,
   };
+}
+
+export interface CoverSheet {
+  widthMm: number;
+  heightMm: number;
+  image: CoverPlacement;
+}
+
+/** Nadie ha movido ni ampliado la imagen. */
+export function isDefaultCrop(crop: CoverCropGeometry): boolean {
+  return crop.x === DEFAULT_CROP.x && crop.y === DEFAULT_CROP.y && crop.zoom === DEFAULT_CROP.zoom;
+}
+
+/**
+ * Hoja de portada del PDF digital y de la vista previa.
+ *
+ * Sin encuadre elegido, la hoja es la mayor que cabe en la página con la
+ * proporción de la imagen: ni se pierden los bordes, donde suelen ir el título
+ * y el nombre, ni aparecen franjas blancas.
+ */
+export function coverSheet(
+  pageWidthMm: number,
+  pageHeightMm: number,
+  imageWidthPx: number,
+  imageHeightPx: number,
+  crop: CoverCropGeometry = DEFAULT_CROP,
+): CoverSheet {
+  if (!isDefaultCrop(crop))
+    return {
+      widthMm: pageWidthMm,
+      heightMm: pageHeightMm,
+      image: coverPlacement(pageWidthMm, pageHeightMm, imageWidthPx, imageHeightPx, crop),
+    };
+
+  const ratio = Math.max(1, imageWidthPx) / Math.max(1, imageHeightPx);
+  const widthMm = Math.min(pageWidthMm, pageHeightMm * ratio);
+  const heightMm = widthMm / ratio;
+
+  return { widthMm, heightMm, image: { xMm: 0, topMm: 0, widthMm, heightMm } };
 }
