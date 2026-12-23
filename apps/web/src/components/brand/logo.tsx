@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { BrandMark } from "./brand-mark";
 import Link from "next/link";
 
 interface LogoProps {
@@ -15,7 +15,7 @@ export function Logo({ href = "/", inverse = false, className = "" }: LogoProps)
       aria-label="ESCRIBIENDO, ir al inicio"
     >
       <span className="brand-mark" aria-hidden="true">
-        <Image src="/icon.png?v=2" alt="" width={128} height={128} priority />
+        <BrandMark />
       </span>
       <span>
         <span className="brand-name">Escribiendo</span>
