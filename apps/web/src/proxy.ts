@@ -21,7 +21,7 @@ export function proxy(request: NextRequest): NextResponse {
     "img-src 'self' data: blob: https://res.cloudinary.com",
     "font-src 'self' data:",
     `connect-src ${connectSources.join(" ")}`,
-    "media-src 'none'",
+    "media-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -51,6 +51,7 @@ export function proxy(request: NextRequest): NextResponse {
   const staticAsset =
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/images/") ||
+    pathname.startsWith("/videos/") ||
     pathname.startsWith("/fonts/") ||
     pathname === "/favicon.ico" ||
     pathname === "/icon.png";

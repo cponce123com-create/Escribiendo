@@ -150,7 +150,7 @@ style-src 'self' 'nonce-<aleatorio>'
 img-src 'self' data: blob: https://res.cloudinary.com
 font-src 'self' data:
 connect-src 'self' https://api.cloudinary.com [ws: wss: en desarrollo]
-media-src 'none'
+media-src 'self'
 object-src 'none'
 base-uri 'self'
 form-action 'self'
