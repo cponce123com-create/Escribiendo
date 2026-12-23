@@ -1,10 +1,9 @@
 import { StudioRail } from "@/components/books/studio-rail";
-import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { NavLinks } from "@/components/app/nav-links";
+import { GuideLink, NavLinks } from "@/components/app/nav-links";
 import { ToolLinks } from "@/components/app/tool-links";
 
-import { BookIcon, LogOutIcon } from "@/components/icons";
+import { LogOutIcon } from "@/components/icons";
 import { logoutAction } from "@/lib/auth/actions";
 import type { SessionContext } from "@/lib/auth/session";
 
@@ -34,10 +33,7 @@ export function Sidebar({ session }: SidebarProps) {
           <ToolLinks />
         </div>
         <div className="mx-4 border-t border-line py-3">
-          <Link href="/guide" className="nav-item">
-            <BookIcon />
-            <span>Guía y recursos</span>
-          </Link>
+          <GuideLink />
         </div>
 
         <div className="mt-auto border-t border-line p-4">

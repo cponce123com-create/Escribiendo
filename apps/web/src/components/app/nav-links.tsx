@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStudioMode } from "@/components/app/studio-mode";
 import {
+  BookIcon,
   ChartIcon,
   DashboardIcon,
   LibraryIcon,
@@ -11,6 +12,20 @@ import {
   UserIcon,
   UsersIcon,
 } from "@/components/icons";
+
+export function GuideLink() {
+  const pathname = usePathname();
+  return (
+    <Link
+      href="/guide"
+      className="nav-item"
+      aria-current={pathname === "/guide" ? "page" : undefined}
+    >
+      <BookIcon />
+      <span>Guía y recursos</span>
+    </Link>
+  );
+}
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Panel", icon: DashboardIcon },

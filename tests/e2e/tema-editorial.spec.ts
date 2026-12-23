@@ -61,3 +61,63 @@ test("tema compartido, búsqueda real, menú retráctil y guía", async ({ page 
   );
   await page.screenshot({ path: info.outputPath("panel-movil.png"), fullPage: true });
 });
+
+test("la guía conserva los siete destinos al alternar entre tarjetas y lista", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/guide");
+  await expect(page.getByRole("link", { name: "Guía y recursos" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  const guide = page.getByRole("article");
+  const links = guide.getByRole("link");
+  const grid = guide.getByRole("radio", { name: "Vista de tarjetas" });
+  const list = guide.getByRole("radio", { name: "Vista de lista" });
+  const destinations = [
+    "/books",
+    "/books",
+    "/notes",
+    "/stats",
+    "/books",
+    "/team",
+    "/guia/publicar",
+  ];
+  const checkLinks = async () => {
+    await expect(links).toHaveCount(destinations.length);
+    expect(
+      await links.evaluateAll((items) => items.map((link) => link.getAttribute("href"))),
+    ).toEqual(destinations);
+  };
+  const sameRow = () =>
+    links.evaluateAll(
+      ([first, second]) =>
+        first && second && first.getBoundingClientRect().top === second.getBoundingClientRect().top,
+    );
+  await expect(grid).toBeChecked();
+  await checkLinks();
+  expect(await sameRow()).toBe(true);
+  await page.screenshot({ path: info.outputPath("guia-tarjetas.png"), fullPage: true });
+
+  await grid.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(list).toBeChecked();
+  expect(await sameRow()).toBe(false);
+  await page.keyboard.press("Tab");
+  await expect(links.first()).toBeFocused();
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await checkLinks();
+  await expect(guide.getByRole("link", { name: /Leer la guía/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(resume((await auditar(page)).graves, "guía en lista oscura")).toEqual([]);
+  await page.screenshot({ path: info.outputPath("guia-lista-movil.png"), fullPage: true });
+  await guide.getByTitle("Vista de tarjetas").click();
+  await expect(grid).toBeChecked();
+  await expect(guide.getByText(/Revisa la maqueta/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
