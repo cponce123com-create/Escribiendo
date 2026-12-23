@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import { BrandMark } from "../brand/brand-mark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { StudioIcon } from "./studio-icon";
@@ -9,7 +9,7 @@ export function StudioRail() {
   return (
     <div className="studio-rail">
       <Link href="/dashboard" className="studio-rail-logo" aria-label="Escribiendo · Panel">
-        <Image src="/icon.png?v=2" alt="" width={38} height={38} priority />
+        <BrandMark />
       </Link>
       <nav aria-label="Herramientas del estudio">
         <Link href={pathname} aria-current="page">
